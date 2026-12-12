@@ -12,18 +12,18 @@ import pytest
 from avin.domain.order.order_kind import OrderKind
 
 
-class TestOrderKind:
-    def test_values_and_str(self) -> None:
-        assert OrderKind.MARKET == "Market"
-        assert OrderKind.LIMIT == "Limit"
-        assert OrderKind.STOP == "Stop"
-        assert OrderKind.STOP_LIMIT == "StopLimit"
+def test_values_and_str() -> None:
+    assert OrderKind.MARKET == "Market"
+    assert OrderKind.LIMIT == "Limit"
+    assert OrderKind.STOP == "Stop"
+    assert OrderKind.STOP_LIMIT == "StopLimit"
 
-        assert str(OrderKind.MARKET) == "Market"
-        assert str(OrderKind.STOP_LIMIT) == "StopLimit"
+    assert str(OrderKind.MARKET) == "Market"
+    assert str(OrderKind.STOP_LIMIT) == "StopLimit"
 
-    @pytest.mark.parametrize("member", list(OrderKind))
-    def test_msgspec_roundtrip(self, member: OrderKind) -> None:
-        encoded = msgspec.json.encode(member)
-        decoded = msgspec.json.decode(encoded, type=OrderKind)
-        assert decoded is member
+
+@pytest.mark.parametrize("member", list(OrderKind))
+def test_msgspec_roundtrip(member: OrderKind) -> None:
+    encoded = msgspec.json.encode(member)
+    decoded = msgspec.json.decode(encoded, type=OrderKind)
+    assert decoded is member

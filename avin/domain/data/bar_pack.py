@@ -12,7 +12,6 @@ from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 
 from avin.domain.chart.bar import Bar
-from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
@@ -21,21 +20,16 @@ from avin.domain.time.year import Year
 class BarPack:
     def __init__(
         self,
-        instrument: InstrumentInfo,
         tf: TimeFrame,
-        time_range: TimeRange,
+        year: Year,
         bars: Sequence[Bar],
     ) -> None:
-        if time_range.is_empty:
-            raise ValueError("BarPack time_range cannot be empty")
+        if not bars:
+            raise ValueError("BarPack cannot be empty")
 
-        if not time_range.is_single_year:
-            raise ValueError(
-                "BarPack time_range cannot span multiple years: "
-                f"{time_range.to_years()}"
-            )
-
+        year_range = TimeRange.from_year(year)
         items: list[Bar] = []
+
         for bar in bars:
             _check_ohlcv(bar)
             if items:
@@ -45,10 +39,8 @@ class BarPack:
                 if bar.t == prev_t:
                     raise ValueError("Bars contain duplicate times")
 
-            if bar.t not in time_range:
-                raise ValueError(
-                    f"Bar time {bar.t} is outside pack range {time_range}"
-                )
+            if bar.t not in year_range:
+                raise ValueError(f"Bar time {bar.t} is outside year {year}")
 
             if tf.begin_frame(bar.t) != bar.t:
                 raise ValueError(
@@ -57,9 +49,8 @@ class BarPack:
 
             items.append(bar)
 
-        self._instrument = instrument
         self._tf = tf
-        self._range = time_range
+        self._year = year
         self._bars = items
 
     def __len__(self) -> int:
@@ -69,39 +60,30 @@ class BarPack:
         return iter(self._bars)
 
     def __str__(self) -> str:
-        return (
-            f"BarPack({self._instrument.iid}, {self._tf}, "
-            f"{self._range}, len={len(self._bars)})"
-        )
-
-    @property
-    def instrument(self) -> InstrumentInfo:
-        return self._instrument
+        return f"BarPack({self._tf}, {self._year}, len={len(self._bars)})"
 
     @property
     def tf(self) -> TimeFrame:
         return self._tf
 
     @property
-    def time_range(self) -> TimeRange:
-        return self._range
+    def year(self) -> Year:
+        return self._year
 
     @property
-    def year(self) -> Year:
-        return Year.from_time(self._range.begin)
+    def time_range(self) -> TimeRange:
+        return TimeRange(
+            self._bars[0].t,
+            self._tf.end_frame(self._bars[-1].t),
+        )
 
     @property
     def bars(self) -> list[Bar]:
         return list(self._bars)
 
-    @property
-    def is_empty(self) -> bool:
-        return not self._bars
-
     @classmethod
     def from_bars(
         cls,
-        instrument: InstrumentInfo,
         tf: TimeFrame,
         bars: Sequence[Bar],
     ) -> list[BarPack]:
@@ -118,8 +100,7 @@ class BarPack:
             if not year_bars:
                 continue
 
-            tr = TimeRange(year_bars[0].t, tf.end_frame(year_bars[-1].t))
-            packs.append(cls(instrument, tf, tr, year_bars))
+            packs.append(cls(tf, year, year_bars))
 
         return packs
 

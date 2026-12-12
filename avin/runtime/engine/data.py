@@ -12,46 +12,40 @@ import logging
 from collections.abc import Callable, Coroutine, Sequence
 from typing import Any
 
-from avin.api.asset import Asset
-from avin.api.data import Data
 from avin.core.bus import Bus
 from avin.domain.asset.any import AnyAsset
+from avin.domain.asset.perpetual import Perpetual
+from avin.domain.asset.spot import Spot
 from avin.domain.chart.chart import BarAddResult, Chart
 from avin.domain.command.chart import BackFillBars
-from avin.domain.command.market import SubscribeBars, UnsubscribeBars
+from avin.domain.command.market import SubBars, UnsubBars
 from avin.domain.event.chart import (
     ChartBackFilled,
     ChartNewBar,
     ChartUpdBar,
 )
 from avin.domain.event.market import BarEvent
+from avin.domain.instrument.category import Category
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.protocol import MarketDataGateway
-from avin.runtime.context import Context
+from avin.gateway.protocol import Gateway
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
 
 type Spawner = Callable[[Coroutine[Any, Any, None]], None]
 
-# TODO: не ронять бары, сначала подписка, потом запрос хвоста, потом склейка
-# так как график умный - можно загрузить историю, потом подписать, а потом
-# подтянуть хвост - и через chart.add добавить
-
 
 class DataEngine:
     def __init__(
         self,
-        ctx: Context,
         bus: Bus,
         state: State,
         spawn: Spawner,
-        gateway: MarketDataGateway | None,
+        gateway: Gateway | None,
     ) -> None:
-        self._ctx = ctx
         self._bus = bus
         self._state = state
         self._spawn = spawn
@@ -63,7 +57,7 @@ class DataEngine:
 
         self._register_handlers()
 
-    def set_gateway(self, gateway: MarketDataGateway | None) -> None:
+    def set_gateway(self, gateway: Gateway | None) -> None:
         self._gw = gateway
 
     def reset(self) -> None:
@@ -75,14 +69,28 @@ class DataEngine:
 
         self._inflight.clear()
 
-    def get_asset(self, iid: InstrumentId) -> AnyAsset:
+    async def get_asset(self, iid: InstrumentId) -> AnyAsset:
         existing = self._state.asset.get(iid)
         if existing is not None:
             return existing
 
-        # TODO: продумать поведение при self._gw is None
-        provider = self._gw.provider if self._gw is not None else None
-        asset = Asset(iid, provider, self._ctx)
+        gw = self._require_gw()
+        info = await gw.fetch_info(iid)
+        if info is None:
+            raise LookupError(
+                f"Instrument '{iid}' not found on {gw.provider}"
+            )
+
+        match info.category:
+            case Category.SPOT:
+                asset: AnyAsset = Spot(info)
+            case Category.PERPETUAL:
+                asset = Perpetual(info)
+            case _:
+                raise ValueError(
+                    f"Unsupported asset category '{info.category}'"
+                )
+
         self._state.asset.put(asset)
 
         return asset
@@ -118,30 +126,26 @@ class DataEngine:
         finally:
             self._inflight.pop(key, None)
 
-    async def subscribe(self, cmds: Sequence[SubscribeBars]) -> None:
-        if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
-            return
-
+    async def subscribe(self, cmds: Sequence[SubBars]) -> None:
+        gw = self._require_gw()
         pending = [
             cmd for cmd in cmds if cmd.key() not in self._subscriptions
         ]
         if not pending:
             return
 
-        await self._gw.subscribe_bars(pending)
+        await gw.sub_bars(pending)
         for cmd in pending:
             self._subscriptions.add(cmd.key())
 
-    async def unsubscribe(self, cmds: Sequence[UnsubscribeBars]) -> None:
+    async def unsubscribe(self, cmds: Sequence[UnsubBars]) -> None:
         active = [cmd for cmd in cmds if cmd.key() in self._subscriptions]
         if not active:
             return
 
         try:
             if self._gw is not None:
-                # TODO: продумать поведение при self._gw is None
-                await self._gw.unsubscribe_bars(active)
+                await self._gw.unsub_bars(active)
         finally:
             for cmd in active:
                 self._subscriptions.discard(cmd.key())
@@ -152,30 +156,14 @@ class DataEngine:
         tf: TimeFrame,
         bars_count: int,
     ) -> None:
-        if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
-            return
-
+        gw = self._require_gw()
         chart = self._state.asset.chart(iid, tf)
         if chart is None:
             return
 
         end = chart.first.t if chart.first is not None else Time.now()
         begin = Time(end.ts - tf.nanos * bars_count)
-        time_range = TimeRange(begin, end)
-
-        try:
-            bars = await asyncio.to_thread(
-                Data.load_bars,
-                iid,
-                tf,
-                time_range,
-                self._gw.provider,
-                self._ctx,
-            )
-        except LookupError:
-            bars = await self._gw.fetch_bars(iid, tf, time_range)
-
+        bars = await gw.fetch_bars(iid, tf, TimeRange(begin, end))
         if not bars:
             return
 
@@ -184,23 +172,29 @@ class DataEngine:
 
     def on_asset_evicted(self, iid: InstrumentId, asset: AnyAsset) -> None:
         stale_cmds = [
-            UnsubscribeBars(iid, tf)
+            UnsubBars(iid, tf)
             for tf in asset.charts
             if (iid, tf) in self._subscriptions
         ]
         if stale_cmds:
             self._spawn(self.unsubscribe(stale_cmds))
 
+    def _require_gw(self) -> Gateway:
+        if self._gw is None:
+            raise RuntimeError("Gateway is not connected")
+
+        return self._gw
+
     def _register_handlers(self) -> None:
-        self._bus.register(SubscribeBars, self._on_subscribe_bars)
-        self._bus.register(UnsubscribeBars, self._on_unsubscribe_bars)
+        self._bus.register(SubBars, self._on_subscribe_bars)
+        self._bus.register(UnsubBars, self._on_unsubscribe_bars)
         self._bus.register(BackFillBars, self._on_backfill_bars)
         self._bus.register(BarEvent, self._on_bar_event)
 
-    def _on_subscribe_bars(self, cmd: SubscribeBars) -> None:
+    def _on_subscribe_bars(self, cmd: SubBars) -> None:
         self._spawn(self.subscribe((cmd,)))
 
-    def _on_unsubscribe_bars(self, cmd: UnsubscribeBars) -> None:
+    def _on_unsubscribe_bars(self, cmd: UnsubBars) -> None:
         self._spawn(self.unsubscribe((cmd,)))
 
     def _on_backfill_bars(self, cmd: BackFillBars) -> None:
@@ -208,7 +202,6 @@ class DataEngine:
 
     def _on_bar_event(self, event: BarEvent) -> None:
         if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
             return
 
         iid = event.iid
@@ -219,9 +212,7 @@ class DataEngine:
             log.warning(
                 f"Received bar for unsubscribed {iid} ({tf}), unsubscribing"
             )
-            self._spawn(
-                self._gw.unsubscribe_bars((UnsubscribeBars(iid, tf),))
-            )
+            self._spawn(self._gw.unsub_bars((UnsubBars(iid, tf),)))
             return
 
         chart = self._state.asset.chart(iid, tf)
@@ -230,7 +221,7 @@ class DataEngine:
                 f"Subscribed chart {iid} ({tf}) missing in state, "
                 "dropping subscription"
             )
-            self._spawn(self.unsubscribe((UnsubscribeBars(iid, tf),)))
+            self._spawn(self.unsubscribe((UnsubBars(iid, tf),)))
             return
 
         match chart.add(event.bar):
@@ -247,51 +238,11 @@ class DataEngine:
         tf: TimeFrame,
         bars_count: int,
     ) -> Chart:
-        if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
-            raise RuntimeError("Gateway is not connected")
-
-        asset = self.get_asset(iid)
+        gw = self._require_gw()
+        asset = await self.get_asset(iid)
         now = Time.now()
-        provider = self._gw.provider
-
-        try:
-            history = await asyncio.to_thread(
-                Data.load_bars_last,
-                iid,
-                tf,
-                bars_count,
-                provider,
-                self._ctx,
-            )
-        except LookupError:
-            log.info(
-                f"No historical bars on disk for {iid} ({tf}), "
-                "fetching from gateway"
-            )
-            history = []
-
-        if history:
-            tail_begin = tf.end_frame(history[-1].t)
-            tail = await self._gw.fetch_bars(
-                iid, tf, TimeRange(tail_begin, now)
-            )
-            closed_tail = tail[:-1]  # скип текущего незакрытого бара
-            if closed_tail:
-                self._spawn(
-                    asyncio.to_thread(
-                        Data.append_bars,
-                        iid,
-                        tf,
-                        closed_tail,
-                        provider,
-                        self._ctx,
-                    )
-                )
-            bars = [*history, *tail][-bars_count:]
-        else:
-            begin = Time(now.ts - tf.nanos * bars_count)
-            bars = await self._gw.fetch_bars(iid, tf, TimeRange(begin, now))
+        begin = Time(now.ts - tf.nanos * bars_count)
+        bars = await gw.fetch_bars(iid, tf, TimeRange(begin, now))
 
         chart = Chart(iid, tf, bars)
         asset.set_chart(chart)

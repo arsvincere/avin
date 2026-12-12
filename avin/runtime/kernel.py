@@ -23,8 +23,6 @@ from avin.domain.event.any import AnyEvent
 from avin.domain.event.session import VenueChanged
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.venue import Venue
-from avin.gateway.config import BybitConfig, GatewayConfig
-from avin.gateway.factory import GatewayFactory
 from avin.gateway.protocol import Gateway
 from avin.runtime.context import Context
 from avin.runtime.engine.data import DataEngine
@@ -56,7 +54,6 @@ class Kernel:
             self._build_gateway(venue) if venue is not None else None
         )
         self._data_engine = DataEngine(
-            ctx=self._ctx,
             bus=self._bus,
             state=self._state,
             spawn=self.spawn,
@@ -73,6 +70,7 @@ class Kernel:
 
         self._cmd_queue: asyncio.Queue[AnyCommand] | None = None
         self._gw_queue: asyncio.Queue[AnyEvent] | None = None
+        self._stop_event: asyncio.Event | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread_ident: int | None = None
         self._running = False
@@ -124,6 +122,13 @@ class Kernel:
 
     def stop(self) -> None:
         self._running = False
+        if self._loop is None or self._stop_event is None:
+            return
+
+        if threading.get_ident() == self._thread_ident:
+            self._stop_event.set()
+        else:
+            self._loop.call_soon_threadsafe(self._stop_event.set)
 
     async def start(
         self,
@@ -133,6 +138,7 @@ class Kernel:
         self._thread_ident = threading.get_ident()
         self._cmd_queue = asyncio.Queue()
         self._gw_queue = asyncio.Queue()
+        self._stop_event = asyncio.Event()
         self._on_started = on_started
         self._running = True
 
@@ -150,6 +156,7 @@ class Kernel:
     ) -> None:
         assert self._cmd_queue is not None
         assert self._gw_queue is not None
+        assert self._stop_event is not None
 
         if on_flush is not None:
             on_flush()
@@ -174,8 +181,9 @@ class Kernel:
 
             cmd_task = asyncio.create_task(self._cmd_queue.get())
             gw_task = asyncio.create_task(self._gw_queue.get())
+            stop_task = asyncio.create_task(self._stop_event.wait())
             done, pending = await asyncio.wait(
-                {cmd_task, gw_task},
+                {cmd_task, gw_task, stop_task},
                 return_when=asyncio.FIRST_COMPLETED,
             )
             for task in pending:
@@ -250,17 +258,4 @@ class Kernel:
             log.exception(f"Kernel background task failed: {exc}")
 
     def _build_gateway(self, venue: Venue) -> Gateway:
-        cfg = self._gateway_config(venue)
-        return GatewayFactory.create(cfg, sink=self)
-
-    def _gateway_config(self, venue: Venue) -> GatewayConfig:
-        secret = self._ctx.wsp.secret
-        match venue:
-            case Venue.BYBIT:
-                return BybitConfig(
-                    api_key=secret.bybit_api_key,
-                    api_secret=secret.bybit_api_secret,
-                )
-
-            case _:
-                raise ValueError(f"Unsupported venue: {venue}")
+        return self._ctx.svc.gateway.gateway(venue, sink=self)

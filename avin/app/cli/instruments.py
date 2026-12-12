@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-import sys
+import asyncio
 
 import click
 
@@ -35,24 +35,15 @@ def instruments() -> None:
 def cache(ctx: Context, provider: Provider | None) -> None:
     """Download and cache instruments from data providers."""
 
-    providers = [provider] if provider is not None else ctx.wsp.data.providers
-    if not providers:
+    target = str(provider) if provider is not None else "configured providers"
+    click.echo(f"Caching instruments for {target}...")
+    results = asyncio.run(ctx.svc.instruments.cache(provider))
+    if not results:
         click.echo("No providers configured in data.toml.")
         return
 
-    has_errors = False
-    for item in providers:
-        click.echo(f"Caching instruments for {item}...")
-        try:
-            result = ctx.svc.instruments.cache(item)
-        except Exception as exc:
-            has_errors = True
-            click.secho(f"Error: {exc}", fg="red", err=True)
-            continue
+    for result in results:
         click.echo(result.report())
-
-    if has_errors:
-        sys.exit(1)
 
 
 @instruments.command("info")
@@ -84,40 +75,38 @@ def info(ctx: Context) -> None:
     "--category",
     type=CATEGORY,
     default=None,
-    help="Filter by instrument category (requires --exchange).",
+    help="Filter by instrument category.",
 )
 @click.option(
     "-l",
     "--limit",
-    type=click.IntRange(min=0),
-    default=10,
-    show_default=True,
-    help="Max instruments to show (0 for all).",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Maximum number of instruments to display.",
 )
 @click.pass_obj
-def list_(
+def list_instruments(
     ctx: Context,
     provider: Provider,
     exchange: Exchange | None,
     category: Category | None,
-    limit: int,
+    limit: int | None,
 ) -> None:
-    """List cached instrument IDs."""
+    """List cached instruments."""
 
-    found = ctx.svc.instruments.get_list(
-        provider, exchange=exchange, category=category
-    )
-    shown = found[:limit] if limit > 0 else found
+    items = ctx.svc.instruments.get_list(provider, exchange, category)
+    total = len(items)
+    displayed = items[:limit] if limit is not None else items
 
-    for instrument in shown:
-        click.echo(str(instrument.iid))
+    for item in displayed:
+        click.echo(str(item.iid))
 
-    if len(shown) < len(found):
-        click.echo(f"... ({len(shown)} of {len(found)})")
+    if limit is not None and total > limit:
+        click.echo(f"... ({limit} of {total})")
 
 
 @instruments.command("search")
-@click.argument("query", type=str, default="")
+@click.argument("query", default="")
 @click.option(
     "-p",
     "--provider",
@@ -139,14 +128,6 @@ def list_(
     default=None,
     help="Filter by instrument category.",
 )
-@click.option(
-    "-l",
-    "--limit",
-    type=click.IntRange(min=0),
-    default=10,
-    show_default=True,
-    help="Max instruments to show (0 for all).",
-)
 @click.pass_obj
 def search(
     ctx: Context,
@@ -154,31 +135,16 @@ def search(
     provider: Provider | None,
     exchange: Exchange | None,
     category: Category | None,
-    limit: int,
 ) -> None:
-    """Search cached instruments by InstrumentId or name."""
+    """Search cached instruments by ticker, ID, or name."""
 
-    found = ctx.svc.instruments.search(
-        query,
-        provider=provider,
-        exchange=exchange,
-        category=category,
-    )
-    if not found:
-        msg = (
-            f"No instruments matching '{query}'."
-            if query
-            else "No cached instruments found."
-        )
-        click.echo(msg)
+    items = ctx.svc.instruments.search(query, provider, exchange, category)
+    if not items:
+        click.echo(f"No instruments matching '{query}'.")
         return
 
-    shown = found[:limit] if limit > 0 else found
-    for i in shown:
-        click.echo(f"{i.provider}: {i.iid}")
-
-    if len(shown) < len(found):
-        click.echo(f"... ({len(shown)} of {len(found)})")
+    for item in items:
+        click.echo(f"{item.provider}: {item.iid} ({item.name})")
 
 
 @instruments.command("prune")
@@ -186,7 +152,7 @@ def search(
 def prune(ctx: Context) -> None:
     """Remove cached instruments for providers not listed in data.toml."""
 
-    result = ctx.svc.instruments.prune(ctx.wsp.data.providers)
+    result = ctx.svc.instruments.prune()
     click.echo(result.report())
 
 
@@ -208,15 +174,12 @@ def prune(ctx: Context) -> None:
 def delete(ctx: Context, provider: Provider | None, yes: bool) -> None:
     """Delete cached instruments."""
 
-    providers = [provider] if provider is not None else list(Provider)
     target = str(provider) if provider is not None else "ALL providers"
-
     if not yes:
         click.confirm(
             f"Delete cached instruments for {target}?",
             abort=True,
         )
 
-    for item in providers:
-        result = ctx.svc.instruments.delete(item)
-        click.echo(result.report())
+    result = ctx.svc.instruments.delete(provider)
+    click.echo(result.report())

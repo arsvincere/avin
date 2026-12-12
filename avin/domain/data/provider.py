@@ -10,13 +10,10 @@ from __future__ import annotations
 import enum
 
 
-class Provider(enum.Enum):
+class Provider(enum.StrEnum):
     BYBIT = "Bybit"
     TBANK = "T-Bank"
     MOEXALGO = "MOEXALGO"
-
-    def __str__(self) -> str:
-        return self.value
 
     def key(self) -> str:
         return self.name.lower()

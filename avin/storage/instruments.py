@@ -7,14 +7,13 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import shutil
-from collections.abc import Iterable
 from pathlib import Path
 
 import avin.storage.helper as helper
-from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.data.provider import Provider
+from avin.storage.helper import atomic_write_bytes
 from avin.storage.instruments_key import InstrumentsKey
 
 log = logging.getLogger(__name__)
@@ -56,24 +55,19 @@ class InstrumentsStorage:
 
         return sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
 
-    def save(
-        self, key: InstrumentsKey, instruments: Iterable[InstrumentInfo]
-    ) -> None:
+    def save(self, key: InstrumentsKey, data: bytes) -> None:
         if not key.is_file:
             raise ValueError(f"Expected file key for save, got '{key}'")
 
-        payload = [info.to_dict() for info in instruments]
-        if not payload:
-            raise ValueError(
-                f"Cannot save empty instruments list for '{key}'"
-            )
+        if not data:
+            raise ValueError(f"Cannot save empty data for '{key}'")
 
         path = self._root / key.path()
-        helper.atomic_write_json(payload, path)
+        atomic_write_bytes(data, path)
 
         log.debug(f"Saved {path}")
 
-    def load(self, key: InstrumentsKey) -> list[InstrumentInfo]:
+    def load(self, key: InstrumentsKey) -> bytes:
         if not key.is_file:
             raise ValueError(f"Expected file key for load, got '{key}'")
 
@@ -81,13 +75,15 @@ class InstrumentsStorage:
         if not path.is_file():
             raise FileNotFoundError(f"Instruments file not found: {path}")
 
-        raw_list = json.loads(path.read_text(encoding="utf-8"))
-
-        return [InstrumentInfo.from_dict(item) for item in raw_list]
+        return path.read_bytes()
 
     def delete(self, key: InstrumentsKey) -> None:
-        target = self._root / key.path()
+        if key.is_root:
+            for provider in Provider:
+                self.delete(InstrumentsKey(provider))
+            return
 
+        target = self._root / key.path()
         if not target.exists():
             return
 

@@ -13,12 +13,9 @@ from avin.domain.data.provider import Provider
 from avin.domain.market.venue import Venue
 
 
-class Exchange(enum.Enum):
+class Exchange(enum.StrEnum):
     BYBIT = "Bybit"
     MOEX = "MOEX"
-
-    def __str__(self) -> str:
-        return self.value
 
     def key(self) -> str:
         return self.name.lower()

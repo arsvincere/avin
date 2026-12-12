@@ -12,16 +12,23 @@ from pathlib import Path
 import pytest
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.time.day import Day
 from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
+from tests._factories.instrument import make_iid
 
-_IID = InstrumentId.parse("MOEX.SHARE.SBER")
+_IID = make_iid("MOEX.SHARE.SBER")
+_DAY = Day.from_key("2025-01-10")
 
 
 @pytest.mark.parametrize(
     ("key", "expected_path", "is_file"),
     [
+        (
+            DataKey(),
+            Path(""),
+            False,
+        ),
         (
             DataKey(Provider.TBANK),
             Path("tbank"),
@@ -42,6 +49,16 @@ _IID = InstrumentId.parse("MOEX.SHARE.SBER")
             Path("tbank/moex/share/sber/bar_1m/2025.parquet"),
             True,
         ),
+        (
+            DataKey(Provider.TBANK, _IID, MarketData.TICK, Year(2025)),
+            Path("tbank/moex/share/sber/tick/2025"),
+            False,
+        ),
+        (
+            DataKey(Provider.TBANK, _IID, MarketData.TICK, Year(2025), _DAY),
+            Path("tbank/moex/share/sber/tick/2025/2025-01-10.parquet"),
+            True,
+        ),
     ],
 )
 def test_market_data_key_path_and_flags(
@@ -57,19 +74,45 @@ def test_market_data_key_path_and_flags(
     ("kwargs", "error_msg"),
     [
         (
-            {
-                "provider": Provider.TBANK,
-                "md": MarketData.BAR_1M,
-            },
+            {"iid": _IID},
+            "without 'provider'",
+        ),
+        (
+            {"provider": Provider.TBANK, "md": MarketData.BAR_1M},
             "without 'iid'",
+        ),
+        (
+            {"provider": Provider.TBANK, "iid": _IID, "year": Year(2025)},
+            "without 'md'",
         ),
         (
             {
                 "provider": Provider.TBANK,
                 "iid": _IID,
+                "md": MarketData.BAR_1M,
                 "year": Year(2025),
+                "day": _DAY,
             },
-            "without 'md'",
+            "Cannot specify 'day' for market data",
+        ),
+        (
+            {
+                "provider": Provider.TBANK,
+                "iid": _IID,
+                "md": MarketData.TICK,
+                "day": _DAY,
+            },
+            "Cannot specify 'day' without 'year'",
+        ),
+        (
+            {
+                "provider": Provider.TBANK,
+                "iid": _IID,
+                "md": MarketData.TICK,
+                "year": Year(2024),
+                "day": _DAY,
+            },
+            "does not match year",
         ),
     ],
 )
@@ -85,6 +128,7 @@ def test_data_key_as_unpack_helpers() -> None:
     iid_key = DataKey(Provider.TBANK, _IID)
     md_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
     file_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    day_key = DataKey(Provider.TBANK, _IID, MarketData.TICK, Year(2025), _DAY)
 
     assert iid_key.as_provider_iid() == (Provider.TBANK, _IID)
     assert md_key.as_provider_iid_md() == (
@@ -98,65 +142,93 @@ def test_data_key_as_unpack_helpers() -> None:
         MarketData.BAR_1M,
         Year(2025),
     )
+    assert day_key.as_provider_iid_md_day() == (
+        Provider.TBANK,
+        _IID,
+        MarketData.TICK,
+        _DAY,
+    )
 
     with pytest.raises(ValueError, match="Expected instrument DataKey"):
         p_key.as_provider_iid()
     with pytest.raises(ValueError, match="Expected market data DataKey"):
         iid_key.as_provider_iid_md()
-    with pytest.raises(ValueError, match="Expected file DataKey"):
+    with pytest.raises(ValueError, match="Expected year DataKey"):
         md_key.as_provider_iid_md_year()
+    with pytest.raises(ValueError, match="Expected day DataKey"):
+        file_key.as_provider_iid_md_day()
 
 
 def test_data_key_from_path_and_errors() -> None:
-    rel = Path("tbank/moex/share/sber/bar_1m/2025.parquet")
-    key = DataKey.from_path(rel)
-    assert key == DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    bar_rel = Path("tbank/moex/share/sber/bar_1m/2025.parquet")
+    assert DataKey.from_path(bar_rel) == DataKey(
+        Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025)
+    )
+
+    tick_rel = Path("tbank/moex/share/sber/tick/2025/2025-01-10.parquet")
+    assert DataKey.from_path(tick_rel) == DataKey(
+        Provider.TBANK, _IID, MarketData.TICK, Year(2025), _DAY
+    )
 
     with pytest.raises(ValueError, match="Expected relative path"):
         DataKey.from_path(Path("/tbank/moex/share/sber/bar_1m/2025.parquet"))
+
+    with pytest.raises(ValueError, match="expected '.parquet' suffix"):
+        DataKey.from_path(Path("tbank/moex/share/sber/bar_1m/2025.csv"))
+
+    with pytest.raises(ValueError, match="Invalid tick key path"):
+        DataKey.from_path(Path("tbank/moex/share/sber/tick/2025.parquet"))
+
+    with pytest.raises(ValueError, match="Invalid bar key path"):
+        DataKey.from_path(
+            Path("tbank/moex/share/sber/bar_1m/2025/2025-01-10.parquet")
+        )
 
     with pytest.raises(ValueError, match="Invalid market data key path"):
         DataKey.from_path(Path("tbank/moex/share/sber/2025.parquet"))
 
 
 def test_data_key_level_properties() -> None:
+    root_key = DataKey()
     p_key = DataKey(Provider.TBANK)
     iid_key = DataKey(Provider.TBANK, _IID)
-    md_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
-    year_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    md_key = DataKey(Provider.TBANK, _IID, MarketData.TICK)
+    year_key = DataKey(Provider.TBANK, _IID, MarketData.TICK, Year(2025))
+    day_key = DataKey(Provider.TBANK, _IID, MarketData.TICK, Year(2025), _DAY)
 
+    assert root_key.is_root is True
     assert p_key.is_provider is True
-    assert p_key.is_instrument is False
-    assert p_key.is_md is False
-    assert p_key.is_year is False
-
-    assert iid_key.is_provider is False
     assert iid_key.is_instrument is True
-    assert iid_key.is_md is False
-    assert iid_key.is_year is False
-
-    assert md_key.is_provider is False
-    assert md_key.is_instrument is False
     assert md_key.is_md is True
-    assert md_key.is_year is False
-
-    assert year_key.is_provider is False
-    assert year_key.is_instrument is False
-    assert year_key.is_md is False
     assert year_key.is_year is True
+    assert day_key.is_day is True
+    assert year_key.is_day is False
 
 
 def test_data_key_add_operator_and_errors() -> None:
-    p_key = DataKey(Provider.TBANK)
+    root_key = DataKey()
+    p_key = root_key + Provider.TBANK
     iid_key = p_key + _IID
-    md_key = iid_key + MarketData.BAR_1M
-    year_key = md_key + Year(2025)
+    bar_md_key = iid_key + MarketData.BAR_1M
+    year_key = bar_md_key + Year(2025)
+
+    tick_md_key = iid_key + MarketData.TICK
+    tick_year_key = tick_md_key + Year(2025)
+    tick_day_from_md = tick_md_key + _DAY
+    tick_day_from_year = tick_year_key + _DAY
 
     assert iid_key == DataKey(Provider.TBANK, _IID)
-    assert md_key == DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
+    assert bar_md_key == DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
     assert year_key == DataKey(
         Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025)
     )
+    assert tick_day_from_md == DataKey(
+        Provider.TBANK, _IID, MarketData.TICK, Year(2025), _DAY
+    )
+    assert tick_day_from_year == tick_day_from_md
+
+    with pytest.raises(ValueError, match="Cannot add Provider"):
+        _ = p_key + Provider.TBANK
 
     with pytest.raises(ValueError, match="Cannot add InstrumentId"):
         _ = iid_key + _IID
@@ -166,6 +238,9 @@ def test_data_key_add_operator_and_errors() -> None:
 
     with pytest.raises(ValueError, match="Cannot add Year"):
         _ = iid_key + Year(2025)
+
+    with pytest.raises(ValueError, match="Cannot add Day"):
+        _ = iid_key + _DAY
 
     with pytest.raises(TypeError):
         _ = p_key + "bad"  # type: ignore[operator]

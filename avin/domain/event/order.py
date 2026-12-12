@@ -16,6 +16,18 @@ from avin.domain.market.quantity import Quantity
 from avin.domain.order.fill import Fill
 
 
+class FillEvent(msgspec.Struct, frozen=True):
+    order_id: Id
+    fill: Fill
+
+    def __post_init__(self) -> None:
+        if self.fill.order_id != self.order_id:
+            raise ValueError(
+                f"Fill order id {self.fill.order_id} does not match "
+                f"event order id {self.order_id}"
+            )
+
+
 class OrderPosted(msgspec.Struct, frozen=True):
     order_id: Id
     ext_id: str
@@ -52,14 +64,6 @@ class OrderAmended(msgspec.Struct, frozen=True):
 
 class OrderFilled(msgspec.Struct, frozen=True):
     order_id: Id
-    fill: Fill
-
-    def __post_init__(self) -> None:
-        if self.fill.order_id != self.order_id:
-            raise ValueError(
-                f"Fill order id {self.fill.order_id} does not match "
-                f"event order id {self.order_id}"
-            )
 
 
 class OrderCanceled(msgspec.Struct, frozen=True):
@@ -77,5 +81,10 @@ class OrderRejected(msgspec.Struct, frozen=True):
 
 
 type OrderEvent = (
-    OrderPosted | OrderAmended | OrderFilled | OrderCanceled | OrderRejected
+    FillEvent
+    | OrderPosted
+    | OrderAmended
+    | OrderFilled
+    | OrderCanceled
+    | OrderRejected
 )

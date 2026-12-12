@@ -14,7 +14,10 @@ from pathlib import Path
 import polars as pl
 
 import avin.storage.helper as helper
-from avin.domain.time.time import Time
+from avin.domain.data.market_data import MarketData
+from avin.domain.data.provider import Provider
+from avin.domain.time.day import Day
+from avin.domain.time.time import DAY, Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
@@ -66,23 +69,51 @@ class DataStorage:
         if not dir_path.is_dir():
             return []
 
-        years = [
-            Year.from_key(path.stem) for path in dir_path.glob("*.parquet")
-        ]
+        if md_key.md is MarketData.TICK:
+            years = [
+                Year.from_key(path.name)
+                for path in dir_path.iterdir()
+                if path.is_dir()
+            ]
+        else:
+            years = [
+                Year.from_key(path.stem)
+                for path in dir_path.glob("*.parquet")
+            ]
+
         years.sort()
 
         return years
 
+    def available_days(self, key: DataKey) -> list[Day]:
+        if key.md is not MarketData.TICK:
+            raise ValueError(f"Expected TICK market data key, got '{key}'")
+
+        if key.is_year:
+            year_path = self._root / key.path()
+            if not year_path.is_dir():
+                return []
+
+            days = [Day.from_key(p.stem) for p in year_path.glob("*.parquet")]
+            days.sort()
+
+            return days
+
+        if key.is_md:
+            days: list[Day] = []
+            for year in self.available_years(key):
+                days.extend(self.available_days(key + year))
+
+            return days
+
+        raise ValueError(
+            f"Expected md or year DataKey for available_days, got '{key}'"
+        )
+
     def last_time(self, key: DataKey) -> Time | None:
-        if key.is_file:
-            last_key = key
-            if not self.is_exist(last_key):
-                return None
-        else:
-            available_years = self.available_years(key)
-            if not available_years:
-                return None
-            last_key = key + available_years[-1]
+        last_key = self._resolve_last_file_key(key)
+        if last_key is None:
+            return None
 
         path = self._root / last_key.path()
         last_ts = (
@@ -131,19 +162,11 @@ class DataStorage:
 
         dir_path = self._root / md_key.path()
         if not dir_path.is_dir():
-            raise FileNotFoundError(f"MarketData dir not found: {dir_path}")
+            return None
 
-        paths: list[Path] = []
-        for year in time_range.to_years():
-            year_key = md_key + year
-            file_path = self._root / year_key.path()
-            if file_path.is_file():
-                paths.append(file_path)
-
+        paths = self._range_file_paths(md_key, time_range)
         if not paths:
-            raise FileNotFoundError(
-                f"No MarketData files found for '{md_key}' in {time_range}"
-            )
+            return None
 
         scans = [
             pl.scan_parquet(path).filter(
@@ -159,26 +182,25 @@ class DataStorage:
 
         return df
 
-    def load_last(self, md_key: DataKey, count: int) -> pl.DataFrame | None:
+    def load_last_rows(
+        self, md_key: DataKey, rows: int
+    ) -> pl.DataFrame | None:
         if not md_key.is_md:
             raise ValueError(
                 f"Expected market data directory key, got '{md_key}'"
             )
 
-        if count < 1:
-            raise ValueError(f"'count' must be >= 1, got {count}")
+        if rows < 1:
+            raise ValueError(f"'rows' must be >= 1, got {rows}")
 
-        years = self.available_years(md_key)
-        if not years:
-            raise FileNotFoundError(
-                f"No MarketData files found for '{md_key}'"
-            )
+        file_keys = self._all_file_keys(md_key)
+        if not file_keys:
+            return None
 
         chunks: list[pl.DataFrame] = []
-        remaining = count
+        remaining = rows
 
-        for year in reversed(years):
-            file_key = md_key + year
+        for file_key in reversed(file_keys):
             file_path = self._root / file_key.path()
             chunk = pl.scan_parquet(file_path).tail(remaining).collect()
             if chunk.is_empty():
@@ -196,9 +218,33 @@ class DataStorage:
 
         return pl.concat(chunks)
 
-    def delete(self, key: DataKey) -> None:
-        target = self._root / key.path()
+    def load_last_days(
+        self, md_key: DataKey, days: int
+    ) -> pl.DataFrame | None:
+        if not md_key.is_md:
+            raise ValueError(
+                f"Expected market data directory key, got '{md_key}'"
+            )
 
+        if days < 1:
+            raise ValueError(f"'days' must be >= 1, got {days}")
+
+        last_t = self.last_time(md_key)
+        if last_t is None:
+            return None
+
+        end = Day.from_time(last_t).end
+        begin = Time(end.ts - days * DAY)
+
+        return self.load_range(md_key, TimeRange(begin, end))
+
+    def delete(self, key: DataKey) -> None:
+        if key.is_root:
+            for provider in Provider:
+                self.delete(DataKey(provider))
+            return
+
+        target = self._root / key.path()
         if not target.exists():
             return
 
@@ -208,3 +254,51 @@ class DataStorage:
             shutil.rmtree(target)
 
         helper.prune_empty_dirs(target.parent, self._root)
+
+    def _resolve_last_file_key(self, key: DataKey) -> DataKey | None:
+        if key.is_file:
+            return key if self.is_exist(key) else None
+
+        if key.md is MarketData.TICK:
+            if key.is_year:
+                days = self.available_days(key)
+                if not days:
+                    return None
+                return key + days[-1]
+
+            if key.is_md:
+                for year in reversed(self.available_years(key)):
+                    days = self.available_days(key + year)
+                    if days:
+                        return key + days[-1]
+                return None
+
+        if key.is_md:
+            years = self.available_years(key)
+            if not years:
+                return None
+            return key + years[-1]
+
+        raise ValueError(f"Cannot resolve last file for DataKey '{key}'")
+
+    def _range_file_paths(
+        self, md_key: DataKey, time_range: TimeRange
+    ) -> list[Path]:
+        if md_key.md is MarketData.TICK:
+            file_keys = [md_key + day for day in time_range.to_days()]
+        else:
+            file_keys = [md_key + year for year in time_range.to_years()]
+
+        paths: list[Path] = []
+        for file_key in file_keys:
+            file_path = self._root / file_key.path()
+            if file_path.is_file():
+                paths.append(file_path)
+
+        return paths
+
+    def _all_file_keys(self, md_key: DataKey) -> list[DataKey]:
+        if md_key.md is MarketData.TICK:
+            return [md_key + day for day in self.available_days(md_key)]
+
+        return [md_key + year for year in self.available_years(md_key)]

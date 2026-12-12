@@ -7,6 +7,9 @@
 
 from __future__ import annotations
 
+import msgspec
+
+from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.watchlist import Watchlist
 from avin.storage.watchlist import WatchlistStorage
 
@@ -22,10 +25,16 @@ class WatchlistService:
         return self._storage.names()
 
     def save(self, wl: Watchlist) -> None:
-        self._storage.save(wl)
+        raw = msgspec.json.encode([str(iid) for iid in wl.iids])
+        formatted = msgspec.json.format(raw, indent=2)
+        self._storage.save(wl.name, formatted)
 
     def load(self, name: str) -> Watchlist:
-        return self._storage.load(name)
+        raw = self._storage.load(name)
+        items = msgspec.json.decode(raw, type=list[str])
+        iids = [InstrumentId.parse(item) for item in items]
+
+        return Watchlist(name, iids)
 
     def delete(self, name: str) -> None:
         self._storage.delete(name)

@@ -10,11 +10,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-import msgspec
-
 import avin.storage.helper as helper
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.watchlist import Watchlist
+from avin.storage.helper import atomic_write_bytes
 
 log = logging.getLogger(__name__)
 
@@ -32,23 +29,18 @@ class WatchlistStorage:
     def is_exist(self, name: str) -> bool:
         return self._path(name).is_file()
 
-    def save(self, wl: Watchlist) -> None:
-        path = self._path(wl.name)
-        items = [str(iid) for iid in wl.iids]
-        raw = msgspec.json.format(msgspec.json.encode(items), indent=2)
-        helper.atomic_write_bytes(raw, path)
+    def save(self, name: str, data: bytes) -> None:
+        path = self._path(name)
+        atomic_write_bytes(data, path)
 
         log.debug(f"Saved {path}")
 
-    def load(self, name: str) -> Watchlist:
+    def load(self, name: str) -> bytes:
         path = self._path(name)
         if not path.is_file():
             raise FileNotFoundError(f"Watchlist file not found: {path}")
 
-        raw = msgspec.json.decode(path.read_bytes(), type=list[str])
-        assets = [InstrumentId.parse(item) for item in raw]
-
-        return Watchlist(name=path.stem, iids=assets)
+        return path.read_bytes()
 
     def delete(self, name: str) -> None:
         path = self._path(name)

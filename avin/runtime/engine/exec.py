@@ -39,6 +39,7 @@ from avin.domain.event.account import (
     PositionsSynced,
 )
 from avin.domain.event.order import (
+    FillEvent,
     OrderAmended,
     OrderCanceled,
     OrderFilled,
@@ -58,7 +59,7 @@ from avin.domain.order.limit import LimitOrder
 from avin.domain.order.order import AnyOrder, Order
 from avin.domain.order.stop import StopOrder
 from avin.domain.order.stop_limit import StopLimitOrder
-from avin.gateway.protocol import ExecutionGateway
+from avin.gateway.protocol import ExecGate
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
@@ -72,7 +73,7 @@ class ExecEngine:
         bus: Bus,
         state: State,
         spawn: Spawner,
-        gateway: ExecutionGateway | None,
+        gateway: ExecGate | None,
     ) -> None:
         self._bus = bus
         self._state = state
@@ -82,7 +83,7 @@ class ExecEngine:
 
         self._register_handlers()
 
-    def set_gateway(self, gateway: ExecutionGateway | None) -> None:
+    def set_gateway(self, gateway: ExecGate | None) -> None:
         self._gw = gateway
 
     def reset(self) -> None:
@@ -179,10 +180,12 @@ class ExecEngine:
         # event order
         self._bus.register(OrderPosted, self._on_order_posted)
         self._bus.register(OrderAmended, self._on_order_amended)
+        self._bus.register(FillEvent, self._on_fill_event)
         self._bus.register(OrderFilled, self._on_order_filled)
         self._bus.register(OrderCanceled, self._on_order_canceled)
         self._bus.register(OrderRejected, self._on_order_rejected)
 
+        # event position
         self._bus.register(PositionOpened, self._on_position_opened)
         self._bus.register(PositionUpdated, self._on_position_updated)
         self._bus.register(PositionClosed, self._on_position_closed)
@@ -271,26 +274,30 @@ class ExecEngine:
         await self._gw.cancel_order(cmd)
 
     async def _exec_cancel_for_iid(self, iid: InstrumentId) -> None:
-        if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
-            return
-
-        # TODO: надо пачкой сразу отменять а не по одному
-        # asyncio gather
-        for order in self._state.account.orders_for(iid):
-            if order.is_open:
-                await self._gw.cancel_order(CancelOrder(order))
+        gw = self._require_gw()
+        cmds = [
+            CancelOrder(order)
+            for order in self._state.account.orders_for(iid)
+            if order.is_open
+        ]
+        if cmds:
+            await asyncio.gather(*(gw.cancel_order(cmd) for cmd in cmds))
 
     async def _exec_cancel_all(self) -> None:
-        if self._gw is None:
-            # TODO: продумать поведение при self._gw is None
-            return
+        gw = self._require_gw()
+        cmds = [
+            CancelOrder(order)
+            for order in self._state.account.orders()
+            if order.is_open
+        ]
+        if cmds:
+            await asyncio.gather(*(gw.cancel_order(cmd) for cmd in cmds))
 
-        # TODO: надо пачкой сразу отменять а не по одному
-        # asyncio gather
-        for order in self._state.account.orders():
-            if order.is_open:
-                await self._gw.cancel_order(CancelOrder(order))
+    def _require_gw(self) -> ExecGate:
+        if self._gw is None:
+            raise RuntimeError("Gateway is not connected")
+
+        return self._gw
 
     def _on_order_posted(self, event: OrderPosted) -> None:
         account = self._state.account.require()
@@ -328,11 +335,11 @@ class ExecEngine:
         _apply_amend(active, event.qty, event.price, event.stop_price)
         self._bus.publish(event)
 
-    def _on_order_filled(self, event: OrderFilled) -> None:
+    def _on_fill_event(self, event: FillEvent) -> None:
         account = self._state.account.require()
         order = self._find_order(event.order_id)
         if order is None:
-            self._handle_desync(event.order_id, "OrderFilled")
+            self._handle_desync(event.order_id, "FillEvent")
             return
 
         order.apply_fill(event.fill)
@@ -340,6 +347,16 @@ class ExecEngine:
             self._new_orders.pop(event.order_id, None)
             account.remove_order(event.order_id)
 
+        self._bus.publish(event)
+
+    def _on_order_filled(self, event: OrderFilled) -> None:
+        account = self._state.account.require()
+        order = self._find_order(event.order_id)
+        if order is None:
+            return
+
+        self._new_orders.pop(event.order_id, None)
+        account.remove_order(event.order_id)
         self._bus.publish(event)
 
     def _on_order_canceled(self, event: OrderCanceled) -> None:

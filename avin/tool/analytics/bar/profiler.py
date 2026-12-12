@@ -78,7 +78,7 @@ log = logging.getLogger(__name__)
 
 class BarProfiler:
     def __init__(self, service: Service) -> None:
-        self._service = service
+        self._svc = service
 
     def run(
         self,
@@ -104,10 +104,10 @@ class BarProfiler:
         self.clear_cache()
 
     def summary(self, asset: AnyAsset, tf: TimeFrame) -> BarSummary:
-        return _cached_load_summary(self._service, asset, tf)
+        return _cached_load_summary(self._svc, asset, tf)
 
     def dist(self, asset: AnyAsset, tf: TimeFrame, feat: BarFeat) -> Dist:
-        return _cached_load_dist(self._service, asset, tf, feat)
+        return _cached_load_dist(self._svc, asset, tf, feat)
 
     def size_bins(
         self, asset: AnyAsset, tf: TimeFrame, feat: BarFeat
@@ -146,7 +146,7 @@ class BarProfiler:
         sig: int,
     ) -> None:
         md = MarketData.from_tf(tf)
-        bars_df = self._service.data.load_df_range(asset.info, md, time_range)
+        bars_df = self._svc.assets.load_df_range(asset, md, time_range)
         bars_df = bars_df.filter(pl.col("volume") > 0)
         if bars_df.is_empty():
             log.warning(f"No bars with volume > 0 for {asset.iid} {tf}")
@@ -160,7 +160,7 @@ class BarProfiler:
         for feat in feats:
             dist = BarStat.eval_dist(feat_df, feat)
             dists[feat] = dist
-            self._service.analytics.save(
+            self._svc.analytics.save(
                 asset.info,
                 md,
                 _dist_name(feat),
@@ -169,7 +169,7 @@ class BarProfiler:
             )
 
         summary = BarStat.eval_summary(asset.iid, tf, feat_df, dists)
-        self._service.analytics.save(
+        self._svc.analytics.save(
             asset.info,
             md,
             _summary_name(),

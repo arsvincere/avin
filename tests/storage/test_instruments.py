@@ -13,89 +13,49 @@ import pytest
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
 from avin.storage.instruments import InstrumentsStorage
 from avin.storage.instruments_key import InstrumentsKey
-
-
-def _instrument(
-    iid: str = "BYBIT.PERPETUAL.BTCUSDT",
-    name: str = "BTCUSDT",
-) -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse(iid),
-        name=name,
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={"symbol": name},
-    )
 
 
 def test_save_load_and_is_exist(tmp_path: Path) -> None:
     storage = InstrumentsStorage(tmp_path)
     key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
-    items = [
-        _instrument("BYBIT.PERPETUAL.BTCUSDT", "BTCUSDT"),
-        _instrument("BYBIT.PERPETUAL.ETHUSDT", "ETHUSDT"),
-    ]
+    raw = b'[{"ticker": "BTCUSDT"}]'
 
     assert not storage.is_exist(key)
 
-    storage.save(key, items)
+    storage.save(key, raw)
 
     assert storage.is_exist(key)
     assert storage.is_exist(InstrumentsKey(Provider.BYBIT))
-    assert storage.load(key) == items
+    assert storage.load(key) == raw
 
 
-def test_save_requires_file_key(tmp_path: Path) -> None:
+def test_save_and_load_validation_errors(tmp_path: Path) -> None:
     storage = InstrumentsStorage(tmp_path)
     dir_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT)
+    file_key = InstrumentsKey(
+        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
+    )
 
     with pytest.raises(ValueError, match="Expected file key"):
-        storage.save(dir_key, [_instrument()])
+        storage.save(dir_key, b"data")
 
-
-def test_save_empty_instruments_raises(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
-
-    with pytest.raises(ValueError, match="Cannot save empty instruments"):
-        storage.save(key, [])
-
-
-def test_load_requires_file_key(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    dir_key = InstrumentsKey(Provider.BYBIT)
+    with pytest.raises(ValueError, match="Cannot save empty data"):
+        storage.save(file_key, b"")
 
     with pytest.raises(ValueError, match="Expected file key"):
         storage.load(dir_key)
 
-
-def test_load_missing_file_raises(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-
     with pytest.raises(FileNotFoundError, match="Instruments file not found"):
-        storage.load(key)
+        storage.load(file_key)
 
 
-def test_keys_empty_storage_and_missing_prefix(tmp_path: Path) -> None:
+def test_keys_and_size(tmp_path: Path) -> None:
     storage = InstrumentsStorage(tmp_path)
-
     assert storage.keys() == []
     assert storage.keys(InstrumentsKey(Provider.BYBIT)) == []
 
-
-def test_keys_returns_sorted_keys_and_filters_by_prefix(
-    tmp_path: Path,
-) -> None:
-    storage = InstrumentsStorage(tmp_path)
     bybit_perp = InstrumentsKey(
         Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
     )
@@ -104,9 +64,9 @@ def test_keys_returns_sorted_keys_and_filters_by_prefix(
         Provider.TBANK, Exchange.MOEX, Category.SHARE
     )
 
-    storage.save(bybit_spot, [_instrument("BYBIT.SPOT.BTCUSDT")])
-    storage.save(bybit_perp, [_instrument("BYBIT.PERPETUAL.BTCUSDT")])
-    storage.save(tbank_share, [_instrument("MOEX.SHARE.SBER", "Sber")])
+    storage.save(bybit_spot, b"spot_bytes")
+    storage.save(bybit_perp, b"perp_bytes_longer")
+    storage.save(tbank_share, b"share_bytes")
 
     assert storage.keys() == [bybit_perp, bybit_spot, tbank_share]
     assert storage.keys(InstrumentsKey(Provider.BYBIT)) == [
@@ -117,16 +77,19 @@ def test_keys_returns_sorted_keys_and_filters_by_prefix(
         tbank_share
     ]
 
-
-def test_keys_with_file_key_raises(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    file_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-
     with pytest.raises(ValueError, match="Expected directory key"):
-        storage.keys(file_key)
+        storage.keys(bybit_spot)
+
+    assert storage.size(bybit_spot) == len(b"spot_bytes")
+    assert storage.size(InstrumentsKey(Provider.BYBIT)) == len(
+        b"spot_bytes"
+    ) + len(b"perp_bytes_longer")
+
+    with pytest.raises(FileNotFoundError, match="Instruments path not found"):
+        storage.size(InstrumentsKey(Provider.MOEXALGO))
 
 
-def test_size_file_and_directories(tmp_path: Path) -> None:
+def test_delete_file_provider_and_root(tmp_path: Path) -> None:
     storage = InstrumentsStorage(tmp_path)
     spot_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
     perp_key = InstrumentsKey(
@@ -134,82 +97,19 @@ def test_size_file_and_directories(tmp_path: Path) -> None:
     )
     tbank_key = InstrumentsKey(Provider.TBANK, Exchange.MOEX, Category.SHARE)
 
-    storage.save(spot_key, [_instrument("BYBIT.SPOT.BTCUSDT")])
-    storage.save(perp_key, [_instrument("BYBIT.PERPETUAL.ETHUSDT")])
-    storage.save(tbank_key, [_instrument("MOEX.SHARE.SBER", "Sber")])
+    storage.save(spot_key, b"spot")
+    storage.save(perp_key, b"perp")
+    storage.save(tbank_key, b"share")
 
-    spot_size = (tmp_path / spot_key.path()).stat().st_size
-    perp_size = (tmp_path / perp_key.path()).stat().st_size
-    tbank_size = (tmp_path / tbank_key.path()).stat().st_size
-
-    assert storage.size(spot_key) == spot_size
-    assert storage.size(perp_key) == perp_size
-    assert (
-        storage.size(InstrumentsKey(Provider.BYBIT, Exchange.BYBIT))
-        == spot_size + perp_size
+    # Безопасный no-op на несуществующем ключе
+    storage.delete(
+        InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.OPTION)
     )
-    assert storage.size(InstrumentsKey(Provider.BYBIT)) == (
-        spot_size + perp_size
-    )
-    assert storage.size(InstrumentsKey(Provider.TBANK)) == tbank_size
-
-
-@pytest.mark.parametrize(
-    "key",
-    [
-        InstrumentsKey(Provider.BYBIT),
-        InstrumentsKey(Provider.BYBIT, Exchange.BYBIT),
-        InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT),
-    ],
-)
-def test_size_missing_path_raises(
-    tmp_path: Path, key: InstrumentsKey
-) -> None:
-    storage = InstrumentsStorage(tmp_path)
-
-    with pytest.raises(FileNotFoundError, match="Instruments path not found"):
-        storage.size(key)
-
-
-def test_delete_file_prunes_empty_dirs(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    spot_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    perp_key = InstrumentsKey(
-        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
-    )
-
-    storage.save(spot_key, [_instrument("BYBIT.SPOT.BTCUSDT")])
-    storage.save(perp_key, [_instrument("BYBIT.PERPETUAL.BTCUSDT")])
 
     storage.delete(spot_key)
     assert not storage.is_exist(spot_key)
     assert storage.is_exist(perp_key)
 
-    storage.delete(perp_key)
-    assert not storage.is_exist(perp_key)
-    assert not storage.is_exist(InstrumentsKey(Provider.BYBIT))
-    assert tmp_path.exists()
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_delete_provider_dir(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    spot_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    perp_key = InstrumentsKey(
-        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
-    )
-
-    storage.save(spot_key, [_instrument("BYBIT.SPOT.BTCUSDT")])
-    storage.save(perp_key, [_instrument("BYBIT.PERPETUAL.BTCUSDT")])
-
-    storage.delete(InstrumentsKey(Provider.BYBIT))
-
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_delete_nonexistent_is_noop(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-
-    storage.delete(key)
+    # Корневой InstrumentsKey() удаляет все провайдеры
+    storage.delete(InstrumentsKey())
     assert list(tmp_path.iterdir()) == []

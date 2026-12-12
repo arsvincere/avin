@@ -9,10 +9,6 @@ from __future__ import annotations
 
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
 from avin.domain.time.year import Year
 from avin.service.data.syncer.task import (
     ConvertTask,
@@ -20,36 +16,30 @@ from avin.service.data.syncer.task import (
     UpdateTask,
 )
 from avin.storage.data_key import DataKey
+from tests._factories.instrument import make_iid
 
 
-def _instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
-        name="BTCUSDT",
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={},
-    )
+def test_syncer_tasks_keys() -> None:
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
 
-
-def test_task_keys() -> None:
-    inst = _instrument()
-    iid = inst.iid
-
-    dl = DownloadTask(inst, MarketData.BAR_1M, Year(2025))
+    dl = DownloadTask(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026))
     assert dl.key == DataKey(
-        Provider.BYBIT, iid, MarketData.BAR_1M, Year(2025)
+        Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026)
     )
 
-    upd = UpdateTask(inst, MarketData.BAR_1H)
-    assert upd.md_key == DataKey(Provider.BYBIT, iid, MarketData.BAR_1H)
+    upd = UpdateTask(Provider.BYBIT, iid, MarketData.TICK)
+    assert upd.md_key == DataKey(Provider.BYBIT, iid, MarketData.TICK)
 
-    conv = ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2025))
+    conv = ConvertTask(
+        Provider.BYBIT,
+        iid,
+        MarketData.BAR_1M,
+        MarketData.BAR_5M,
+        Year(2026),
+    )
     assert conv.source_key == DataKey(
-        Provider.BYBIT, iid, MarketData.BAR_1M, Year(2025)
+        Provider.BYBIT, iid, MarketData.BAR_1M, Year(2026)
     )
     assert conv.target_key == DataKey(
-        Provider.BYBIT, iid, MarketData.BAR_5M, Year(2025)
+        Provider.BYBIT, iid, MarketData.BAR_5M, Year(2026)
     )

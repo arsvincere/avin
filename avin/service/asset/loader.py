@@ -1,0 +1,104 @@
+# ────────────────────────────────────────────────────────────────────────────
+#  AVIN
+#  Understand the market before trading it.
+#
+#  https://avin.info
+# ────────────────────────────────────────────────────────────────────────────
+
+from __future__ import annotations
+
+from avin.domain.chart.chart import Chart
+from avin.domain.data.market_data import MarketData
+from avin.domain.footprint.tick import Tick
+from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.time.time_range import TimeRange
+from avin.domain.time.timeframe import TimeFrame
+from avin.service.df import DfMapper
+from avin.storage.data import DataStorage
+from avin.storage.data_key import DataKey
+
+
+class DataLoader:
+    def __init__(
+        self,
+        info: InstrumentInfo,
+        storage: DataStorage,
+    ) -> None:
+        self._info = info
+        self._storage = storage
+
+    def load_chart(self, tf: TimeFrame, bars: int) -> Chart:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.from_tf(tf),
+        )
+        df = self._storage.load_last_rows(md_key, bars)
+        if df is None:
+            raise LookupError(f"No bars found for '{self._info.iid}' ({tf})")
+
+        return Chart(self._info.iid, tf, DfMapper.to_bars(df))
+
+    def load_chart_days(self, tf: TimeFrame, days: int) -> Chart:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.from_tf(tf),
+        )
+        df = self._storage.load_last_days(md_key, days)
+        if df is None:
+            raise LookupError(f"No bars found for '{self._info.iid}' ({tf})")
+
+        return Chart(self._info.iid, tf, DfMapper.to_bars(df))
+
+    def load_chart_range(self, tf: TimeFrame, tr: TimeRange) -> Chart:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.from_tf(tf),
+        )
+        df = self._storage.load_range(md_key, tr)
+        if df is None:
+            raise LookupError(
+                f"No bars found for '{self._info.iid}' ({tf}) in {tr}"
+            )
+
+        return Chart(self._info.iid, tf, DfMapper.to_bars(df))
+
+    def load_ticks(self, ticks: int) -> list[Tick]:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.TICK,
+        )
+        df = self._storage.load_last_rows(md_key, ticks)
+        if df is None:
+            raise LookupError(f"No ticks found for '{self._info.iid}'")
+
+        return DfMapper.to_ticks(df)
+
+    def load_ticks_days(self, days: int) -> list[Tick]:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.TICK,
+        )
+        df = self._storage.load_last_days(md_key, days)
+        if df is None:
+            raise LookupError(f"No ticks found for '{self._info.iid}'")
+
+        return DfMapper.to_ticks(df)
+
+    def load_ticks_range(self, tr: TimeRange) -> list[Tick]:
+        md_key = DataKey(
+            self._info.provider,
+            self._info.iid,
+            MarketData.TICK,
+        )
+        df = self._storage.load_range(md_key, tr)
+        if df is None:
+            raise LookupError(
+                f"No ticks found for '{self._info.iid}' in {tr}"
+            )
+
+        return DfMapper.to_ticks(df)

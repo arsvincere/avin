@@ -7,15 +7,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import msgspec
 
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.ticker import Ticker
 
 
-@dataclass(frozen=True, slots=True)
-class InstrumentId:
+class InstrumentId(msgspec.Struct, frozen=True):
     exchange: Exchange
     category: Category
     ticker: Ticker

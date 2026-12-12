@@ -10,7 +10,7 @@ from __future__ import annotations
 import enum
 
 
-class Category(enum.Enum):
+class Category(enum.StrEnum):
     INDEX = "Index"
     SHARE = "Share"
     FUTURE = "Future"
@@ -21,9 +21,6 @@ class Category(enum.Enum):
 
     SPOT = "Spot"
     PERPETUAL = "Perpetual"
-
-    def __str__(self) -> str:
-        return self.value
 
     def key(self) -> str:
         return self.name.lower()

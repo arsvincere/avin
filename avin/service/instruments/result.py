@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import msgspec
 
 from avin.core.fmt import Align, format_file_size, format_int, format_table
 from avin.domain.data.instrument_pack import InstrumentPack
@@ -15,8 +15,7 @@ from avin.domain.data.provider import Provider
 from avin.storage.instruments_key import InstrumentsKey
 
 
-@dataclass(frozen=True, slots=True)
-class InstrumentCacheResult:
+class InstrumentCacheResult(msgspec.Struct, frozen=True):
     provider: Provider
     packs: tuple[InstrumentPack, ...]
 
@@ -59,8 +58,7 @@ class InstrumentCacheResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class InstrumentInfoResult:
+class InstrumentInfoResult(msgspec.Struct, frozen=True):
     items: tuple[tuple[InstrumentsKey, int, int], ...]
 
     def __post_init__(self) -> None:
@@ -116,8 +114,7 @@ class InstrumentInfoResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class InstrumentPruneResult:
+class InstrumentPruneResult(msgspec.Struct, frozen=True):
     removed: tuple[Provider, ...]
 
     @property
@@ -133,13 +130,12 @@ class InstrumentPruneResult:
         return f"Pruned cached instruments for: {names}."
 
 
-@dataclass(frozen=True, slots=True)
-class InstrumentDeleteResult:
-    provider: Provider
+class InstrumentDeleteResult(msgspec.Struct, frozen=True):
+    key: InstrumentsKey
     deleted: bool
 
     def report(self) -> str:
         if self.deleted:
-            return f"Deleted cached instruments for {self.provider}."
+            return f"Deleted cached instruments: {self.key}"
 
-        return f"No cached instruments found for {self.provider}."
+        return f"No cached instruments found: {self.key}"

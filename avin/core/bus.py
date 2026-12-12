@@ -25,26 +25,13 @@ class Response(Protocol):
     def request_id(self) -> Id: ...
 
 
-class _Kind(IntEnum):
-    COMMAND = auto()
-    EVENT = auto()
-    REQUEST = auto()
-    RESPONSE = auto()
-
-
-type _CmdHandlers = dict[type[Any], Callable[[Any], None]]
-type _EventSubs = defaultdict[type[Any], list[Callable[[Any], None]]]
-type _ReqHandlers = dict[type[Any], Callable[[Any], None]]
-type _PendingReq = dict[Id, Callable[[Any], None]]
-
-
 class Bus:
     def __init__(self) -> None:
         # Обработчики команд
-        self._handlers: _CmdHandlers = {}
+        self._handlers: _Handlers = {}
 
         # Подписки на эвенты
-        self._subscribers: _EventSubs = defaultdict(list)
+        self._subscribers: _Subs = defaultdict(list)
 
         # Обработчики запросов, и ожидающие запросы
         self._req_handlers: _ReqHandlers = {}
@@ -201,3 +188,16 @@ class Bus:
                         f"No pending request found for id '{item.request_id}'"
                     )
                 callback(item)
+
+
+class _Kind(IntEnum):
+    COMMAND = auto()
+    EVENT = auto()
+    REQUEST = auto()
+    RESPONSE = auto()
+
+
+type _Handlers = dict[type[Any], Callable[[Any], None]]
+type _Subs = defaultdict[type[Any], list[Callable[[Any], None]]]
+type _ReqHandlers = dict[type[Any], Callable[[Any], None]]
+type _PendingReq = dict[Id, Callable[[Any], None]]

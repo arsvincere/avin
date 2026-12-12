@@ -10,11 +10,9 @@ from __future__ import annotations
 import enum
 
 
-class Venue(enum.Enum):
+class Venue(enum.StrEnum):
     BYBIT = "Bybit"
-
-    def __str__(self) -> str:
-        return self.value
+    TBANK = "T-Bank"
 
     def key(self) -> str:
         return self.name.lower()

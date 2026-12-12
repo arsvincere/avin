@@ -7,36 +7,33 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.watchlist import Watchlist
 from avin.service.watchlist.service import WatchlistService
 from avin.storage.watchlist import WatchlistStorage
+from tests._factories.instrument import make_iid, make_watchlist
 
 
-def test_watchlist_service_crud(tmp_path: Path) -> None:
-    service = WatchlistService(WatchlistStorage(tmp_path))
-    btc = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    eth = InstrumentId.parse("BYBIT.PERPETUAL.ETHUSDT")
+def test_watchlist_service_crud(watchlist_storage: WatchlistStorage) -> None:
+    svc = WatchlistService(watchlist_storage)
 
-    assert service.names() == []
-    assert not service.is_exist("crypto")
+    assert svc.names() == []
+    assert svc.is_exist("crypto") is False
 
-    wl = Watchlist("crypto", [btc])
-    service.save(wl)
+    wl = make_watchlist(
+        "crypto",
+        [
+            make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+            make_iid("BYBIT.SPOT.ETHUSDT"),
+        ],
+    )
+    svc.save(wl)
 
-    assert service.is_exist("crypto")
-    assert service.names() == ["crypto"]
+    assert svc.is_exist("crypto") is True
+    assert svc.names() == ["crypto"]
 
-    loaded = service.load("crypto")
+    loaded = svc.load("crypto")
     assert loaded.name == "crypto"
-    assert loaded.iids == [btc]
+    assert loaded.iids == wl.iids
 
-    loaded.add(eth)
-    service.save(loaded)
-    assert service.load("crypto").iids == [btc, eth]
-
-    service.delete("crypto")
-    assert not service.is_exist("crypto")
-    assert service.names() == []
+    svc.delete("crypto")
+    assert svc.is_exist("crypto") is False
+    assert svc.names() == []

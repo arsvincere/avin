@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -18,12 +19,8 @@ from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.time.year import Year
 from avin.runtime.context import Context
-from avin.storage.data_key import DataKey
 
 log = logging.getLogger(__name__)
-
-_ATTEMPTS = range(1, 101)
-_DELAY = 60
 
 
 @click.group()
@@ -68,7 +65,7 @@ def info(ctx: Context, provider: Provider | None) -> None:
     "md",
     type=MARKET_DATA,
     required=True,
-    help="Market data type (e.g. bar_1m, bar_1h).",
+    help="Market data type (e.g. bar_1m, bar_1h, tick).",
 )
 @click.option(
     "-y",
@@ -88,7 +85,9 @@ def download(
     """Download historical market data."""
 
     click.echo(f"Downloading {md} for {instrument} ({provider})...")
-    result = ctx.svc.data.download(provider, instrument, md, year)
+    result = asyncio.run(
+        ctx.svc.data.download(provider, instrument, md, year)
+    )
     click.echo(result.report())
 
 
@@ -188,10 +187,7 @@ def update(
             "Cannot specify '--data' without '--instrument'."
         )
 
-    prefix = (
-        DataKey(provider, instrument, md) if provider is not None else None
-    )
-    result = ctx.svc.data.update(prefix)
+    result = asyncio.run(ctx.svc.data.update(provider, instrument, md))
     click.echo(result.report())
 
 
@@ -256,20 +252,12 @@ def delete(
     if md is None and year is not None:
         raise click.UsageError("Cannot specify '--year' without '--data'.")
 
-    if provider is not None:
-        key = DataKey(provider, instrument, md, year)
-        if not yes:
-            click.confirm(f"Delete market data '{key}'?", abort=True)
-        result = ctx.svc.data.delete(key)
-        click.echo(result.report())
-        return
-
     if not yes:
-        click.confirm("Delete market data for ALL providers?", abort=True)
+        target = f"{provider}" if provider is not None else "ALL providers"
+        click.confirm(f"Delete market data for {target}?", abort=True)
 
-    for item in Provider:
-        result = ctx.svc.data.delete(DataKey(item))
-        click.echo(result.report())
+    result = ctx.svc.data.delete(provider, instrument, md, year)
+    click.echo(result.report())
 
 
 @data.command("sync")
@@ -295,8 +283,8 @@ def sync(
 
     for i in _ATTEMPTS:
         try:
-            result = ctx.svc.data.sync(
-                ctx.wsp.data, force=force, status=status
+            result = asyncio.run(
+                ctx.svc.data.sync(force=force, status=status)
             )
             click.echo(result.report())
             return
@@ -311,5 +299,9 @@ def sync(
 def prune(ctx: Context) -> None:
     """Remove cached market data not listed in data.toml."""
 
-    result = ctx.svc.data.prune(ctx.wsp.data)
+    result = ctx.svc.data.prune()
     click.echo(result.report())
+
+
+_ATTEMPTS = range(1, 11)
+_DELAY = 60

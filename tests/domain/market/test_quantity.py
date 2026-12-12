@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import pytest
+from avin.core.math import FLOAT_TOLERANCE
 from avin.domain.market.quantity import Quantity
 
 
@@ -27,6 +28,12 @@ def test_int_and_zero_converted_to_float() -> None:
     q_zero = Quantity(0)
     assert q_zero.value == 0.0
     assert str(q_zero) == "0.0"
+
+
+def test_is_zero() -> None:
+    assert Quantity(0.0).is_zero is True
+    assert Quantity(FLOAT_TOLERANCE / 2).is_zero is True
+    assert Quantity(1.0).is_zero is False
 
 
 @pytest.mark.parametrize(

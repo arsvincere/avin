@@ -12,10 +12,18 @@ from typing import Protocol
 
 from avin.domain.account.position import Position
 from avin.domain.chart.bar import Bar
-from avin.domain.command.market import SubscribeBars, UnsubscribeBars
+from avin.domain.command.market import (
+    SubBars,
+    SubTicks,
+    UnsubBars,
+    UnsubTicks,
+)
 from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
+from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
+from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.money import Money
 from avin.domain.market.venue import Venue
 from avin.domain.order.order import AnyOrder
@@ -23,12 +31,27 @@ from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 
 
-class MarketDataGateway(Protocol):
-    @property
-    def venue(self) -> Venue: ...
+class BaseGate(Protocol):
+    async def connect(self) -> None: ...
 
+    async def disconnect(self) -> None: ...
+
+
+class HistoryGate(BaseGate, Protocol):
     @property
     def provider(self) -> Provider: ...
+
+    async def available_data(self) -> set[MarketData]: ...
+
+    async def available_range(
+        self, iid: InstrumentId, md: MarketData
+    ) -> TimeRange | None: ...
+
+    async def fetch_info(
+        self, iid: InstrumentId
+    ) -> InstrumentInfo | None: ...
+
+    async def fetch_instruments(self) -> list[InstrumentInfo]: ...
 
     async def fetch_bars(
         self,
@@ -37,18 +60,40 @@ class MarketDataGateway(Protocol):
         time_range: TimeRange,
     ) -> list[Bar]: ...
 
-    async def subscribe_bars(
+    async def fetch_ticks(
+        self, iid: InstrumentId, time_range: TimeRange
+    ) -> list[Tick]: ...
+
+
+class StreamGate(BaseGate, Protocol):
+    @property
+    def venue(self) -> Venue: ...
+
+    @property
+    def provider(self) -> Provider: ...
+
+    async def sub_bars(
         self,
-        subscriptions: Sequence[SubscribeBars],
+        subscriptions: Sequence[SubBars],
     ) -> None: ...
 
-    async def unsubscribe_bars(
+    async def unsub_bars(
         self,
-        subscriptions: Sequence[UnsubscribeBars],
+        subscriptions: Sequence[UnsubBars],
+    ) -> None: ...
+
+    async def sub_ticks(
+        self,
+        subscriptions: Sequence[SubTicks],
+    ) -> None: ...
+
+    async def unsub_ticks(
+        self,
+        subscriptions: Sequence[UnsubTicks],
     ) -> None: ...
 
 
-class ExecutionGateway(Protocol):
+class ExecGate(BaseGate, Protocol):
     @property
     def venue(self) -> Venue: ...
 
@@ -65,7 +110,4 @@ class ExecutionGateway(Protocol):
     async def fetch_positions(self) -> list[Position]: ...
 
 
-class Gateway(MarketDataGateway, ExecutionGateway, Protocol):
-    async def connect(self) -> None: ...
-
-    async def disconnect(self) -> None: ...
+class Gateway(HistoryGate, StreamGate, ExecGate, Protocol): ...

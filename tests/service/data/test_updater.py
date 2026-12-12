@@ -7,155 +7,122 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from unittest.mock import MagicMock
-
-import avin.service.data.updater as updater_mod
 import pytest
-from avin.domain.chart.bar import Bar
-from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
+from avin.domain.time.day import Day
+from avin.domain.time.time import DAY, HOUR, Time
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
-from avin.service.data.df import bars_from_df, bars_to_df
 from avin.service.data.updater import DataUpdater
+from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
+from tests._factories.instrument import make_iid
+from tests._factories.market import make_bar, make_tick
+from tests._fixtures.gateway import FakeGateway
 
 
-def _instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
-        name="BTCUSDT",
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={},
+async def test_updater_bars_and_ticks_incremental(
+    data_storage: DataStorage,
+) -> None:
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    updater = DataUpdater(data_storage, gate)
+
+    # Несовпадение провайдера в prefix
+    with pytest.raises(ValueError, match="does not match prefix"):
+        await updater.update(DataKey(Provider.TBANK))
+
+    # Неподдерживаемый провайдером тип данных пропускается
+    gate.data_set = {MarketData.BAR_1H, MarketData.TICK}
+    m3_key = DataKey(Provider.BYBIT, iid, MarketData.ORDER_STATS, Year(2026))
+    data_storage.save_file(
+        m3_key,
+        DfMapper.from_bars([make_bar("2026-01-01 00:00:00")]),
     )
 
+    # Сохраняем 1 бар за позапрошлый час (относительно текущего времени)
+    now_hour = TimeFrame.H1.begin_frame(Time.now())
+    old_bar_t = Time(now_hour.ts - 2 * HOUR)
+    new_bar_t = Time(now_hour.ts - HOUR)
+    year = Year.from_time(old_bar_t)
 
-def _bar(ts_str: str) -> Bar:
-    return Bar(Time.from_str(ts_str), 100.0, 105.0, 95.0, 102.0, 10.0)
+    old_bar = make_bar(old_bar_t, c=100.0)
+    new_bar = make_bar(new_bar_t, c=105.0)
+    bar_year_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, year)
+    data_storage.save_file(bar_year_key, DfMapper.from_bars([old_bar]))
+    gate.bars = [new_bar]
+
+    # Сохраняем тики за позавчера, чтобы обновился вчерашний день
+    today_begin = Day.from_time(Time.now()).begin
+    day_before_yesterday = Day(Time(today_begin.ts - 2 * DAY))
+    yesterday = Day(Time(today_begin.ts - DAY))
+
+    old_tick = make_tick(
+        Time(day_before_yesterday.begin.ts + HOUR), price=100.0
+    )
+    new_tick = make_tick(Time(yesterday.begin.ts + HOUR), price=102.0)
+
+    data_storage.save_file(
+        DataKey(
+            Provider.BYBIT,
+            iid,
+            MarketData.TICK,
+            day_before_yesterday.year,
+            day_before_yesterday,
+        ),
+        DfMapper.from_ticks([old_tick]),
+    )
+    gate.ticks = [new_tick]
+
+    res = await updater.update()
+    assert len(res.items) == 2
+    assert res.total == 2
+
+    # Проверяем, что новый бар склеился со старым в том же годовом файле
+    updated_bars = DfMapper.to_bars(data_storage.load_file(bar_year_key))
+    assert updated_bars == [old_bar, new_bar]
+
+    # Проверяем, что для вчерашнего дня создался новый дневной файл тиков
+    yesterday_key = DataKey(
+        Provider.BYBIT, iid, MarketData.TICK, yesterday.year, yesterday
+    )
+    assert data_storage.is_exist(yesterday_key) is True
+    assert DfMapper.to_ticks(data_storage.load_file(yesterday_key)) == [
+        new_tick
+    ]
+
+    # Повторный запуск: всё уже актуально (begin >= end) -> пустой результат
+    second_res = await updater.update()
+    assert second_res.is_empty is True
 
 
-@pytest.fixture
-def storage(tmp_path: Path) -> DataStorage:
-    return DataStorage(tmp_path)
-
-
-@pytest.fixture
-def updater(storage: DataStorage) -> DataUpdater:
-    inst_service = MagicMock()
-    inst_service.get_instrument.return_value = _instrument()
-    return DataUpdater(storage, inst_service)
-
-
-def test_update_skips_derived_and_up_to_date(
-    storage: DataStorage,
-    updater: DataUpdater,
-    monkeypatch: pytest.MonkeyPatch,
+async def test_updater_handles_empty_gate_responses(
+    data_storage: DataStorage,
 ) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    # Если таймфрейм BAR_10M не поддерживается Bybit напрямую -> пропуск
-    derived_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_10M, Year(2025))
-    storage.save_file(derived_key, bars_to_df([_bar("2025-12-31 22:00")]))
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    updater = DataUpdater(data_storage, gate)
 
-    # Нативный BAR_1H с последним баром 22:00 при now = 23:30 ->
-    # begin == end == 23:00
-    native_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
-    storage.save_file(native_key, bars_to_df([_bar("2025-12-31 22:00")]))
-
-    now = Time.from_str("2025-12-31 23:30")
-    monkeypatch.setattr(updater_mod.Time, "now", lambda: now)
-
-    res = updater.update()
-    assert res.is_empty
-
-
-def test_update_appends_existing_year_and_creates_new_year(
-    storage: DataStorage,
-    updater: DataUpdater,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    k2025 = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
-    k2026 = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026))
-    storage.save_file(k2025, bars_to_df([_bar("2025-12-31 22:00")]))
-
-    now = Time.from_str("2026-01-01 02:15")
-    monkeypatch.setattr(updater_mod.Time, "now", lambda: now)
-
-    def fake_fetch(
-        i: InstrumentInfo, tf: TimeFrame, tr: TimeRange
-    ) -> BarPack:
-        if Year.from_time(tr.begin) == Year(2025):
-            return BarPack(i, tf, tr, (_bar("2025-12-31 23:00"),))
-        return BarPack(
-            i, tf, tr, (_bar("2026-01-01 00:00"), _bar("2026-01-01 01:00"))
-        )
-
-    monkeypatch.setattr(updater_mod.DataProvider, "fetch_bars", fake_fetch)
-
-    res = updater.update(DataKey(Provider.BYBIT))
-    assert res.total == 3
-    assert len(bars_from_df(storage.load_file(k2025))) == 2
-    assert len(bars_from_df(storage.load_file(k2026))) == 2
-
-
-def test_update_skips_empty_fetch_pack(
-    storage: DataStorage,
-    updater: DataUpdater,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    k2025 = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
-    storage.save_file(k2025, bars_to_df([_bar("2025-12-31 20:00")]))
-
-    now = Time.from_str("2025-12-31 23:30")
-    monkeypatch.setattr(updater_mod.Time, "now", lambda: now)
-    monkeypatch.setattr(
-        updater_mod.DataProvider,
-        "fetch_bars",
-        lambda i, tf, tr: BarPack(i, tf, tr, ()),
+    now_hour = TimeFrame.H1.begin_frame(Time.now())
+    old_bar_t = Time(now_hour.ts - 2 * HOUR)
+    year = Year.from_time(old_bar_t)
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, year),
+        DfMapper.from_bars([make_bar(old_bar_t)]),
     )
 
-    res = updater.update()
-    assert res.is_empty
-    assert len(bars_from_df(storage.load_file(k2025))) == 1
-
-
-def test_update_not_implemented_branches(
-    storage: DataStorage,
-    updater: DataUpdater,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    tick_key = DataKey(Provider.BYBIT, iid, MarketData.TICK, Year(2025))
-    book_key = DataKey(Provider.BYBIT, iid, MarketData.BOOK, Year(2025))
-    dummy_df = bars_to_df([_bar("2025-12-31 20:00")])
-    storage.save_file(tick_key, dummy_df)
-    storage.save_file(book_key, dummy_df)
-
-    monkeypatch.setattr(
-        updater_mod.DataProvider,
-        "available_market_data",
-        lambda p: {MarketData.TICK, MarketData.BOOK},
+    today_begin = Day.from_time(Time.now()).begin
+    d_old = Day(Time(today_begin.ts - 2 * DAY))
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.TICK, d_old.year, d_old),
+        DfMapper.from_ticks([make_tick(Time(d_old.begin.ts + HOUR))]),
     )
 
-    with pytest.raises(
-        NotImplementedError, match="Ticks update is not implemented yet"
-    ):
-        updater.update(DataKey(Provider.BYBIT, iid, MarketData.TICK))
+    # Биржа не вернула новых данных
+    gate.bars = []
+    gate.ticks = []
 
-    with pytest.raises(
-        NotImplementedError, match="Update Book is not implemented"
-    ):
-        updater.update(DataKey(Provider.BYBIT, iid, MarketData.BOOK))
+    res = await updater.update()
+    assert res.is_empty is True

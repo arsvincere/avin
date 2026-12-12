@@ -16,7 +16,7 @@ from avin.domain.asset.any import AnyAsset
 from avin.domain.chart.chart import Chart
 from avin.domain.command.chart import SelectTimeFrame
 from avin.domain.command.instrument import SelectAsset, SelectWatchlist
-from avin.domain.command.market import SubscribeBars
+from avin.domain.command.market import SubBars
 from avin.domain.event.account import AccountChanged
 from avin.domain.event.chart import ChartChanged, ChartEvent
 from avin.domain.event.instrument import AssetChanged, WatchlistChanged
@@ -187,9 +187,7 @@ class TerminalSession:
         if self._iid is None:
             return
 
-        asset = self._data_engine.get_asset(self._iid)
-        self._bus.publish(AssetChanged(asset))
-        self._spawn(self._activate_chart(self._iid, self._tf))
+        self._spawn(self._activate_asset(self._iid, self._tf))
 
     def is_active_chart_event(self, event: ChartEvent) -> bool:
         chart = event.chart
@@ -240,15 +238,18 @@ class TerminalSession:
             return
 
         self._iid = cmd.iid
-        asset = self._data_engine.get_asset(cmd.iid)
-        self._bus.publish(AssetChanged(asset))
+        existing_asset = self._state.asset.get(cmd.iid)
+        if existing_asset is not None:
+            self._bus.publish(AssetChanged(existing_asset))
+            existing_chart = self._state.asset.chart(cmd.iid, self._tf)
+            if existing_chart is not None:
+                self._bus.publish(ChartChanged(existing_chart))
+                return
 
-        existing = self._state.asset.chart(cmd.iid, self._tf)
-        if existing is not None:
-            self._bus.publish(ChartChanged(existing))
+            self._spawn(self._activate_chart(cmd.iid, self._tf))
             return
 
-        self._spawn(self._activate_chart(cmd.iid, self._tf))
+        self._spawn(self._activate_asset(cmd.iid, self._tf))
 
     def _on_select_timeframe(self, cmd: SelectTimeFrame) -> None:
         if cmd.tf is self._tf:
@@ -265,10 +266,18 @@ class TerminalSession:
 
         self._spawn(self._activate_chart(self._iid, cmd.tf))
 
+    async def _activate_asset(self, iid: InstrumentId, tf: TimeFrame) -> None:
+        asset = await self._data_engine.get_asset(iid)
+        if iid == self._iid:
+            self._bus.publish(AssetChanged(asset))
+            self._flush()
+
+        await self._activate_chart(iid, tf)
+
     async def _activate_chart(self, iid: InstrumentId, tf: TimeFrame) -> None:
         chart = await self._data_engine.load_chart(iid, tf, self._bars_count)
         if iid == self._iid and tf is self._tf:
             self._bus.publish(ChartChanged(chart))
             self._flush()
 
-        await self._data_engine.subscribe((SubscribeBars(iid, tf),))
+        await self._data_engine.subscribe((SubBars(iid, tf),))

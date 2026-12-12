@@ -13,10 +13,12 @@ from avin.domain.chart.bar_kind import BarKind
 from avin.domain.market.price import Price
 from avin.domain.market.price_range import PriceRange
 from avin.domain.time.time import Time
+from tests._factories.market import make_bar
+from tests._factories.time import make_time
 
 
 def test_creation_str_and_properties() -> None:
-    t = Time.from_str("2026-01-01 10:00")
+    t = make_time("2026-01-01 10:00")
     bar = Bar(t=t, o=100.0, h=110.0, l=95.0, c=105.0, v=1500.5)
 
     assert bar.t == t
@@ -30,8 +32,7 @@ def test_creation_str_and_properties() -> None:
 
 
 def test_bull_bar_ranges_and_kind() -> None:
-    t = Time.from_str("2026-01-01 10:00")
-    bar = Bar(t=t, o=100.0, h=115.0, l=90.0, c=110.0, v=500.0)
+    bar = make_bar("2026-01-01 10:00", o=100.0, h=115.0, l=90.0, c=110.0)
 
     assert bar.kind is BarKind.BULL
     assert bar.is_bull() is True
@@ -45,8 +46,7 @@ def test_bull_bar_ranges_and_kind() -> None:
 
 
 def test_bear_bar_ranges_and_kind() -> None:
-    t = Time.from_str("2026-01-01 10:00")
-    bar = Bar(t=t, o=110.0, h=115.0, l=90.0, c=100.0, v=500.0)
+    bar = make_bar("2026-01-01 10:00", o=110.0, h=115.0, l=90.0, c=100.0)
 
     assert bar.kind is BarKind.BEAR
     assert bar.is_bull() is False
@@ -60,8 +60,9 @@ def test_bear_bar_ranges_and_kind() -> None:
 
 
 def test_neutral_doji_bar() -> None:
-    t = Time.from_str("2026-01-01 10:00")
-    bar = Bar(t=t, o=100.0, h=105.0, l=95.0, c=100.0, v=0.0)
+    bar = make_bar(
+        "2026-01-01 10:00", o=100.0, h=105.0, l=95.0, c=100.0, v=0.0
+    )
 
     assert bar.kind is BarKind.NEUTRAL
     assert bar.is_bull() is False
@@ -75,7 +76,7 @@ def test_neutral_doji_bar() -> None:
 
 
 def test_contains_price() -> None:
-    bar = Bar(t=Time(0), o=100.0, h=110.0, l=90.0, c=105.0, v=10.0)
+    bar = make_bar(Time(0), o=100.0, h=110.0, l=90.0, c=105.0)
 
     assert (89.99 in bar) is False
     assert (90.0 in bar) is True
@@ -85,15 +86,17 @@ def test_contains_price() -> None:
 
 
 def test_join_bars() -> None:
-    t1 = Time.from_str("2026-01-01 10:00")
-    t2 = Time.from_str("2026-01-01 10:05")
-    b1 = Bar(t=t1, o=100.0, h=108.0, l=98.0, c=105.0, v=200.0)
-    b2 = Bar(t=t2, o=105.0, h=112.0, l=95.0, c=102.0, v=350.0)
+    b1 = make_bar(
+        "2026-01-01 10:00", o=100.0, h=108.0, l=98.0, c=105.0, v=200.0
+    )
+    b2 = make_bar(
+        "2026-01-01 10:05", o=105.0, h=112.0, l=95.0, c=102.0, v=350.0
+    )
 
     joined = Bar.join(b1, b2)
 
     assert joined == Bar(
-        t=t1,
+        t=make_time("2026-01-01 10:00"),
         o=100.0,
         h=112.0,
         l=95.0,
@@ -103,16 +106,14 @@ def test_join_bars() -> None:
 
 
 def test_join_reverse_order_raises_value_error() -> None:
-    t1 = Time.from_str("2026-01-01 10:00")
-    t2 = Time.from_str("2026-01-01 10:05")
-    b1 = Bar(t=t1, o=100.0, h=105.0, l=95.0, c=102.0, v=10.0)
-    b2 = Bar(t=t2, o=102.0, h=106.0, l=98.0, c=104.0, v=20.0)
+    b1 = make_bar("2026-01-01 10:00", o=100.0, h=105.0, l=95.0, c=102.0)
+    b2 = make_bar("2026-01-01 10:05", o=102.0, h=106.0, l=98.0, c=104.0)
 
     with pytest.raises(ValueError, match="Cannot join bars in reverse order"):
         Bar.join(b2, b1)
 
 
 def test_immutability() -> None:
-    bar = Bar(t=Time(0), o=100.0, h=110.0, l=90.0, c=105.0, v=10.0)
+    bar = make_bar(Time(0))
     with pytest.raises(AttributeError):
         bar.c = 108.0  # type: ignore[misc]

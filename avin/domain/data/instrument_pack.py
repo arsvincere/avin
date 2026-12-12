@@ -7,11 +7,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Iterable, Iterator
 
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
+from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
 
 
@@ -34,6 +36,7 @@ class InstrumentPack:
         self._exchange = exchange
         self._category = category
         self._instruments: list[InstrumentInfo] = []
+        self._seen_iids: set[InstrumentId] = set()
 
         for instrument in items:
             self.add(instrument)
@@ -87,4 +90,28 @@ class InstrumentPack:
                 f"got {instrument.category}"
             )
 
+        if instrument.iid in self._seen_iids:
+            raise ValueError(
+                f"Duplicate instrument id in pack: {instrument.iid}"
+            )
+
+        self._seen_iids.add(instrument.iid)
         self._instruments.append(instrument)
+
+    @classmethod
+    def from_instruments(
+        cls,
+        provider: Provider,
+        instruments: Iterable[InstrumentInfo],
+    ) -> list[InstrumentPack]:
+        grouped: dict[tuple[Exchange, Category], list[InstrumentInfo]] = (
+            defaultdict(list)
+        )
+
+        for info in instruments:
+            grouped[(info.exchange, info.category)].append(info)
+
+        return [
+            cls(provider, exchange, category, items)
+            for (exchange, category), items in grouped.items()
+        ]

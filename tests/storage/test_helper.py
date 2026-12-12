@@ -23,7 +23,7 @@ def test_atomic_writes_and_cleanup_on_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     json_path = tmp_path / "a" / "data.json"
-    atomic_write_json({"ok": True, "text": "тест"}, json_path)
+    atomic_write_json({"ok": True, "text": "тест"}, json_path, 2)
     assert json_path.is_file()
     assert not json_path.with_name("data.json.tmp").exists()
 

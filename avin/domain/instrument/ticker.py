@@ -8,13 +8,13 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+
+import msgspec
 
 _TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._-]*$")
 
 
-@dataclass(frozen=True, slots=True)
-class Ticker:
+class Ticker(msgspec.Struct, frozen=True):
     value: str
 
     def __post_init__(self) -> None:

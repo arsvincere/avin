@@ -28,7 +28,7 @@ class TerminalService:
 
     def save(self, session: TerminalSessionData) -> None:
         raw = msgspec.json.encode(session, enc_hook=_enc_hook)
-        formatted = msgspec.json.format(raw, indent=4)
+        formatted = msgspec.json.format(raw, indent=2)
         self._storage.save(session.name, formatted)
 
     def load(self, name: str) -> TerminalSessionData:

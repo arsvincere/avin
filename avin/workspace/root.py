@@ -26,7 +26,7 @@ class Workspace:
 
     def __init__(self, token: object) -> None:
         if token is not _LOCK:
-            raise RuntimeError("Use Workspace.get() to access workspace")
+            raise RuntimeError("Use Workspace.open() to access workspace")
 
         avin_path = _find_avin_toml()
         self._dirs = AvinToml(avin_path)

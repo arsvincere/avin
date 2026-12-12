@@ -7,14 +7,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from avin.domain.time.time import DAY, Time
+import msgspec
+from avin.domain.time.day import Day
+from avin.domain.time.time import Time
 from avin.domain.time.year import Year
 
 
-@dataclass(frozen=True, slots=True)
-class TimeRange:
+class TimeRange(msgspec.Struct, frozen=True):
     begin: Time
     end: Time
 
@@ -55,8 +54,8 @@ class TimeRange:
         if self.is_empty:
             return True
 
-        begin_day = self.begin.ts // DAY
-        end_day = (self.end.ts - 1) // DAY
+        begin_day = Day.from_time(self.begin)
+        end_day = Day.from_time(Time(self.end.ts - 1))
 
         return begin_day == end_day
 
@@ -89,6 +88,15 @@ class TimeRange:
             min(self.begin, other.begin), max(self.end, other.end)
         )
 
+    def split_by_days(self) -> list[TimeRange]:
+        result: list[TimeRange] = []
+        for d in self.to_days():
+            part = self.intersect(TimeRange.from_day(d))
+            if part is not None:
+                result.append(part)
+
+        return result
+
     def split_by_years(self) -> list[TimeRange]:
         result: list[TimeRange] = []
         for y in self.to_years():
@@ -98,6 +106,21 @@ class TimeRange:
 
         return result
 
+    def to_days(self) -> list[Day]:
+        if self.is_empty:
+            return []
+
+        first_day = Day.from_time(self.begin)
+        last_day = Day.from_time(Time(self.end.ts - 1))
+        days: list[Day] = []
+        current = first_day
+
+        while current <= last_day:
+            days.append(current)
+            current = current.next()
+
+        return days
+
     def to_years(self) -> list[Year]:
         if self.is_empty:
             return []
@@ -106,6 +129,17 @@ class TimeRange:
         last_year = Year.from_time(Time(self.end.ts - 1)).value
 
         return [Year(y) for y in range(first_year, last_year + 1)]
+
+    @classmethod
+    def from_day(cls, day: Day) -> TimeRange:
+        return cls(day.begin, day.end)
+
+    @classmethod
+    def from_days(cls, begin: Day, end: Day) -> TimeRange:
+        if begin > end:
+            raise ValueError(f"Begin day > end day [{begin}, {end}]")
+
+        return cls(begin.begin, end.end)
 
     @classmethod
     def from_year(cls, year: Year) -> TimeRange:

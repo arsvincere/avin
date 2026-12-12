@@ -1,0 +1,125 @@
+# ────────────────────────────────────────────────────────────────────────────
+#  AVIN
+#  Understand the market before trading it.
+#
+#  https://avin.info
+# ────────────────────────────────────────────────────────────────────────────
+
+from __future__ import annotations
+
+from typing import Any
+
+import msgspec
+
+from avin.domain.account.position import Position
+from avin.domain.event.position import (
+    PositionClosed,
+    PositionEvent,
+    PositionUpdated,
+)
+from avin.domain.instrument.category import Category
+from avin.domain.instrument.exchange import Exchange
+from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.ticker import Ticker
+from avin.domain.market.amount import Amount
+from avin.domain.market.currency import Currency
+from avin.domain.market.direction import Direction
+from avin.domain.market.money import Money
+from avin.domain.market.price import Price
+from avin.domain.market.quantity import Quantity
+from avin.gateway.bybit.mapper.instrument import InstrumentMapper
+from avin.gateway.bybit.mapper.schema import (
+    BalanceMsg,
+    PositionItem,
+    PositionMsg,
+)
+
+
+class AccountMapper:
+    @staticmethod
+    def from_bybit_balances(
+        raw_accounts: list[dict[str, Any]],
+    ) -> list[Money]:
+        accounts = msgspec.convert(raw_accounts, type=list[BalanceMsg])
+        balances: list[Money] = []
+
+        for acc in accounts:
+            for item in acc.coin:
+                currency = _CURRENCIES.get(item.coin)
+                if currency is None:
+                    continue
+
+                amount = Amount(float(item.walletBalance))
+                balances.append(Money(amount, currency))
+
+        return balances
+
+    @staticmethod
+    def from_bybit_positions(
+        category: str,
+        raw_positions: list[dict[str, Any]],
+    ) -> list[Position]:
+        items = msgspec.convert(raw_positions, type=list[PositionItem])
+        cat = InstrumentMapper.from_bybit_category(category)
+        positions: list[Position] = []
+
+        for item in items:
+            # Bybit шлет кучу пустых позиций, которые когда либо
+            # были открыты а теперь закрыты
+            if float(item.size) <= 0.0 or not item.side:
+                continue
+
+            positions.append(_to_domain_position(cat, item))
+
+        return positions
+
+    @staticmethod
+    def from_bybit_ws_positions(
+        raw_msg: dict[str, Any],
+    ) -> list[PositionEvent]:
+        msg = msgspec.convert(raw_msg, type=PositionMsg)
+
+        return [_to_position_event(item) for item in msg.data]
+
+
+def _to_domain_position(cat: Category, item: PositionItem) -> Position:
+    iid = InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol))
+    direction = _to_direction(item.side)
+
+    return Position(
+        iid=iid,
+        dir=direction,
+        qty=Quantity(float(item.size)),
+        avg_price=Price(float(item.avgPrice)),
+    )
+
+
+def _to_position_event(item: PositionItem) -> PositionEvent:
+    cat = InstrumentMapper.from_bybit_category(item.category)
+    iid = InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol))
+    size = float(item.size)
+
+    if size <= 0.0 or not item.side:
+        return PositionClosed(iid=iid)
+
+    pos = Position(
+        iid=iid,
+        dir=_to_direction(item.side),
+        qty=Quantity(size),
+        avg_price=Price(float(item.avgPrice)),
+    )
+
+    return PositionUpdated(position=pos)
+
+
+def _to_direction(side: str) -> Direction:
+    if side == "Buy":
+        return Direction.LONG
+
+    if side == "Sell":
+        return Direction.SHORT
+
+    raise ValueError(f"Unknown Bybit position side: {side}")
+
+
+_CURRENCIES: dict[str, Currency] = {c.value: c for c in Currency}

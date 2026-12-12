@@ -8,14 +8,9 @@
 from __future__ import annotations
 
 import pytest
-from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
 from avin.service.instruments.result import (
     InstrumentCacheResult,
     InstrumentDeleteResult,
@@ -23,181 +18,79 @@ from avin.service.instruments.result import (
     InstrumentPruneResult,
 )
 from avin.storage.instruments_key import InstrumentsKey
+from tests._factories.data import make_instrument_pack
+from tests._factories.instrument import make_perp_info, make_spot_info
 
 
-def _instrument(
-    provider: Provider = Provider.BYBIT,
-    iid: str = "BYBIT.PERPETUAL.BTCUSDT",
-    name: str = "BTCUSDT",
-) -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=provider,
-        iid=InstrumentId.parse(iid),
-        name=name,
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={"symbol": name},
-    )
-
-
-def _pack(
-    provider: Provider = Provider.BYBIT,
-    exchange: Exchange = Exchange.BYBIT,
-    category: Category = Category.PERPETUAL,
-    iids: tuple[str, ...] = ("BYBIT.PERPETUAL.BTCUSDT",),
-) -> InstrumentPack:
-    items = [_instrument(provider, iid, iid.split(".")[-1]) for iid in iids]
-    return InstrumentPack(provider, exchange, category, items)
-
-
-# ── InstrumentCacheResult ──────────────────────────────────────────────────
-
-
-def test_cache_result_valid_and_report() -> None:
-    p1 = _pack(
-        category=Category.SPOT,
-        iids=("BYBIT.SPOT.BTCUSDT",),
-    )
-    p2 = _pack(
+def test_instrument_cache_result_and_validation() -> None:
+    perp_pack = make_instrument_pack(
+        [make_perp_info("BTCUSDT"), make_perp_info("ETHUSDT")],
         category=Category.PERPETUAL,
-        iids=("BYBIT.PERPETUAL.BTCUSDT", "BYBIT.PERPETUAL.ETHUSDT"),
     )
-    res = InstrumentCacheResult(Provider.BYBIT, (p1, p2))
+    spot_pack = make_instrument_pack(
+        [make_spot_info("BTCUSDT")],
+        category=Category.SPOT,
+    )
 
+    res = InstrumentCacheResult(Provider.BYBIT, (perp_pack, spot_pack))
     assert res.total == 3
     report = res.report()
-    assert "Exchange" in report
-    assert "Spot" in report
+    assert "Bybit" in report
     assert "Perpetual" in report
+    assert "Spot" in report
     assert "Total cached:" in report
     assert "3" in report
 
+    with pytest.raises(ValueError, match="packs cannot be empty"):
+        InstrumentCacheResult(Provider.BYBIT, ())
 
-@pytest.mark.parametrize(
-    ("args", "match"),
-    [
-        ((Provider.BYBIT, ()), "packs cannot be empty"),
-        (
-            (
-                Provider.BYBIT,
-                (
-                    _pack(
-                        provider=Provider.TBANK,
-                        exchange=Exchange.MOEX,
-                        category=Category.SHARE,
-                        iids=("MOEX.SHARE.SBER",),
-                    ),
-                ),
-            ),
-            "Pack provider mismatch",
-        ),
-    ],
-)
-def test_cache_result_validation(
-    args: tuple[Provider, tuple[InstrumentPack, ...]],
-    match: str,
-) -> None:
-    with pytest.raises(ValueError, match=match):
-        InstrumentCacheResult(*args)
+    with pytest.raises(ValueError, match="Pack provider mismatch"):
+        InstrumentCacheResult(Provider.TBANK, (perp_pack,))
 
 
-# ── InstrumentInfoResult ───────────────────────────────────────────────────
+def test_instrument_info_result_and_validation() -> None:
+    empty = InstrumentInfoResult(())
+    assert empty.is_empty is True
+    assert empty.total_count == 0
+    assert empty.total_size == 0
+    assert empty.report() == "No cached instruments found."
 
+    k1 = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
+    k2 = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
+    res = InstrumentInfoResult(((k1, 100, 1024), (k2, 50, 2048)))
 
-def test_info_result_empty() -> None:
-    res = InstrumentInfoResult(())
-
-    assert res.is_empty
-    assert res.total_count == 0
-    assert res.total_size == 0
-    assert res.report() == "No cached instruments found."
-
-
-def test_info_result_valid_and_report() -> None:
-    k1 = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    k2 = InstrumentsKey(Provider.TBANK, Exchange.MOEX, Category.SHARE)
-    res = InstrumentInfoResult(((k1, 500, 1024), (k2, 1000, 2048)))
-
-    assert not res.is_empty
-    assert res.total_count == 1500
+    assert res.is_empty is False
+    assert res.total_count == 150
     assert res.total_size == 3072
-
     report = res.report()
-    assert "Provider" in report
     assert "Bybit" in report
-    assert "T-Bank" in report
-    assert "1 500 (3.0 KB)" in report
+    assert "150" in report
+
+    dir_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT)
+    with pytest.raises(ValueError, match="Expected file InstrumentsKey"):
+        InstrumentInfoResult(((dir_key, 10, 100),))
+
+    with pytest.raises(ValueError, match="'count' must be > 0"):
+        InstrumentInfoResult(((k1, 0, 100),))
+
+    with pytest.raises(ValueError, match="'size' must be >= 0"):
+        InstrumentInfoResult(((k1, 10, -1),))
 
 
-@pytest.mark.parametrize(
-    ("items", "match"),
-    [
-        (
-            ((InstrumentsKey(Provider.BYBIT), 10, 100),),
-            "Expected file InstrumentsKey",
-        ),
-        (
-            (
-                (
-                    InstrumentsKey(
-                        Provider.BYBIT, Exchange.BYBIT, Category.SPOT
-                    ),
-                    0,
-                    100,
-                ),
-            ),
-            "'count' must be > 0",
-        ),
-        (
-            (
-                (
-                    InstrumentsKey(
-                        Provider.BYBIT, Exchange.BYBIT, Category.SPOT
-                    ),
-                    10,
-                    -1,
-                ),
-            ),
-            "'size' must be >= 0",
-        ),
-    ],
-)
-def test_info_result_validation(
-    items: tuple[tuple[InstrumentsKey, int, int], ...],
-    match: str,
-) -> None:
-    with pytest.raises(ValueError, match=match):
-        InstrumentInfoResult(items)
+def test_instrument_prune_and_delete_results() -> None:
+    empty_prune = InstrumentPruneResult(())
+    assert empty_prune.is_empty is True
+    assert empty_prune.report() == "Nothing to prune."
 
+    prune = InstrumentPruneResult((Provider.TBANK, Provider.MOEXALGO))
+    assert prune.is_empty is False
+    assert (
+        prune.report() == "Pruned cached instruments for: T-Bank, MOEXALGO."
+    )
 
-# ── InstrumentPruneResult ──────────────────────────────────────────────────
+    key = InstrumentsKey(Provider.BYBIT)
+    del_ok = InstrumentDeleteResult(key, deleted=True)
+    assert del_ok.report() == "Deleted cached instruments: bybit"
 
-
-def test_prune_result_empty() -> None:
-    res = InstrumentPruneResult(())
-
-    assert res.is_empty
-    assert res.report() == "Nothing to prune."
-
-
-def test_prune_result_non_empty() -> None:
-    res = InstrumentPruneResult((Provider.BYBIT, Provider.TBANK))
-
-    assert not res.is_empty
-    assert res.report() == "Pruned cached instruments for: Bybit, T-Bank."
-
-
-# ── InstrumentDeleteResult ─────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("deleted", "expected"),
-    [
-        (True, "Deleted cached instruments for Bybit."),
-        (False, "No cached instruments found for Bybit."),
-    ],
-)
-def test_delete_result_report(deleted: bool, expected: str) -> None:
-    res = InstrumentDeleteResult(Provider.BYBIT, deleted)
-    assert res.report() == expected
+    del_none = InstrumentDeleteResult(key, deleted=False)
+    assert del_none.report() == "No cached instruments found: bybit"

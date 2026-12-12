@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import msgspec
 
 from avin.core.fmt import (
     Align,
@@ -19,14 +19,15 @@ from avin.core.fmt import (
 from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
+from avin.domain.data.tick_pack import TickPack
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
 
+type DataPack = BarPack | TickPack
 
-@dataclass(frozen=True, slots=True)
-class DataInfoResult:
+
+class DataInfoResult(msgspec.Struct, frozen=True):
     items: tuple[tuple[DataKey, int], ...]
 
     def __post_init__(self) -> None:
@@ -58,10 +59,9 @@ class DataInfoResult:
             list[tuple[Year, int]],
         ] = {}
         for key, size in self.items:
-            assert key.iid is not None
-            assert key.md is not None
+            provider, iid, md = key.as_provider_iid_md()
             assert key.year is not None
-            group_key = (key.provider, key.iid, key.md)
+            group_key = (provider, iid, md)
             grouped.setdefault(group_key, []).append((key.year, size))
 
         headers = ("Provider", "Instrument", "Data", "Years", "Size")
@@ -94,19 +94,11 @@ class DataInfoResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DataDownloadResult:
-    instrument: InstrumentInfo
+class DataDownloadResult(msgspec.Struct, frozen=True):
+    provider: Provider
+    iid: InstrumentId
     md: MarketData
-    packs: tuple[BarPack, ...]
-
-    def __post_init__(self) -> None:
-        for pack in self.packs:
-            if pack.instrument != self.instrument:
-                raise ValueError(
-                    f"Pack instrument mismatch: expected {self.instrument}, "
-                    f"got {pack.instrument}"
-                )
+    packs: tuple[DataPack, ...]
 
     @property
     def is_empty(self) -> bool:
@@ -119,15 +111,18 @@ class DataDownloadResult:
     def report(self) -> str:
         if self.is_empty:
             return (
-                f"No {self.md} data found for "
-                f"{self.instrument.iid} ({self.instrument.provider})."
+                f"No {self.md} data found for {self.iid} ({self.provider})."
             )
 
-        headers = ("Year", "MarketData", "Bars")
+        period_col = "Day" if self.md is MarketData.TICK else "Year"
+        count_col = "Ticks" if self.md is MarketData.TICK else "Bars"
+        headers = (period_col, "MarketData", count_col)
         aligns: tuple[Align, ...] = ("left", "left", "right")
         rows = [
             (
-                str(pack.year),
+                str(pack.day)
+                if isinstance(pack, TickPack)
+                else str(pack.year),
                 str(self.md),
                 format_int(len(pack)),
             )
@@ -143,9 +138,9 @@ class DataDownloadResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DataConvertResult:
-    instrument: InstrumentInfo
+class DataConvertResult(msgspec.Struct, frozen=True):
+    provider: Provider
+    iid: InstrumentId
     source: MarketData
     target: MarketData
     items: tuple[tuple[Year, int], ...]
@@ -167,7 +162,7 @@ class DataConvertResult:
         if self.is_empty:
             return (
                 f"No {self.source} data found to convert for "
-                f"{self.instrument.iid} ({self.instrument.provider})."
+                f"{self.iid} ({self.provider})."
             )
 
         headers = ("Year", "Source", "Target", "Bars")
@@ -191,44 +186,49 @@ class DataConvertResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DataUpdateResult:
-    packs: tuple[BarPack, ...]
+class DataUpdateItem(msgspec.Struct, frozen=True):
+    provider: Provider
+    iid: InstrumentId
+    md: MarketData
+    period: str
+    count: int
+
+
+class DataUpdateResult(msgspec.Struct, frozen=True):
+    items: tuple[DataUpdateItem, ...]
 
     @property
     def is_empty(self) -> bool:
-        return not self.packs
+        return not self.items
 
     @property
     def instruments_count(self) -> int:
-        return len(
-            {(p.instrument.provider, p.instrument.iid) for p in self.packs}
-        )
+        return len({(item.provider, item.iid) for item in self.items})
 
     @property
     def total(self) -> int:
-        return sum(len(pack) for pack in self.packs)
+        return sum(item.count for item in self.items)
 
     def report(self) -> str:
         if self.is_empty:
             return "All market data is up to date."
 
-        headers = ("Provider", "Instrument", "Data", "Year", "Bars")
+        headers = ("Provider", "Instrument", "Data", "Period", "Records")
         aligns: tuple[Align, ...] = ("left", "left", "left", "left", "right")
         rows = [
             (
-                str(pack.instrument.provider),
-                str(pack.instrument.iid),
-                str(pack.tf),
-                str(pack.year),
-                format_int(len(pack)),
+                str(item.provider),
+                str(item.iid),
+                str(item.md),
+                item.period,
+                format_int(item.count),
             )
-            for pack in self.packs
+            for item in self.items
         ]
         summary = (
             "Total updated:",
             f"{format_int(self.instruments_count)} instruments "
-            f"({format_int(self.total)} bars)",
+            f"({format_int(self.total)} records)",
         )
 
         return format_table(
@@ -239,8 +239,7 @@ class DataUpdateResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DataPruneResult:
+class DataPruneResult(msgspec.Struct, frozen=True):
     removed: tuple[tuple[DataKey, int], ...]
 
     def __post_init__(self) -> None:
@@ -271,10 +270,9 @@ class DataPruneResult:
             list[tuple[Year, int]],
         ] = {}
         for key, size in self.removed:
-            assert key.iid is not None
-            assert key.md is not None
+            provider, iid, md = key.as_provider_iid_md()
             assert key.year is not None
-            group_key = (key.provider, key.iid, key.md)
+            group_key = (provider, iid, md)
             grouped.setdefault(group_key, []).append((key.year, size))
 
         headers = ("Provider", "Instrument", "Data", "Years", "Size")
@@ -307,8 +305,7 @@ class DataPruneResult:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DataDeleteResult:
+class DataDeleteResult(msgspec.Struct, frozen=True):
     key: DataKey
     deleted: bool
 
@@ -317,41 +314,3 @@ class DataDeleteResult:
             return f"Deleted market data: {self.key}"
 
         return f"No market data found: {self.key}"
-
-
-@dataclass(frozen=True, slots=True)
-class DataAppendResult:
-    packs: tuple[BarPack, ...]
-
-    @property
-    def is_empty(self) -> bool:
-        return not self.packs
-
-    @property
-    def total(self) -> int:
-        return sum(len(pack) for pack in self.packs)
-
-    def report(self) -> str:
-        if self.is_empty:
-            return "No new bars appended."
-
-        headers = ("Provider", "Instrument", "Data", "Year", "Bars")
-        aligns: tuple[Align, ...] = ("left", "left", "left", "left", "right")
-        rows = [
-            (
-                str(pack.instrument.provider),
-                str(pack.instrument.iid),
-                str(pack.tf),
-                str(pack.year),
-                format_int(len(pack)),
-            )
-            for pack in self.packs
-        ]
-        summary = ("Total appended:", format_int(self.total))
-
-        return format_table(
-            headers,
-            rows,
-            alignments=aligns,
-            summary=summary,
-        )

@@ -7,35 +7,27 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
 from avin.runtime.context import Context
 from avin.service.facade import Service
 from avin.workspace.root import Workspace
+from tests._fixtures.workspace import write_workspace_files
 
 
-def test_context_init_with_workspace_and_explicit_service(
-    tmp_workspace: Workspace,
+def test_context_init_and_default(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    ctx = Context(tmp_workspace)
-    assert ctx.wsp is tmp_workspace
-    assert isinstance(ctx.svc, Service)
+    Workspace._reset()
+    write_workspace_files(tmp_path)
+    monkeypatch.setenv("AVIN_WORKSPACE", str(tmp_path))
 
-    explicit_service = Service(tmp_workspace)
-    ctx_explicit = Context(tmp_workspace, explicit_service)
-    assert ctx_explicit.svc is explicit_service
-
-
-def test_context_default_caches_and_resets(
-    tmp_workspace: Workspace,
-) -> None:
-    Context.reset()
     try:
-        first = Context.default()
-        second = Context.default()
-        assert first is second
-        assert first.wsp is tmp_workspace
-
-        custom = Context(tmp_workspace)
-        Context.set_default(custom)
-        assert Context.default() is custom
+        ctx = Context.default()
+        assert isinstance(ctx.wsp, Workspace)
+        assert ctx.wsp.dirs.root == tmp_path.resolve()
+        assert isinstance(ctx.svc, Service)
     finally:
-        Context.reset()
+        Workspace._reset()

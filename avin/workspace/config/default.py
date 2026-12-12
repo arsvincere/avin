@@ -16,7 +16,7 @@ from avin.workspace.parser import Parser
 
 class DefaultConfig(msgspec.Struct, frozen=True):
     venue: Venue
-    watchlist: str  # TODO: сделать жестко domain.Watchlist
+    watchlist: str
     timeframe: TimeFrame
     bars_count: int
     tick_days: int
@@ -31,10 +31,10 @@ class DefaultConfig(msgspec.Struct, frozen=True):
                 f"expected >= 1, got {self.bars_count}"
             )
 
-        if self.tick_days < 0:
+        if self.tick_days < 1:
             raise ValueError(
                 f"Invalid 'default.tick_days': "
-                f"expected >= 0, got {self.tick_days}"
+                f"expected >= 1, got {self.tick_days}"
             )
 
     @classmethod
@@ -53,7 +53,7 @@ class DefaultConfig(msgspec.Struct, frozen=True):
             section, "default.bars_count", file, min_val=1
         )
         tick_days = Parser.integer(
-            section, "default.tick_days", file, min_val=0
+            section, "default.tick_days", file, min_val=1
         )
 
         return cls(

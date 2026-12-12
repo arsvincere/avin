@@ -21,6 +21,9 @@ class TerminalStorage:
         self._root = root
 
     def names(self) -> list[str]:
+        if not self._root.is_dir():
+            return []
+
         return sorted(path.stem for path in self._root.glob("*.json"))
 
     def is_exist(self, name: str) -> bool:

@@ -13,7 +13,7 @@ from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.time.timeframe import TimeFrame
 
 
-class SubscribeBars(msgspec.Struct, frozen=True):
+class SubBars(msgspec.Struct, frozen=True):
     iid: InstrumentId
     tf: TimeFrame
 
@@ -21,7 +21,7 @@ class SubscribeBars(msgspec.Struct, frozen=True):
         return (self.iid, self.tf)
 
 
-class UnsubscribeBars(msgspec.Struct, frozen=True):
+class UnsubBars(msgspec.Struct, frozen=True):
     iid: InstrumentId
     tf: TimeFrame
 
@@ -29,11 +29,11 @@ class UnsubscribeBars(msgspec.Struct, frozen=True):
         return (self.iid, self.tf)
 
 
-class SubscribeTicks(msgspec.Struct, frozen=True):
+class SubTicks(msgspec.Struct, frozen=True):
     iid: InstrumentId
 
 
-class UnsubscribeTicks(msgspec.Struct, frozen=True):
+class UnsubTicks(msgspec.Struct, frozen=True):
     iid: InstrumentId
 
 
@@ -51,10 +51,10 @@ class UnsubscribeBook(msgspec.Struct, frozen=True):
 
 
 type MarketCommand = (
-    SubscribeBars
-    | UnsubscribeBars
-    | SubscribeTicks
-    | UnsubscribeTicks
+    SubBars
+    | UnsubBars
+    | SubTicks
+    | UnsubTicks
     | SubscribeBook
     | UnsubscribeBook
 )

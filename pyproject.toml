@@ -85,6 +85,7 @@ pn = "pn"
 pnl = "pnl"
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 minversion = "8.0"
 testpaths = ["tests"]
 asyncio_mode = "auto"

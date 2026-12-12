@@ -12,23 +12,13 @@ from collections.abc import Sequence
 
 import pytest
 from avin.domain.chart.bar import Bar
-from avin.domain.chart.chart import Chart
+from avin.domain.chart.chart import BarAddResult, Chart
 from avin.domain.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
-
-
-def _make_bar(time_str: str, close: float = 100.0) -> Bar:
-    return Bar(
-        t=Time.from_str(time_str),
-        o=close,
-        h=close + 5.0,
-        l=close - 5.0,
-        c=close,
-        v=10.0,
-    )
+from tests._factories.instrument import make_iid
+from tests._factories.market import make_bar, make_chart
+from tests._factories.time import make_time
 
 
 class _DummyIndicator:
@@ -66,191 +56,189 @@ class _DummyIndicator:
         self.backfilled.append(list(bars))
 
 
-class TestChart:
-    def test_empty_chart_initialization_and_properties(self) -> None:
-        iid = InstrumentId.parse("MOEX.SHARE.SBER")
-        chart = Chart(iid=iid, tf=TimeFrame.H1)
+def test_empty_chart_initialization_and_properties() -> None:
+    iid = make_iid("MOEX.SHARE.SBER")
+    chart = Chart(iid=iid, tf=TimeFrame.H1)
 
-        assert chart.iid == iid
-        assert chart.ticker == iid.ticker
-        assert chart.tf is TimeFrame.H1
-        assert chart.bars == []
-        assert len(chart) == 0
-        assert chart.is_empty is True
-        assert chart.first is None
-        assert chart.last is None
-        assert chart.last_price is None
-        assert chart.indicators == []
-        assert str(chart) == "Chart SBER 1H"
-        assert list(chart) == []
+    assert chart.iid == iid
+    assert chart.ticker == iid.ticker
+    assert chart.tf is TimeFrame.H1
+    assert chart.bars == []
+    assert len(chart) == 0
+    assert chart.is_empty is True
+    assert chart.first is None
+    assert chart.last is None
+    assert chart.last_price is None
+    assert chart.indicators == []
+    assert str(chart) == "Chart SBER 1H"
+    assert list(chart) == []
 
-    def test_chart_with_initial_bars_and_indexing(self) -> None:
-        iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-        b1 = _make_bar("2026-01-01 10:00", 100.0)
-        b2 = _make_bar("2026-01-01 11:00", 105.0)
-        b3 = _make_bar("2026-01-01 12:00", 110.0)
 
-        chart = Chart(iid=iid, tf=TimeFrame.H1, bars=[b1, b2, b3])
+def test_chart_with_initial_bars_and_indexing() -> None:
+    b1 = make_bar("2026-01-01 10:00", o=100.0, c=100.0)
+    b2 = make_bar("2026-01-01 11:00", o=105.0, c=105.0)
+    b3 = make_bar("2026-01-01 12:00", o=110.0, c=110.0)
 
-        assert len(chart) == 3
-        assert chart.is_empty is False
-        assert chart.first == b1
-        assert chart.last == b3
-        assert chart.last_price == 110.0
-        assert chart[0] == b3
-        assert chart[1] == b2
-        assert chart[2] == b1
-        assert list(chart) == [b1, b2, b3]
+    chart = make_chart([b1, b2, b3], iid="BYBIT.PERPETUAL.BTCUSDT")
 
-        with pytest.raises(IndexError):
-            _ = chart[-1]
+    assert len(chart) == 3
+    assert chart.is_empty is False
+    assert chart.first == b1
+    assert chart.last == b3
+    assert chart.last_price == 110.0
+    assert chart[0] == b3
+    assert chart[1] == b2
+    assert chart[2] == b1
+    assert list(chart) == [b1, b2, b3]
 
-    def test_add_all_scenarios(self) -> None:
-        chart = Chart(InstrumentId.parse("MOEX.SHARE.SBER"), TimeFrame.H1)
+    with pytest.raises(IndexError):
+        _ = chart[-1]
 
-        b_10 = _make_bar("2026-01-01 10:00", 100.0)
-        b_12 = _make_bar("2026-01-01 12:00", 120.0)
-        b_12_updated = _make_bar("2026-01-01 12:00", 125.0)
-        b_10_updated = _make_bar("2026-01-01 10:00", 101.0)
-        b_11 = _make_bar("2026-01-01 11:00", 110.0)
-        b_09 = _make_bar("2026-01-01 09:00", 90.0)
 
-        # 1. Вставка в пустой график
-        chart.add(b_10)
-        assert chart.bars == [b_10]
+def test_add_all_scenarios() -> None:
+    chart = make_chart(iid="MOEX.SHARE.SBER")
 
-        # 2. Добавление более нового бара в конец
-        chart.add(b_12)
-        assert chart.bars == [b_10, b_12]
+    b_10 = make_bar("2026-01-01 10:00", o=100.0, c=100.0)
+    b_12 = make_bar("2026-01-01 12:00", o=120.0, c=120.0)
+    b_12_updated = make_bar("2026-01-01 12:00", o=120.0, c=125.0)
+    b_10_updated = make_bar("2026-01-01 10:00", o=100.0, c=101.0)
+    b_11 = make_bar("2026-01-01 11:00", o=110.0, c=110.0)
+    b_09 = make_bar("2026-01-01 09:00", o=90.0, c=90.0)
 
-        # 3. Обновление текущего последнего бара
-        chart.add(b_12_updated)
-        assert chart.bars == [b_10, b_12_updated]
-        assert chart.last_price == 125.0
+    # 1. Вставка в пустой график
+    assert chart.add(b_10) is BarAddResult.NEW
+    assert chart.bars == [b_10]
 
-        # 4. Обновление исторического бара из прошлого
-        chart.add(b_10_updated)
-        assert chart.bars == [b_10_updated, b_12_updated]
+    # 2. Добавление более нового бара в конец
+    assert chart.add(b_12) is BarAddResult.NEW
+    assert chart.bars == [b_10, b_12]
 
-        # 5. Вставка пропущенного бара в середину и в начало
-        chart.add(b_11)
-        chart.add(b_09)
-        assert chart.bars == [b_09, b_10_updated, b_11, b_12_updated]
+    # 3. Обновление текущего последнего бара
+    assert chart.add(b_12_updated) is BarAddResult.UPDATED
+    assert chart.bars == [b_10, b_12_updated]
+    assert chart.last_price == 125.0
 
-    def test_select_and_select_range(self) -> None:
-        b1 = _make_bar("2026-01-01 10:00", 100.0)
-        b2 = _make_bar("2026-01-01 11:00", 110.0)
-        b3 = _make_bar("2026-01-01 12:00", 120.0)
-        b4 = _make_bar("2026-01-01 13:00", 130.0)
-        chart = Chart(
-            InstrumentId.parse("MOEX.SHARE.SBER"),
-            TimeFrame.H1,
-            [b1, b2, b3, b4],
+    # 4. Обновление исторического бара из прошлого
+    assert chart.add(b_10_updated) is BarAddResult.UPDATED
+    assert chart.bars == [b_10_updated, b_12_updated]
+
+    # 5. Повторный идентичный исторический бар игнорируется
+    assert chart.add(b_10_updated) is BarAddResult.IGNORED
+
+    # 6. Вставка пропущенного бара в середину и в начало
+    assert chart.add(b_11) is BarAddResult.UPDATED
+    assert chart.add(b_09) is BarAddResult.UPDATED
+    assert chart.bars == [b_09, b_10_updated, b_11, b_12_updated]
+
+
+def test_select_and_select_range() -> None:
+    b1 = make_bar("2026-01-01 10:00", c=100.0)
+    b2 = make_bar("2026-01-01 11:00", c=110.0)
+    b3 = make_bar("2026-01-01 12:00", c=120.0)
+    b4 = make_bar("2026-01-01 13:00", c=130.0)
+    chart = make_chart([b1, b2, b3, b4], iid="MOEX.SHARE.SBER")
+
+    selected = chart.select(
+        make_time("2026-01-01 11:00"),
+        make_time("2026-01-01 12:00"),
+    )
+    assert selected == [b2, b3]
+
+    tr = TimeRange(
+        make_time("2026-01-01 11:00"),
+        make_time("2026-01-01 13:00"),
+    )
+    assert chart.select_range(tr) == [b2, b3]
+
+    with pytest.raises(ValueError, match="Chart select from_t > till_t"):
+        chart.select(
+            make_time("2026-01-01 12:00"),
+            make_time("2026-01-01 10:00"),
         )
 
-        # Закрытый отрезок [11:00, 12:00]
-        selected = chart.select(
-            Time.from_str("2026-01-01 11:00"),
-            Time.from_str("2026-01-01 12:00"),
-        )
-        assert selected == [b2, b3]
 
-        # Полуоткрытый интервал [11:00, 13:00)
-        tr = TimeRange(
-            Time.from_str("2026-01-01 11:00"),
-            Time.from_str("2026-01-01 13:00"),
-        )
-        assert chart.select_range(tr) == [b2, b3]
+def test_backfill_and_notifications() -> None:
+    b3 = make_bar("2026-01-01 12:00", c=120.0)
+    b4 = make_bar("2026-01-01 13:00", c=130.0)
+    chart = make_chart([b3, b4], iid="MOEX.SHARE.SBER")
 
-        with pytest.raises(ValueError, match="Chart select from_t > till_t"):
-            chart.select(
-                Time.from_str("2026-01-01 12:00"),
-                Time.from_str("2026-01-01 10:00"),
-            )
+    ind = _DummyIndicator()
+    chart.add_indicator(ind, on_backfill=ind.on_backfill)
 
-    def test_backfill_and_notifications(self) -> None:
-        b3 = _make_bar("2026-01-01 12:00", 120.0)
-        b4 = _make_bar("2026-01-01 13:00", 130.0)
-        chart = Chart(
-            InstrumentId.parse("MOEX.SHARE.SBER"),
-            TimeFrame.H1,
-            [b3, b4],
-        )
+    chart.backfill([])
+    assert chart.bars == [b3, b4]
+    assert ind.backfilled == []
 
-        ind = _DummyIndicator()
-        chart.add_indicator(ind, on_backfill=ind.on_backfill)
+    b1 = make_bar("2026-01-01 10:00", c=100.0)
+    b2 = make_bar("2026-01-01 11:00", c=110.0)
+    chart.backfill([b1, b2])
 
-        # Пустой backfill ничего не меняет
-        chart.backfill([])
-        assert chart.bars == [b3, b4]
-        assert ind.backfilled == []
+    assert chart.bars == [b1, b2, b3, b4]
+    assert ind.backfilled == [[b1, b2]]
 
-        # Корректный backfill в начало
-        b1 = _make_bar("2026-01-01 10:00", 100.0)
-        b2 = _make_bar("2026-01-01 11:00", 110.0)
-        chart.backfill([b1, b2])
+    with pytest.raises(ValueError, match="Backfill bars must precede"):
+        chart.backfill([make_bar("2026-01-01 12:00", c=99.0)])
 
-        assert chart.bars == [b1, b2, b3, b4]
-        assert ind.backfilled == [[b1, b2]]
 
-        # Ошибка при пересечении границ с первым баром графика
-        with pytest.raises(ValueError, match="Backfill bars must precede"):
-            chart.backfill([_make_bar("2026-01-01 10:00", 99.0)])
+def test_indicator_notifications_plain_functions_and_remove() -> None:
+    chart = make_chart(iid="MOEX.SHARE.SBER")
+    ind = _DummyIndicator()
+    plain_calls: list[Bar] = []
 
-    def test_indicator_notifications_and_remove(self) -> None:
-        chart = Chart(InstrumentId.parse("MOEX.SHARE.SBER"), TimeFrame.H1)
-        ind = _DummyIndicator()
-        chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)
+    def on_plain_new(_chart: Chart, bar: Bar) -> None:
+        plain_calls.append(bar)
 
-        assert chart.indicators == [ind]
+    chart.add_indicator(ind, on_new=on_plain_new, on_upd=ind.on_upd)
+    assert chart.indicators == [ind]
 
-        # Повторное добавление того же индикатора запрещено
-        with pytest.raises(ValueError, match="already attached"):
-            chart.add_indicator(ind, on_new=ind.on_new)
+    with pytest.raises(ValueError, match="already attached"):
+        chart.add_indicator(ind, on_new=ind.on_new)
 
-        b1 = _make_bar("2026-01-01 10:00", 100.0)
-        b1_upd = _make_bar("2026-01-01 10:00", 102.0)
-        b2 = _make_bar("2026-01-01 11:00", 105.0)
+    b1 = make_bar("2026-01-01 10:00", c=100.0)
+    b1_upd = make_bar("2026-01-01 10:00", c=102.0)
+    b2 = make_bar("2026-01-01 11:00", c=105.0)
 
-        chart.add(b1)
-        chart.add(b1_upd)
-        chart.add(b2)
-        # Повторный идентичный бар из прошлого не вызывает on_upd
-        chart.add(_make_bar("2026-01-01 10:00", 102.0))
+    chart.add(b1)
+    chart.add(b1_upd)
+    chart.add(b2)
+    chart.add(make_bar("2026-01-01 10:00", c=102.0))
 
-        assert ind.new_bars == [b1, b2]
-        assert ind.upd_bars == [b1_upd]
+    assert plain_calls == [b1, b2]
+    assert ind.upd_bars == [b1_upd]
 
-        # Удаление индикатора по id
-        chart.remove_indicator(ind.id)
-        assert chart.indicators == []
+    # Удаление несуществующего индикатора — no-op
+    chart.remove_indicator(Id.new())
+    assert chart.indicators == [ind]
 
-        chart.add(_make_bar("2026-01-01 12:00", 110.0))
-        assert len(ind.new_bars) == 2
+    # Удаление индикатора по id
+    chart.remove_indicator(ind.id)
+    assert chart.indicators == []
 
-    def test_weak_indicators_cleanup_and_clear(self) -> None:
-        chart = Chart(InstrumentId.parse("MOEX.SHARE.SBER"), TimeFrame.H1)
-        ind: _DummyIndicator | None = _DummyIndicator()
-        chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)
+    chart.add(make_bar("2026-01-01 12:00", c=110.0))
+    assert len(plain_calls) == 2
 
-        chart.add(_make_bar("2026-01-01 10:00", 100.0))
-        assert len(ind.new_bars) == 1
 
-        # Удаляем единственный сильный указатель — WeakKeyDictionary очистится
-        ind = None
-        gc.collect()
+def test_weak_indicators_cleanup_and_clear() -> None:
+    chart = make_chart(iid="MOEX.SHARE.SBER")
+    ind: _DummyIndicator | None = _DummyIndicator()
+    chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)
 
-        assert chart.indicators == []
-        chart.add(_make_bar("2026-01-01 11:00", 105.0))
-        chart.add(_make_bar("2026-01-01 11:00", 106.0))
+    chart.add(make_bar("2026-01-01 10:00", c=100.0))
+    assert len(ind.new_bars) == 1
 
-        # Проверка clear_indicators
-        alive_ind = _DummyIndicator()
-        chart.add_indicator(
-            alive_ind, on_new=alive_ind.on_new, on_upd=alive_ind.on_upd
-        )
-        chart.clear_indicators()
-        assert chart.indicators == []
+    ind = None
+    gc.collect()
 
-        chart.add(_make_bar("2026-01-01 12:00", 110.0))
-        assert alive_ind.new_bars == []
+    assert chart.indicators == []
+    chart.add(make_bar("2026-01-01 11:00", c=105.0))
+    chart.add(make_bar("2026-01-01 11:00", c=106.0))
+
+    alive_ind = _DummyIndicator()
+    chart.add_indicator(
+        alive_ind, on_new=alive_ind.on_new, on_upd=alive_ind.on_upd
+    )
+    chart.clear_indicators()
+    assert chart.indicators == []
+
+    chart.add(make_bar("2026-01-01 12:00", c=110.0))
+    assert alive_ind.new_bars == []

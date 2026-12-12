@@ -8,258 +8,127 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock
+from typing import cast
 
-import avin.service.data.syncer.plan as plan_mod
 import pytest
-from avin.domain.chart.bar import Bar
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
+from avin.domain.time.day import Day
+from avin.domain.time.time import DAY, HOUR, Time
+from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
-from avin.service.data.df import bars_to_df
 from avin.service.data.syncer.plan import SyncPlan
-from avin.service.data.syncer.task import (
-    ConvertTask,
-    DownloadTask,
-    UpdateTask,
-)
+from avin.service.df import DfMapper
+from avin.service.gateway.service import GatewayService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
-from avin.workspace.data.toml import DataToml
+from tests._factories.instrument import make_iid
+from tests._factories.market import make_bar, make_tick
+from tests._factories.time import make_range
+from tests._fixtures.gateway import FakeGateway
+from tests._fixtures.workspace import make_data_toml
 
 
-def _instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
-        name="BTCUSDT",
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={},
-    )
+class _StubGatewayService:
+    def __init__(self, gate: FakeGateway) -> None:
+        self._gate = gate
+
+    def history_gate(self, provider: Provider) -> FakeGateway:
+        return self._gate
 
 
-def _bar(ts_str: str) -> Bar:
-    return Bar(Time.from_str(ts_str), 100.0, 105.0, 95.0, 102.0, 1.0)
-
-
-@pytest.fixture
-def storage(tmp_path: Path) -> DataStorage:
-    return DataStorage(tmp_path / "data")
-
-
-@pytest.fixture
-def inst_service() -> MagicMock:
-    svc = MagicMock()
-    svc.get_instrument.return_value = _instrument()
-    return svc
-
-
-def _write_manifest(tmp_path: Path, body: str) -> DataToml:
-    path = tmp_path / "data.toml"
-    path.write_text(body, encoding="utf-8")
-    return DataToml(path)
-
-
-def test_plan_unsupported_market_data_raises_value_error(
-    tmp_path: Path,
-    storage: DataStorage,
-    inst_service: MagicMock,
+async def test_sync_plan_unsupported_md_and_empty_range(
+    tmp_path: Path, data_storage: DataStorage
 ) -> None:
-    manifest = _write_manifest(
-        tmp_path,
-        """
-[bybit]
-instruments = ["BYBIT.PERPETUAL.BTCUSDT"]
+    gate = FakeGateway(provider=Provider.BYBIT)
+    gate.data_set = {MarketData.BAR_1H}
+    gate_svc = cast(GatewayService, _StubGatewayService(gate))
 
-[bybit.download]
-ticks_first_year = 2025
-data = ["tick"]
-""",
-    )
+    manifest = make_data_toml(tmp_path, download=["bar_1m"])
+    with pytest.raises(ValueError, match="Cannot sync Bar 1M for Bybit"):
+        await SyncPlan.build(manifest, data_storage, gate_svc)
 
-    with pytest.raises(ValueError, match="not supported by provider"):
-        SyncPlan(manifest, storage, inst_service)
-
-
-def test_plan_initial_download_and_convert_and_status_result(
-    tmp_path: Path,
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    now = Time.from_str("2026-02-01 12:30")
-    monkeypatch.setattr(plan_mod.Time, "now", lambda: now)
-
-    avail = TimeRange(
-        Time.from_str("2025-01-01 00:00"),
-        Time.from_str("2026-02-01 12:00"),
-    )
-    monkeypatch.setattr(
-        plan_mod.DataProvider, "available_range", lambda i, md: avail
-    )
-
-    manifest = _write_manifest(
-        tmp_path,
-        """
-[bybit]
-instruments = ["BYBIT.PERPETUAL.BTCUSDT"]
-
-[bybit.download]
-bars_first_year = 2025
-data = ["bar_1m"]
-
-[bybit.convert]
-bar_1m = "bar_5m"
-""",
-    )
-
-    plan = SyncPlan(manifest, storage, inst_service)
-    inst = _instrument()
-
-    assert plan.download_tasks == (
-        DownloadTask(inst, MarketData.BAR_1M, Year(2025)),
-        DownloadTask(inst, MarketData.BAR_1M, Year(2026)),
-    )
+    # Когда биржа возвращает available_range = None -> задач 0
+    gate.data_set = {MarketData.BAR_1H}
+    gate.default_range = None
+    manifest_ok = make_data_toml(tmp_path, download=["bar_1h"])
+    plan = await SyncPlan.build(manifest_ok, data_storage, gate_svc)
+    assert plan.download_tasks == ()
     assert plan.update_tasks == ()
-    assert plan.convert_tasks == (
-        ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2025)),
-        ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2026)),
-    )
-
-    status_res = plan.to_status_result()
-    assert status_res.is_status is True
-    assert status_res.total == 4
-
-
-def test_plan_update_and_convert_staleness_and_force(
-    tmp_path: Path,
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    now = Time.from_str("2025-06-01 12:30")
-    monkeypatch.setattr(plan_mod.Time, "now", lambda: now)
-
-    avail = TimeRange(
-        Time.from_str("2025-01-01 00:00"),
-        Time.from_str("2025-06-01 12:00"),
-    )
-    monkeypatch.setattr(
-        plan_mod.DataProvider, "available_range", lambda i, md: avail
-    )
-
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    src_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1M, Year(2025))
-    dst_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_5M, Year(2025))
-    # Исходник на 12:12, цель на 12:05 ->
-    # нужно обновить BAR_1M и переконвертировать BAR_5M
-    storage.save_file(src_key, bars_to_df([_bar("2025-06-01 12:12")]))
-    storage.save_file(dst_key, bars_to_df([_bar("2025-06-01 12:05")]))
-
-    manifest = _write_manifest(
-        tmp_path,
-        """
-[bybit]
-instruments = ["BYBIT.PERPETUAL.BTCUSDT"]
-
-[bybit.download]
-bars_first_year = 2025
-data = ["bar_1m"]
-
-[bybit.convert]
-bar_1m = "bar_5m"
-""",
-    )
-
-    plan = SyncPlan(manifest, storage, inst_service, force=False)
-    inst = _instrument()
-    assert plan.download_tasks == ()
-    assert plan.update_tasks == (UpdateTask(inst, MarketData.BAR_1M),)
-    assert plan.convert_tasks == (
-        ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2025)),
-    )
-
-    # При force=True: планируются DownloadTask и ConvertTask,
-    # а UpdateTask не нужен
-    force_plan = SyncPlan(manifest, storage, inst_service, force=True)
-    assert force_plan.download_tasks == (
-        DownloadTask(inst, MarketData.BAR_1M, Year(2025)),
-    )
-    assert force_plan.update_tasks == ()
-    assert force_plan.convert_tasks == (
-        ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2025)),
-    )
-
-
-def test_plan_up_to_date_and_ticks_and_none_available_range(
-    tmp_path: Path,
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    now = Time.from_str("2025-06-01 12:00:30")
-    monkeypatch.setattr(plan_mod.Time, "now", lambda: now)
-
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    src_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1M, Year(2025))
-    dst_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_5M, Year(2025))
-    tick_key = DataKey(Provider.BYBIT, iid, MarketData.TICK, Year(2025))
-
-    storage.save_file(src_key, bars_to_df([_bar("2025-06-01 12:00")]))
-    storage.save_file(dst_key, bars_to_df([_bar("2025-06-01 12:00")]))
-    storage.save_file(tick_key, bars_to_df([_bar("2025-06-01 11:59")]))
-
-    monkeypatch.setattr(
-        plan_mod.DataProvider,
-        "available_market_data",
-        lambda p: {MarketData.BAR_1M, MarketData.TICK},
-    )
-
-    def fake_range(i: InstrumentInfo, md: MarketData) -> TimeRange | None:
-        if md is MarketData.TICK:
-            return TimeRange(Time.from_str("2025-01-01"), now)
-        return TimeRange(
-            Time.from_str("2025-01-01"), Time.from_str("2025-06-01 12:00")
-        )
-
-    monkeypatch.setattr(plan_mod.DataProvider, "available_range", fake_range)
-
-    manifest = _write_manifest(
-        tmp_path,
-        """
-[bybit]
-instruments = ["BYBIT.PERPETUAL.BTCUSDT"]
-
-[bybit.download]
-bars_first_year = 2025
-ticks_first_year = 2025
-data = ["bar_1m", "tick"]
-
-[bybit.convert]
-bar_1m = "bar_5m"
-""",
-    )
-
-    plan = SyncPlan(manifest, storage, inst_service)
-    assert plan.download_tasks == ()
     assert plan.convert_tasks == ()
-    assert plan.update_tasks == (UpdateTask(_instrument(), MarketData.TICK),)
 
-    # Ветка available_range -> None
-    monkeypatch.setattr(
-        plan_mod.DataProvider, "available_range", lambda i, md: None
+
+async def test_sync_plan_downloads_updates_converts_and_force(
+    tmp_path: Path, data_storage: DataStorage
+) -> None:
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    current_year = Year.from_time(Time.now())
+
+    gate.default_range = make_range(
+        f"{current_year.value}-01-01 00:00:00",
+        f"{current_year.value}-12-31 23:00:00",
     )
-    empty_plan = SyncPlan(manifest, storage, inst_service)
-    assert empty_plan.download_tasks == ()
-    assert empty_plan.update_tasks == (
-        UpdateTask(_instrument(), MarketData.TICK),
+    gate_svc = cast(GatewayService, _StubGatewayService(gate))
+
+    manifest = make_data_toml(
+        tmp_path,
+        bars_first_year=current_year.value,
+        ticks_first_year=current_year.value,
+        download=["bar_1h", "tick"],
+        convert=[("bar_1h", "bar_4h")],
     )
-    assert empty_plan.convert_tasks == ()
+
+    # 1. На пустом storage планирует download и convert,
+    # но НЕ update (данных ещё нет)
+    plan_initial = await SyncPlan.build(manifest, data_storage, gate_svc)
+    assert len(plan_initial.download_tasks) == 2
+    assert len(plan_initial.update_tasks) == 0
+    assert len(plan_initial.convert_tasks) == 1
+    status_res = plan_initial.to_status_result()
+    assert status_res.is_status is True
+    assert status_res.total == 3
+
+    # 2. Сохраняем устаревшие 1H и TICK,
+    # и устаревший 4H -> планируются update и convert
+    now_hour = TimeFrame.H1.begin_frame(Time.now())
+    old_bar_t = Time(now_hour.ts - 5 * HOUR)
+    older_4h_t = Time(TimeFrame.H4.begin_frame(old_bar_t).ts - 4 * HOUR)
+
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, current_year),
+        DfMapper.from_bars([make_bar(old_bar_t)]),
+    )
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_4H, current_year),
+        DfMapper.from_bars([make_bar(older_4h_t)]),
+    )
+
+    today_begin = Day.from_time(Time.now()).begin
+    d_old = Day(Time(today_begin.ts - 2 * DAY))
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.TICK, d_old.year, d_old),
+        DfMapper.from_ticks([make_tick(Time(d_old.begin.ts + HOUR))]),
+    )
+
+    plan_incremental = await SyncPlan.build(manifest, data_storage, gate_svc)
+    assert plan_incremental.download_tasks == ()
+    assert len(plan_incremental.update_tasks) == 2
+    assert len(plan_incremental.convert_tasks) == 1
+
+    # 3. Если 4H уже синхронизирован с 1H -> convert не нужен
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_4H, current_year),
+        DfMapper.from_bars([make_bar(TimeFrame.H4.begin_frame(old_bar_t))]),
+    )
+    plan_synced_conv = await SyncPlan.build(manifest, data_storage, gate_svc)
+    assert plan_synced_conv.convert_tasks == ()
+
+    # 4. В режиме force=True планируются только
+    # download и convert (без update)
+    plan_force = await SyncPlan.build(
+        manifest, data_storage, gate_svc, force=True
+    )
+    assert len(plan_force.download_tasks) == 2
+    assert plan_force.update_tasks == ()
+    assert len(plan_force.convert_tasks) == 1

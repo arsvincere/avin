@@ -19,7 +19,7 @@ import polars as pl
 import avin.storage.helper as helper
 from avin.domain.data.data_kind import DataKind
 from avin.storage.analytics_key import AnalyticsKey
-from avin.storage.helper import atomic_write_bytes
+from avin.storage.helper import atomic_write_bytes, atomic_write_json
 
 log = logging.getLogger(__name__)
 
@@ -63,8 +63,7 @@ class AnalyticsStorage:
             raise ValueError(f"Expected JSON key for save, got '{key}'")
 
         path = self._root / key.path()
-        raw = msgspec.json.format(msgspec.json.encode(data), indent=2)
-        atomic_write_bytes(raw, path)
+        atomic_write_json(data, path, indent=2)
 
         log.debug(f"Saved {path}")
 

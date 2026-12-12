@@ -93,12 +93,8 @@ class BaseAsset(ABC):
     def has_chart(self, tf: TimeFrame) -> bool:
         return tf in self._charts
 
-    def chart(self, tf: TimeFrame) -> Chart:
-        existing = self._charts.get(tf)
-        if existing is not None:
-            return existing
-
-        return self.load_chart(tf)
+    def chart(self, tf: TimeFrame) -> Chart | None:
+        return self._charts.get(tf)
 
     def set_chart(self, chart: Chart) -> None:
         if chart.iid != self._info.iid:
@@ -109,13 +105,9 @@ class BaseAsset(ABC):
 
         self._charts[chart.tf] = chart
 
-    def load_chart(
-        self, tf: TimeFrame, bars_count: int | None = None
-    ) -> Chart:
+    def load_chart(self, tf: TimeFrame, bars_count: int) -> Chart:
         if self._loader is None:
-            raise RuntimeError(
-                f"Loader is not attached to asset '{self._info.iid}'"
-            )
+            raise RuntimeError(f"Loader is not configured for '{self}'")
 
         chart = self._loader.load_chart(tf, bars_count)
         self._charts[tf] = chart
@@ -124,9 +116,7 @@ class BaseAsset(ABC):
 
     def load_chart_range(self, tf: TimeFrame, time_range: TimeRange) -> Chart:
         if self._loader is None:
-            raise RuntimeError(
-                f"Loader is not attached to asset '{self._info.iid}'"
-            )
+            raise RuntimeError(f"Loader is not configured for '{self}'")
 
         chart = self._loader.load_chart_range(tf, time_range)
         self._charts[tf] = chart

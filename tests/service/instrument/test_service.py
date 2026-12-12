@@ -8,254 +8,151 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
-from avin.data.bybit.facade import BybitProvider
-from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
+from avin.service.gateway.service import GatewayService
 from avin.service.instruments.service import InstrumentsService
 from avin.storage.instruments import InstrumentsStorage
-from avin.storage.instruments_key import InstrumentsKey
+from avin.workspace.root import Workspace
+from tests._factories.instrument import (
+    make_iid,
+    make_perp_info,
+    make_share_info,
+    make_spot_info,
+)
+from tests._fixtures.gateway import FakeGateway
+from tests._fixtures.workspace import write_workspace_files
 
 
-def _instrument(
-    provider: Provider = Provider.BYBIT,
-    iid: str = "BYBIT.PERPETUAL.BTCUSDT",
-    name: str = "BTCUSDT",
-) -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=provider,
-        iid=InstrumentId.parse(iid),
-        name=name,
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={"symbol": name},
-    )
+class _StubGatewayService:
+    def __init__(self, gates: dict[Provider, FakeGateway]) -> None:
+        self._gates = gates
+
+    def history_gate(self, provider: Provider) -> FakeGateway:
+        return self._gates[provider]
 
 
-def _pack(
-    provider: Provider = Provider.BYBIT,
-    exchange: Exchange = Exchange.BYBIT,
-    category: Category = Category.PERPETUAL,
-    items: list[InstrumentInfo] | None = None,
-) -> InstrumentPack:
-    if items is None:
-        items = [_instrument(provider)]
-    return InstrumentPack(provider, exchange, category, items)
-
-
-# ── cache ──────────────────────────────────────────────────────────────────
-
-
-def test_cache_bybit_saves_and_populates_memory_cache(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def test_instruments_service_cache_lookup_and_search(
+    tmp_workspace: Workspace,
+    instruments_storage: InstrumentsStorage,
 ) -> None:
-    spot = _pack(
-        category=Category.SPOT,
-        items=[_instrument(iid="BYBIT.SPOT.BTCUSDT", name="Bitcoin Spot")],
-    )
-    perp = _pack(
-        category=Category.PERPETUAL,
-        items=[
-            _instrument(iid="BYBIT.PERPETUAL.BTCUSDT", name="Bitcoin Perp"),
-            _instrument(iid="BYBIT.PERPETUAL.ETHUSDT", name="Ethereum Perp"),
-        ],
-    )
-    monkeypatch.setattr(
-        BybitProvider,
-        "fetch_instruments",
-        classmethod(lambda cls: [spot, perp]),
+    bybit_gate = FakeGateway(provider=Provider.BYBIT)
+    btc_perp = make_perp_info("BTCUSDT", name="Bitcoin Perpetual")
+    eth_perp = make_perp_info("ETHUSDT", name="Ethereum Perpetual")
+    btc_spot = make_spot_info("BTCUSDT", name="Bitcoin Spot")
+    bybit_gate.instruments = [btc_perp, eth_perp, btc_spot]
+
+    gate_svc = _StubGatewayService({Provider.BYBIT: bybit_gate})
+    svc = InstrumentsService(
+        tmp_workspace,
+        instruments_storage,
+        cast(GatewayService, gate_svc),
     )
 
-    storage = InstrumentsStorage(tmp_path)
-    service = InstrumentsService(storage)
-    res = service.cache(Provider.BYBIT)
-
-    assert res.provider is Provider.BYBIT
-    assert res.total == 3
-    assert storage.is_exist(
-        InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    )
-    assert storage.is_exist(
-        InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
-    )
-
-    monkeypatch.setattr(
-        storage,
-        "load",
-        lambda key: (_ for _ in ()).throw(AssertionError("Disk hit")),
-    )
-    info = service.get_instrument(
-        Provider.BYBIT, InstrumentId.parse("BYBIT.PERPETUAL.ETHUSDT")
-    )
-    assert info.name == "Ethereum Perp"
-
-
-@pytest.mark.parametrize("provider", [Provider.TBANK, Provider.MOEXALGO])
-def test_cache_unimplemented_providers_raise(
-    tmp_path: Path, provider: Provider
-) -> None:
-    service = InstrumentsService(InstrumentsStorage(tmp_path))
-
-    with pytest.raises(NotImplementedError):
-        service.cache(provider)
-
-
-# ── delete & prune ─────────────────────────────────────────────────────────
-
-
-def test_delete_existing_and_missing_evicts_memory_cache(
-    tmp_path: Path,
-) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
-    btc = _instrument()
-    storage.save(key, [btc])
-
-    service = InstrumentsService(storage)
-    assert service.get_instrument(Provider.BYBIT, btc.iid) == btc
-    assert key in service._cache
-
-    res = service.delete(Provider.BYBIT)
-    assert res.deleted is True
-    assert not storage.is_exist(key)
-    assert key not in service._cache
-
-    res_again = service.delete(Provider.BYBIT)
-    assert res_again.deleted is False
-
-
-def test_prune_removes_disallowed_and_evicts_cache(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    bybit_key = InstrumentsKey(
-        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
-    )
-    tbank_key = InstrumentsKey(Provider.TBANK, Exchange.MOEX, Category.SHARE)
-    sber = _instrument(Provider.TBANK, "MOEX.SHARE.SBER", "Sberbank")
-    storage.save(bybit_key, [_instrument()])
-    storage.save(tbank_key, [sber])
-
-    service = InstrumentsService(storage)
-    service.get_instrument(Provider.TBANK, sber.iid)
-    assert tbank_key in service._cache
-
-    res = service.prune([Provider.BYBIT])
-    assert res.removed == (Provider.TBANK,)
-    assert storage.is_exist(bybit_key)
-    assert not storage.is_exist(tbank_key)
-    assert tbank_key not in service._cache
-
-    res_noop = service.prune([Provider.BYBIT])
-    assert res_noop.is_empty
-
-
-# ── info ───────────────────────────────────────────────────────────────────
-
-
-def test_info_empty_and_populated(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    service = InstrumentsService(storage)
-
-    assert service.info().is_empty
-
-    k1 = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    k2 = InstrumentsKey(Provider.TBANK, Exchange.MOEX, Category.SHARE)
-    storage.save(k1, [_instrument(iid="BYBIT.SPOT.BTCUSDT")])
-    storage.save(
-        k2,
-        [
-            _instrument(Provider.TBANK, "MOEX.SHARE.SBER", "Sber"),
-            _instrument(Provider.TBANK, "MOEX.SHARE.GAZP", "Gazprom"),
-        ],
-    )
-
-    info_res = service.info()
-    assert not info_res.is_empty
-    assert info_res.total_count == 3
-    assert info_res.total_size == storage.size(k1) + storage.size(k2)
-
-
-# ── get_instrument ─────────────────────────────────────────────────────────
-
-
-def test_get_instrument_success_and_errors(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL)
-    btc = _instrument()
-    storage.save(key, [btc])
-
-    service = InstrumentsService(storage)
-    assert service.get_instrument(Provider.BYBIT, btc.iid) == btc
-
-    with pytest.raises(LookupError, match="not found"):
-        service.get_instrument(
-            Provider.BYBIT,
-            InstrumentId.parse("BYBIT.PERPETUAL.UNKNOWN"),
-        )
-
-    with pytest.raises(FileNotFoundError):
-        service.get_instrument(
-            Provider.BYBIT,
-            InstrumentId.parse("BYBIT.SPOT.BTCUSDT"),
-        )
-
-
-# ── get_list ───────────────────────────────────────────────────────────────
-
-
-def test_get_list_filters_and_missing_raises(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    spot_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    perp_key = InstrumentsKey(
-        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
-    )
-    btc_spot = _instrument(iid="BYBIT.SPOT.BTCUSDT")
-    btc_perp = _instrument(iid="BYBIT.PERPETUAL.BTCUSDT")
-    storage.save(spot_key, [btc_spot])
-    storage.save(perp_key, [btc_perp])
-
-    service = InstrumentsService(storage)
-    assert service.get_list(Provider.BYBIT) == [btc_perp, btc_spot]
-    assert service.get_list(
-        Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL
-    ) == [btc_perp]
-
+    # Изначально кэш пуст
+    assert svc.info().is_empty is True
     with pytest.raises(
         FileNotFoundError, match="No cached instruments found"
     ):
-        service.get_list(Provider.TBANK)
+        svc.get_list(Provider.BYBIT)
 
-    with pytest.raises(FileNotFoundError):
-        service.get_list(Provider.BYBIT, Exchange.BYBIT, Category.FUTURE)
+    # Загрузка по явному провайдеру
+    results = await svc.cache(Provider.BYBIT)
+    assert len(results) == 1
+    assert results[0].total == 3
+    assert bybit_gate.connected is True
+    assert bybit_gate.disconnected is True
 
-
-# ── search ─────────────────────────────────────────────────────────────────
-
-
-def test_search_ranking_and_filters(tmp_path: Path) -> None:
-    storage = InstrumentsStorage(tmp_path)
-    tbank_key = InstrumentsKey(Provider.TBANK, Exchange.MOEX, Category.SHARE)
-    bybit_key = InstrumentsKey(Provider.BYBIT, Exchange.BYBIT, Category.SPOT)
-    name_match = _instrument(
-        Provider.TBANK, "MOEX.SHARE.SBER", "Wrapped BTC ETF"
+    # get_instrument: из кэша и с диска после сброса in-memory кэша
+    assert (
+        svc.get_instrument(
+            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT")
+        )
+        == btc_perp
     )
-    id_match = _instrument(Provider.BYBIT, "BYBIT.SPOT.BTCUSDT", "Bitcoin")
-    other = _instrument(Provider.TBANK, "MOEX.SHARE.GAZP", "Gazprom")
+    svc._cache.clear()
+    assert (
+        svc.get_instrument(
+            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT")
+        )
+        == btc_perp
+    )
 
-    storage.save(tbank_key, [name_match, other])
-    storage.save(bybit_key, [id_match])
+    with pytest.raises(LookupError, match="not found for Bybit"):
+        svc.get_instrument(
+            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.SOLUSDT")
+        )
 
-    service = InstrumentsService(storage)
+    # get_list с фильтрами
+    assert len(svc.get_list(Provider.BYBIT)) == 3
+    assert len(svc.get_list(Provider.BYBIT, Exchange.BYBIT)) == 3
+    assert (
+        len(svc.get_list(Provider.BYBIT, Exchange.BYBIT, Category.PERPETUAL))
+        == 2
+    )
 
-    assert service.search("  BTC ") == [id_match, name_match]
-    assert service.search(
-        "", provider=Provider.TBANK, category=Category.SHARE
-    ) == [name_match, other]
-    assert service.search("nonexistent") == []
+    # search: пустой запрос, по iid и по name
+    assert len(svc.search()) == 3
+    assert svc.search("ethusdt") == [eth_perp]
+    assert svc.search("bitcoin", category=Category.SPOT) == [btc_spot]
+
+    # info
+    info_res = svc.info()
+    assert info_res.total_count == 3
+
+
+async def test_instruments_service_cache_from_manifest_prune_and_delete(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    instruments_storage: InstrumentsStorage,
+) -> None:
+    Workspace._reset()
+    write_workspace_files(
+        tmp_path,
+        data_toml='[bybit]\ninstruments = ["BYBIT.PERPETUAL.BTCUSDT"]\n',
+    )
+    monkeypatch.setenv("AVIN_WORKSPACE", str(tmp_path))
+    wsp = Workspace.open()
+
+    try:
+        bybit_gate = FakeGateway(provider=Provider.BYBIT)
+        bybit_gate.instruments = [make_perp_info("BTCUSDT")]
+
+        tbank_gate = FakeGateway(provider=Provider.TBANK)
+        tbank_gate.instruments = [make_share_info("SBER")]
+
+        gate_svc = _StubGatewayService(
+            {Provider.BYBIT: bybit_gate, Provider.TBANK: tbank_gate}
+        )
+        svc = InstrumentsService(
+            wsp,
+            instruments_storage,
+            cast(GatewayService, gate_svc),
+        )
+
+        # Кэшируем TBANK вручную, затем запускаем cache() без аргументов
+        # (возьмёт только BYBIT из data.toml)
+        await svc.cache(Provider.TBANK)
+        results = await svc.cache()
+        assert [r.provider for r in results] == [Provider.BYBIT]
+
+        # prune удалит TBANK, так как его нет в data.toml
+        prune_res = svc.prune()
+        assert prune_res.removed == (Provider.TBANK,)
+        assert svc.prune().is_empty is True
+
+        # delete по провайдеру и полный delete()
+        del_bybit = svc.delete(Provider.BYBIT)
+        assert del_bybit.deleted is True
+        assert svc.delete(Provider.BYBIT).deleted is False
+
+        await svc.cache(Provider.BYBIT)
+        del_all = svc.delete()
+        assert del_all.deleted is True
+        assert svc.info().is_empty is True
+    finally:
+        Workspace._reset()

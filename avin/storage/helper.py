@@ -7,25 +7,19 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
+import msgspec
 import polars as pl
 
 
-def atomic_write_json(obj: Any, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.tmp")
+def atomic_write_json(obj: Any, path: Path, indent: int | None) -> None:
+    raw = msgspec.json.encode(obj)
+    if indent is not None:
+        raw = msgspec.json.format(raw, indent=indent)
 
-    try:
-        tmp_path.write_text(
-            json.dumps(obj, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        tmp_path.replace(path)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    atomic_write_bytes(raw, path)
 
 
 def atomic_write_parquet(df: pl.DataFrame, path: Path) -> None:

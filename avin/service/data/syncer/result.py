@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import msgspec
 
 from avin.core.fmt import Align, format_int, format_table
 from avin.service.data.syncer.task import (
@@ -17,8 +17,7 @@ from avin.service.data.syncer.task import (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class DataSyncResult:
+class DataSyncResult(msgspec.Struct, frozen=True):
     downloaded: tuple[DownloadTask, ...]
     updated: tuple[UpdateTask, ...]
     converted: tuple[ConvertTask, ...]

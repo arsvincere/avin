@@ -13,14 +13,15 @@ import polars as pl
 
 from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
-from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.data.tick_pack import TickPack
+from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.time.day import Day
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.year import Year
-from avin.service.data.df import bars_to_df
-from avin.service.data.result import DataUpdateResult
-from avin.service.instruments.service import InstrumentsService
-from avin.service.provider import DataProvider
+from avin.gateway.protocol import HistoryGate
+from avin.service.data.result import DataUpdateItem, DataUpdateResult
+from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 
@@ -31,42 +32,47 @@ class DataUpdater:
     def __init__(
         self,
         storage: DataStorage,
-        instruments_service: InstrumentsService,
+        gate: HistoryGate,
     ) -> None:
         self._storage = storage
-        self._instruments = instruments_service
+        self._gate = gate
 
-    def update(self, prefix: DataKey | None = None) -> DataUpdateResult:
-        year_keys = self._storage.keys(prefix)
-        md_keys = _collect_md_keys(year_keys)
-        saved_packs: list[BarPack] = []
+    async def update(self, prefix: DataKey | None = None) -> DataUpdateResult:
+        provider = self._gate.provider
+        if prefix is not None and prefix.provider is not provider:
+            raise ValueError(
+                f"Gate provider {provider} does not match prefix '{prefix}'"
+            )
+
+        effective_prefix = DataKey(provider) if prefix is None else prefix
+        file_keys = self._storage.keys(effective_prefix)
+        md_keys = _collect_md_keys(file_keys)
+        avail_data = await self._gate.available_data()
+        items: list[DataUpdateItem] = []
 
         for md_key in md_keys:
             p, iid, md = md_key.as_provider_iid_md()
-            if md not in DataProvider.available_market_data(p):
+            if md not in avail_data:
                 log.info(
                     f"Skipped update for {p} {iid} {md}: "
                     "not supported directly by provider"
                 )
                 continue
 
-            i = self._instruments.get_instrument(p, iid)
-
             if md.is_bar:
-                saved_packs.extend(self._update_bars(i, md))
+                items.extend(await self._update_bars(iid, md))
             elif md.is_tick:
-                saved_packs.extend(self._update_ticks(i, md))
+                items.extend(await self._update_ticks(iid, md))
             else:
                 raise NotImplementedError(f"Update {md} is not implemented")
 
-        return DataUpdateResult(tuple(saved_packs))
+        return DataUpdateResult(tuple(items))
 
-    def _update_bars(
-        self, i: InstrumentInfo, md: MarketData
-    ) -> list[BarPack]:
-        p = i.provider
-        iid = i.iid
-        md_key = DataKey(p, i.iid, md)
+    async def _update_bars(
+        self, iid: InstrumentId, md: MarketData
+    ) -> list[DataUpdateItem]:
+        provider = self._gate.provider
+        md_key = DataKey(provider, iid, md)
         last_t = self._storage.last_time(md_key)
         assert last_t is not None
 
@@ -75,35 +81,65 @@ class DataUpdater:
         end = tf.begin_frame(Time.now())
 
         if begin >= end:
-            return []  # еще нет завершенного бара после прошлого апдейта
+            return []
 
-        saved_packs: list[BarPack] = []
+        items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_years():
-            pack = DataProvider.fetch_bars(i, tf, tr)
-            if pack.is_empty:
-                log.warning(f"No new data for {p} {i} {tf} {tr}")
+            bars = await self._gate.fetch_bars(iid, tf, tr)
+            if not bars:
+                log.warning(f"No new data for {provider} {iid} {tf} {tr}")
                 continue
 
-            year_key = DataKey(p, iid, md, Year.from_time(tr.begin))
-            df = bars_to_df(pack)
+            year = Year.from_time(tr.begin)
+            pack = BarPack(tf, year, bars)
+            year_key = DataKey(provider, iid, md, year)
+            df = DfMapper.from_bars(pack)
+
             if self._storage.is_exist(year_key):
                 old_df = self._storage.load_file(year_key)
                 df = pl.concat([old_df, df])
 
             self._storage.save_file(year_key, df)
-            saved_packs.append(pack)
+            items.append(
+                DataUpdateItem(provider, iid, md, str(year), len(pack))
+            )
 
-        return saved_packs
+        return items
 
-    def _update_ticks(
-        self, i: InstrumentInfo, md: MarketData
-    ) -> list[BarPack]:
-        raise NotImplementedError("Ticks update is not implemented yet")
+    async def _update_ticks(
+        self, iid: InstrumentId, md: MarketData
+    ) -> list[DataUpdateItem]:
+        provider = self._gate.provider
+        md_key = DataKey(provider, iid, md)
+        last_t = self._storage.last_time(md_key)
+        assert last_t is not None
+
+        begin = Day.from_time(last_t).next().begin
+        end = Day.from_time(Time.now()).begin
+        if begin >= end:
+            return []
+
+        items: list[DataUpdateItem] = []
+        for tr in TimeRange(begin, end).split_by_days():
+            ticks = await self._gate.fetch_ticks(iid, tr)
+            if not ticks:
+                log.warning(f"No new ticks for {provider} {iid} {tr}")
+                continue
+
+            day = Day.from_time(tr.begin)
+            pack = TickPack(day, ticks)
+            day_key = DataKey(provider, iid, md, day.year, day)
+            self._storage.save_file(day_key, DfMapper.from_ticks(pack))
+            items.append(
+                DataUpdateItem(provider, iid, md, str(day), len(pack))
+            )
+
+        return items
 
 
-def _collect_md_keys(year_keys: list[DataKey]) -> list[DataKey]:
+def _collect_md_keys(file_keys: list[DataKey]) -> list[DataKey]:
     unique_md_keys = dict.fromkeys(
-        DataKey(k.provider, k.iid, k.md) for k in year_keys
+        DataKey(k.provider, k.iid, k.md) for k in file_keys
     )
 
     return list(unique_md_keys)

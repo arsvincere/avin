@@ -7,17 +7,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from unittest.mock import MagicMock
-
-import avin.service.data.syncer.step as step_mod
 import pytest
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
+from avin.domain.time.time import HOUR, Time
+from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
 from avin.service.data.syncer.step import (
     ConvertStep,
@@ -29,96 +23,74 @@ from avin.service.data.syncer.task import (
     DownloadTask,
     UpdateTask,
 )
+from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
+from avin.storage.data_key import DataKey
+from tests._factories.instrument import make_iid
+from tests._factories.market import make_bar, make_bars
+from tests._factories.time import make_range
+from tests._fixtures.gateway import FakeGateway
 
 
-def _instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
-        name="BTCUSDT",
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={},
+async def test_download_step_apply(data_storage: DataStorage) -> None:
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    gate.default_range = make_range(
+        "2026-01-01 00:00:00", "2026-01-01 02:00:00"
+    )
+    gate.bars = make_bars(2, start="2026-01-01 00:00:00", tf=TimeFrame.H1)
+
+    step = DownloadStep(data_storage)
+    t_2026 = DownloadTask(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026))
+    t_2025 = DownloadTask(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
+
+    done = await step.apply(gate, [t_2026, t_2025])
+    assert done == [t_2026]
+
+
+async def test_update_step_apply(data_storage: DataStorage) -> None:
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+
+    now_hour = TimeFrame.H1.begin_frame(Time.now())
+    old_t = Time(now_hour.ts - 2 * HOUR)
+    new_t = Time(now_hour.ts - HOUR)
+    year = Year.from_time(old_t)
+
+    data_storage.save_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, year),
+        DfMapper.from_bars([make_bar(old_t)]),
+    )
+    gate.bars = [make_bar(new_t)]
+
+    step = UpdateStep(data_storage)
+    task = UpdateTask(Provider.BYBIT, iid, MarketData.BAR_1H)
+
+    assert await step.apply(gate, [task]) == [task]
+    # Повторно — новых баров нет
+    assert await step.apply(gate, [task]) == []
+
+
+def test_convert_step_apply(data_storage: DataStorage) -> None:
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    step = ConvertStep(data_storage)
+    task = ConvertTask(
+        Provider.BYBIT,
+        iid,
+        MarketData.BAR_1M,
+        MarketData.BAR_5M,
+        Year(2026),
     )
 
+    # Когда исходного файла нет — возвращает пустой список
+    assert step.apply([task]) == []
 
-@pytest.fixture
-def storage(tmp_path: Path) -> DataStorage:
-    return DataStorage(tmp_path)
-
-
-@pytest.fixture
-def inst_service() -> MagicMock:
-    return MagicMock()
-
-
-def test_download_step(
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    inst = _instrument()
-    t1 = DownloadTask(inst, MarketData.BAR_1M, Year(2024))
-    t2 = DownloadTask(inst, MarketData.BAR_1M, Year(2025))
-
-    mock_dl = MagicMock()
-    mock_dl.download.side_effect = [
-        MagicMock(is_empty=False),
-        MagicMock(is_empty=True),
-    ]
-    monkeypatch.setattr(step_mod, "DataDownloader", lambda s, i: mock_dl)
-
-    step = DownloadStep(storage, inst_service)
-    done = step.apply([t1, t2])
-
-    assert done == [t1]
-    assert mock_dl.download.call_count == 2
-
-
-def test_update_step(
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    inst = _instrument()
-    t1 = UpdateTask(inst, MarketData.BAR_1M)
-    t2 = UpdateTask(inst, MarketData.BAR_1H)
-
-    mock_upd = MagicMock()
-    mock_upd.update.side_effect = [
-        MagicMock(is_empty=True),
-        MagicMock(is_empty=False),
-    ]
-    monkeypatch.setattr(step_mod, "DataUpdater", lambda s, i: mock_upd)
-
-    step = UpdateStep(storage, inst_service)
-    done = step.apply([t1, t2])
-
-    assert done == [t2]
-    mock_upd.update.assert_any_call(t1.md_key)
-    mock_upd.update.assert_any_call(t2.md_key)
-
-
-def test_convert_step(
-    storage: DataStorage,
-    inst_service: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    inst = _instrument()
-    t1 = ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2024))
-    t2 = ConvertTask(inst, MarketData.BAR_1M, MarketData.BAR_5M, Year(2025))
-
-    mock_conv = MagicMock()
-    mock_conv.convert.side_effect = [
-        MagicMock(is_empty=False),
-        MagicMock(is_empty=True),
-    ]
-    monkeypatch.setattr(step_mod, "DataConverter", lambda s, i: mock_conv)
-
-    step = ConvertStep(storage, inst_service)
-    done = step.apply([t1, t2])
-
-    assert done == [t1]
-    assert mock_conv.convert.call_count == 2
+    # Когда файл есть — упирается в заглушку конвертера
+    data_storage.save_file(
+        task.source_key,
+        DfMapper.from_bars(
+            make_bars(5, start="2026-01-01 00:00:00", tf=TimeFrame.M1)
+        ),
+    )
+    with pytest.raises(NotImplementedError):
+        step.apply([task])

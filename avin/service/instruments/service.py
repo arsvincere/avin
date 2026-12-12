@@ -7,27 +7,36 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import msgspec
 
+from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.service.gateway.service import GatewayService
 from avin.service.instruments.result import (
     InstrumentCacheResult,
     InstrumentDeleteResult,
     InstrumentInfoResult,
     InstrumentPruneResult,
 )
-from avin.service.provider import DataProvider
 from avin.storage.instruments import InstrumentsStorage
 from avin.storage.instruments_key import InstrumentsKey
+from avin.workspace.root import Workspace
 
 
 class InstrumentsService:
-    def __init__(self, storage: InstrumentsStorage) -> None:
+    def __init__(
+        self,
+        wsp: Workspace,
+        storage: InstrumentsStorage,
+        gateway_service: GatewayService,
+    ) -> None:
+        self._wsp = wsp
         self._storage = storage
+        self._gate_svc = gateway_service
         self._cache: dict[
             InstrumentsKey, dict[InstrumentId, InstrumentInfo]
         ] = {}
@@ -36,7 +45,7 @@ class InstrumentsService:
         self, provider: Provider, iid: InstrumentId
     ) -> InstrumentInfo:
         key = InstrumentsKey(provider, iid.exchange, iid.category)
-        bucket = self._get_bucket(self._storage, key)
+        bucket = self._get_bucket(key)
         instrument = bucket.get(iid)
         if instrument is None:
             raise LookupError(f"Instrument '{iid}' not found for {provider}")
@@ -54,7 +63,7 @@ class InstrumentsService:
 
         result: list[InstrumentInfo] = []
         for key in keys:
-            bucket = self._get_bucket(self._storage, key)
+            bucket = self._get_bucket(key)
             result.extend(bucket.values())
 
         if not result:
@@ -83,14 +92,14 @@ class InstrumentsService:
         if not query:
             result: list[InstrumentInfo] = []
             for key in keys:
-                bucket = self._get_bucket(self._storage, key)
+                bucket = self._get_bucket(key)
                 result.extend(bucket.values())
             return result
 
         by_id: list[InstrumentInfo] = []
         by_name: list[InstrumentInfo] = []
         for key in keys:
-            instruments = self._get_bucket(self._storage, key).values()
+            instruments = self._get_bucket(key).values()
             for i in instruments:
                 if query in str(i.iid).lower():
                     by_id.append(i)
@@ -99,33 +108,35 @@ class InstrumentsService:
 
         return [*by_id, *by_name]
 
-    def cache(self, provider: Provider) -> InstrumentCacheResult:
-        packs = DataProvider.fetch_instruments(provider)
-        self._evict_provider(provider)
+    async def cache(
+        self, provider: Provider | None = None
+    ) -> list[InstrumentCacheResult]:
+        providers = (
+            [provider]
+            if provider is not None
+            else list(self._wsp.data.providers)
+        )
+        results: list[InstrumentCacheResult] = []
+        for item in providers:
+            results.append(await self._cache_provider(item))
 
-        for pack in packs:
-            key = InstrumentsKey(pack.provider, pack.exchange, pack.category)
-            self._storage.save(key, pack)
-            self._cache[key] = {info.iid: info for info in pack}
-
-        return InstrumentCacheResult(provider, tuple(packs))
+        return results
 
     def info(self) -> InstrumentInfoResult:
         items = tuple(
-            (key, len(self._storage.load(key)), self._storage.size(key))
+            (key, len(self._get_bucket(key)), self._storage.size(key))
             for key in self._storage.keys()
         )
 
         return InstrumentInfoResult(items)
 
-    def prune(
-        self, allowed_providers: Iterable[Provider]
-    ) -> InstrumentPruneResult:
-        allowed: set[Provider] = set()
-        for provider in allowed_providers:
-            allowed.add(provider)
-
-        cached = {key.provider for key in self._storage.keys()}
+    def prune(self) -> InstrumentPruneResult:
+        allowed = set(self._wsp.data.providers)
+        cached = {
+            key.provider
+            for key in self._storage.keys()
+            if key.provider is not None
+        }
         remove = [p for p in Provider if p in cached and p not in allowed]
 
         for provider in remove:
@@ -134,21 +145,50 @@ class InstrumentsService:
 
         return InstrumentPruneResult(tuple(remove))
 
-    def delete(self, provider: Provider) -> InstrumentDeleteResult:
+    def delete(
+        self,
+        provider: Provider | None = None,
+    ) -> InstrumentDeleteResult:
         key = InstrumentsKey(provider)
         existed = self._storage.is_exist(key)
         if existed:
             self._storage.delete(key)
+
+        if provider is None:
+            self._cache.clear()
+        else:
+            self._evict_provider(provider)
+
+        return InstrumentDeleteResult(key, existed)
+
+    async def _cache_provider(
+        self, provider: Provider
+    ) -> InstrumentCacheResult:
+        gate = self._gate_svc.history_gate(provider)
+        await gate.connect()
+        try:
+            instruments = await gate.fetch_instruments()
+        finally:
+            await gate.disconnect()
+
+        packs = InstrumentPack.from_instruments(provider, instruments)
         self._evict_provider(provider)
 
-        return InstrumentDeleteResult(provider, existed)
+        for pack in packs:
+            key = InstrumentsKey(pack.provider, pack.exchange, pack.category)
+            raw = msgspec.json.encode(pack.instruments)
+            self._storage.save(key, raw)
+            self._cache[key] = {info.iid: info for info in pack}
+
+        return InstrumentCacheResult(provider, tuple(packs))
 
     def _get_bucket(
-        self, storage: InstrumentsStorage, key: InstrumentsKey
+        self, key: InstrumentsKey
     ) -> dict[InstrumentId, InstrumentInfo]:
         bucket = self._cache.get(key)
         if bucket is None:
-            instruments = storage.load(key)
+            raw = self._storage.load(key)
+            instruments = msgspec.json.decode(raw, type=list[InstrumentInfo])
             bucket = {info.iid: info for info in instruments}
             self._cache[key] = bucket
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.exchange import Exchange
+from avin.domain.market.venue import Venue
 
 
 def test_all_members_covered_in_str_test() -> None:
@@ -29,6 +30,11 @@ def test_key() -> None:
 def test_provider() -> None:
     assert Exchange.BYBIT.provider() is Provider.BYBIT
     assert Exchange.MOEX.provider() is None
+
+
+def test_venue() -> None:
+    assert Exchange.BYBIT.venue() is Venue.BYBIT
+    assert Exchange.MOEX.venue() is None
 
 
 @pytest.mark.parametrize("member", list(Exchange))

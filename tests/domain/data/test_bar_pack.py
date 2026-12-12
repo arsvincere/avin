@@ -10,210 +10,165 @@ from __future__ import annotations
 import pytest
 from avin.domain.chart.bar import Bar
 from avin.domain.data.bar_pack import BarPack
-from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
+from tests._factories.market import make_bar
+from tests._factories.time import make_time
 
 
-def _make_instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.TBANK,
-        iid=InstrumentId.parse("MOEX.SHARE.SBER"),
-        name="Сбер Банк",
-        currency="RUB",
-        price_step=Price(0.01),
-        quantity_step=Quantity(10),
-        raw_info={},
+def test_valid_pack() -> None:
+    tf = TimeFrame.M1
+    year = Year(2026)
+    bars = [
+        make_bar("2026-01-01 10:00"),
+        make_bar("2026-01-01 10:01"),
+        make_bar("2026-01-01 10:02"),
+    ]
+
+    pack = BarPack(tf, year, bars)
+
+    assert pack.tf is TimeFrame.M1
+    assert pack.year == Year(2026)
+    assert pack.time_range == TimeRange(
+        make_time("2026-01-01 10:00"),
+        make_time("2026-01-01 10:03"),
     )
+    assert len(pack) == 3
+    assert pack.bars == bars
+    assert list(pack) == bars
+    assert str(pack) == "BarPack(1M, 2026, len=3)"
 
 
-def _make_bar(time_str: str) -> Bar:
-    return Bar(
-        t=Time.from_str(time_str),
-        o=10.0,
-        h=11.0,
-        l=9.0,
-        c=10.5,
-        v=100.0,
-    )
+def test_reject_empty_pack() -> None:
+    with pytest.raises(ValueError, match="BarPack cannot be empty"):
+        BarPack(TimeFrame.M1, Year(2026), [])
 
 
-def _make_range() -> TimeRange:
-    return TimeRange(
-        Time.from_str("2026-01-01 10:00"),
-        Time.from_str("2026-01-01 11:00"),
-    )
+def test_bars_returns_defensive_copy() -> None:
+    bars = [make_bar("2026-01-01 10:00")]
+    pack = BarPack(TimeFrame.M1, Year(2026), bars)
+
+    copied = pack.bars
+    copied.clear()
+
+    assert len(pack) == 1
 
 
-class TestBarPack:
-    def test_valid_pack(self) -> None:
-        inst = _make_instrument()
-        tf = TimeFrame.M1
-        tr = _make_range()
-        bars = [
-            _make_bar("2026-01-01 10:00"),
-            _make_bar("2026-01-01 10:01"),
-            _make_bar("2026-01-01 10:02"),
-        ]
+def test_reject_unsorted_bars() -> None:
+    bars = [
+        make_bar("2026-01-01 10:00"),
+        make_bar("2026-01-01 10:02"),
+        make_bar("2026-01-01 10:01"),
+    ]
 
-        pack = BarPack(inst, tf, tr, bars)
+    with pytest.raises(ValueError, match="Bars must be sorted by time"):
+        BarPack(TimeFrame.M1, Year(2026), bars)
 
-        assert pack.instrument == inst
-        assert pack.tf is TimeFrame.M1
-        assert pack.time_range == tr
-        assert pack.year == Year(2026)
-        assert len(pack) == 3
-        assert pack.is_empty is False
-        assert pack.bars == bars
-        assert list(pack) == bars
-        assert (
-            str(pack) == "BarPack(MOEX.SHARE.SBER, 1M, "
-            "[2026-01-01 10:00, 2026-01-01 11:00), len=3)"
-        )
 
-    def test_empty_pack_is_allowed(self) -> None:
-        pack = BarPack(_make_instrument(), TimeFrame.M1, _make_range(), [])
+def test_reject_duplicate_times() -> None:
+    bars = [
+        make_bar("2026-01-01 10:00"),
+        make_bar("2026-01-01 10:01"),
+        make_bar("2026-01-01 10:01"),
+    ]
 
-        assert len(pack) == 0
-        assert pack.is_empty is True
-        assert pack.bars == []
-        assert pack.year == Year(2026)
+    with pytest.raises(ValueError, match="Bars contain duplicate times"):
+        BarPack(TimeFrame.M1, Year(2026), bars)
 
-    def test_full_year_range_is_allowed(self) -> None:
-        year = Year(2026)
-        tr = TimeRange(year.begin, year.end)
-        pack = BarPack(_make_instrument(), TimeFrame.M1, tr, [])
 
-        assert pack.year == Year(2026)
+@pytest.mark.parametrize(
+    "bad_time",
+    [
+        "2025-12-31 23:59",
+        "2027-01-01 00:00",
+    ],
+)
+def test_reject_bar_outside_year(bad_time: str) -> None:
+    bars = [make_bar(bad_time)]
 
-    def test_reject_empty_time_range(self) -> None:
-        t = Time.from_str("2026-01-01 10:00")
-        tr = TimeRange(t, t)
+    with pytest.raises(ValueError, match="is outside year 2026"):
+        BarPack(TimeFrame.M1, Year(2026), bars)
 
-        with pytest.raises(ValueError, match="time_range cannot be empty"):
-            BarPack(_make_instrument(), TimeFrame.M1, tr, [])
 
-    def test_reject_multi_year_time_range(self) -> None:
-        tr = TimeRange(
-            Time.from_str("2025-12-31 23:00"),
-            Time.from_str("2026-01-01 01:00"),
-        )
+def test_reject_misaligned_time() -> None:
+    bars = [
+        make_bar("2026-01-01 10:00"),
+        make_bar("2026-01-01 10:01:30"),
+        make_bar("2026-01-01 10:02"),
+    ]
 
-        with pytest.raises(ValueError, match="cannot span multiple years"):
-            BarPack(_make_instrument(), TimeFrame.M1, tr, [])
+    with pytest.raises(ValueError, match="not aligned to timeframe"):
+        BarPack(TimeFrame.M1, Year(2026), bars)
 
-    def test_bars_returns_defensive_copy(self) -> None:
-        bars = [_make_bar("2026-01-01 10:00")]
-        pack = BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
 
-        copied = pack.bars
-        copied.clear()
-
-        assert len(pack) == 1
-
-    def test_reject_unsorted_bars(self) -> None:
-        bars = [
-            _make_bar("2026-01-01 10:00"),
-            _make_bar("2026-01-01 10:02"),
-            _make_bar("2026-01-01 10:01"),
-        ]
-
-        with pytest.raises(ValueError, match="Bars must be sorted by time"):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
-
-    def test_reject_duplicate_times(self) -> None:
-        bars = [
-            _make_bar("2026-01-01 10:00"),
-            _make_bar("2026-01-01 10:01"),
-            _make_bar("2026-01-01 10:01"),
-        ]
-
-        with pytest.raises(ValueError, match="Bars contain duplicate times"):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
-
-    def test_reject_outside_range_left(self) -> None:
-        bars = [
-            _make_bar("2026-01-01 09:59"),
-            _make_bar("2026-01-01 10:00"),
-        ]
-
-        with pytest.raises(ValueError, match="outside pack range"):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
-
-    def test_reject_outside_range_right(self) -> None:
-        bars = [
-            _make_bar("2026-01-01 10:00"),
-            _make_bar("2026-01-01 11:00"),
-        ]
-
-        with pytest.raises(ValueError, match="outside pack range"):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
-
-    def test_reject_misaligned_time(self) -> None:
-        bars = [
-            _make_bar("2026-01-01 10:00"),
-            _make_bar("2026-01-01 10:01:30"),
-            _make_bar("2026-01-01 10:02"),
-        ]
-
-        with pytest.raises(ValueError, match="not aligned to timeframe"):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), bars)
-
-    @pytest.mark.parametrize(
-        ("bar", "match"),
-        [
-            (
-                Bar(
-                    Time.from_str("2026-01-01 10:00"),
-                    float("nan"),
-                    11.0,
-                    9.0,
-                    10.5,
-                    100.0,
-                ),
-                "must be finite",
+@pytest.mark.parametrize(
+    ("bar", "match"),
+    [
+        (
+            Bar(
+                Time.from_str("2026-01-01 10:00"),
+                float("nan"),
+                11.0,
+                9.0,
+                10.5,
+                100.0,
             ),
-            (
-                Bar(
-                    Time.from_str("2026-01-01 10:00"),
-                    12.0,
-                    11.0,
-                    9.0,
-                    10.5,
-                    100.0,
-                ),
-                "Bar open is outside range",
+            "must be finite",
+        ),
+        (
+            Bar(
+                Time.from_str("2026-01-01 10:00"),
+                12.0,
+                11.0,
+                9.0,
+                10.5,
+                100.0,
             ),
-            (
-                Bar(
-                    Time.from_str("2026-01-01 10:00"),
-                    10.0,
-                    11.0,
-                    9.0,
-                    8.5,
-                    100.0,
-                ),
-                "Bar close is outside range",
+            "Bar open is outside range",
+        ),
+        (
+            Bar(
+                Time.from_str("2026-01-01 10:00"),
+                10.0,
+                11.0,
+                9.0,
+                8.5,
+                100.0,
             ),
-            (
-                Bar(
-                    Time.from_str("2026-01-01 10:00"),
-                    10.0,
-                    11.0,
-                    9.0,
-                    10.5,
-                    -1.0,
-                ),
-                "Bar volume is negative",
+            "Bar close is outside range",
+        ),
+        (
+            Bar(
+                Time.from_str("2026-01-01 10:00"),
+                10.0,
+                11.0,
+                9.0,
+                10.5,
+                -1.0,
             ),
-        ],
-    )
-    def test_reject_invalid_ohlcv(self, bar: Bar, match: str) -> None:
-        with pytest.raises(ValueError, match=match):
-            BarPack(_make_instrument(), TimeFrame.M1, _make_range(), [bar])
+            "Bar volume is negative",
+        ),
+    ],
+)
+def test_reject_invalid_ohlcv(bar: Bar, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        BarPack(TimeFrame.M1, Year(2026), [bar])
+
+
+def test_from_bars_empty_and_multi_year() -> None:
+    assert BarPack.from_bars(TimeFrame.H1, []) == []
+
+    b_2024 = make_bar("2024-12-31 23:00")
+    b_2026_1 = make_bar("2026-01-01 00:00")
+    b_2026_2 = make_bar("2026-01-01 01:00")
+
+    # 2025 год пропущен — проверяем ветку `if not year_bars: continue`
+    packs = BarPack.from_bars(TimeFrame.H1, [b_2024, b_2026_1, b_2026_2])
+
+    assert len(packs) == 2
+    assert packs[0].year == Year(2024)
+    assert packs[0].bars == [b_2024]
+    assert packs[1].year == Year(2026)
+    assert packs[1].bars == [b_2026_1, b_2026_2]

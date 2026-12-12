@@ -7,155 +7,92 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from unittest.mock import MagicMock
-
-import avin.service.data.downloader as downloader_mod
 import pytest
-from avin.domain.chart.bar import Bar
-from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.price import Price
-from avin.domain.market.quantity import Quantity
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
+from avin.domain.time.day import Day
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
 from avin.service.data.downloader import DataDownloader
+from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
+from tests._factories.instrument import make_iid
+from tests._factories.market import make_bars, make_tick
+from tests._factories.time import make_range
+from tests._fixtures.gateway import FakeGateway
 
 
-def _instrument() -> InstrumentInfo:
-    return InstrumentInfo(
-        provider=Provider.BYBIT,
-        iid=InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
-        name="BTCUSDT",
-        currency="USDT",
-        price_step=Price(0.1),
-        quantity_step=Quantity(0.001),
-        raw_info={},
-    )
-
-
-def _pack(inst: InstrumentInfo, tf: TimeFrame, tr: TimeRange) -> BarPack:
-    bar = Bar(tr.begin, 100.0, 105.0, 95.0, 102.0, 10.0)
-    return BarPack(inst, tf, tr, (bar,))
-
-
-@pytest.fixture
-def storage(tmp_path: Path) -> DataStorage:
-    return DataStorage(tmp_path)
-
-
-@pytest.fixture
-def downloader(storage: DataStorage) -> DataDownloader:
-    inst_service = MagicMock()
-    inst_service.get_instrument.return_value = _instrument()
-    return DataDownloader(storage, inst_service)
-
-
-def test_download_returns_empty_when_no_available_range(
-    downloader: DataDownloader,
-    monkeypatch: pytest.MonkeyPatch,
+async def test_downloader_bars_multi_year_and_year_filter(
+    data_storage: DataStorage,
 ) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    monkeypatch.setattr(
-        downloader_mod.DataProvider, "available_range", lambda i, md: None
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+
+    # Неподдерживаемый тип данных
+    gate.data_set = {MarketData.BAR_1H}
+    dl = DataDownloader(data_storage, gate)
+    with pytest.raises(ValueError, match="does not support Bar 1M"):
+        await dl.download(iid, MarketData.BAR_1M)
+
+    # Когда available_range возвращает None -> пустой результат
+    gate.default_range = None
+    empty_res = await dl.download(iid, MarketData.BAR_1H)
+    assert empty_res.is_empty is True
+
+    # Диапазон на стыке 2025 и 2026 годов
+    gate.default_range = make_range(
+        "2025-12-31 22:00:00", "2026-01-01 02:00:00"
     )
+    bars_2025 = make_bars(2, start="2025-12-31 22:00:00", tf=TimeFrame.H1)
+    bars_2026 = make_bars(2, start="2026-01-01 00:00:00", tf=TimeFrame.H1)
+    gate.bars = [*bars_2025, *bars_2026]
 
-    res = downloader.download(Provider.BYBIT, iid, MarketData.BAR_1H)
-    assert res.is_empty
-    assert res.packs == ()
+    # Запрос за 2024 год (не пересекается с available_range) -> пусто
+    out_of_range = await dl.download(iid, MarketData.BAR_1H, year=Year(2024))
+    assert out_of_range.is_empty is True
 
+    # Запрос без фильтра по году скачает оба года и разложит по файлам
+    res = await dl.download(iid, MarketData.BAR_1H)
+    assert len(res.packs) == 2
+    assert res.total == 4
 
-def test_download_bars_all_years_and_skips_empty_pack(
-    storage: DataStorage,
-    downloader: DataDownloader,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    full = TimeRange(
-        Time.from_str("2024-06-01 00:00"),
-        Time.from_str("2025-03-01 00:00"),
-    )
-    monkeypatch.setattr(
-        downloader_mod.DataProvider, "available_range", lambda i, md: full
-    )
-
-    def fake_fetch(
-        i: InstrumentInfo, tf: TimeFrame, tr: TimeRange
-    ) -> BarPack:
-        if Year.from_time(tr.begin) == Year(2024):
-            return BarPack(i, tf, tr, ())
-        return _pack(i, tf, tr)
-
-    monkeypatch.setattr(downloader_mod.DataProvider, "fetch_bars", fake_fetch)
-
-    res = downloader.download(Provider.BYBIT, iid, MarketData.BAR_1H)
-
-    assert len(res.packs) == 1
-    assert res.packs[0].year == Year(2025)
-    assert not storage.is_exist(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2024))
-    )
-    assert storage.is_exist(
+    df_2025 = data_storage.load_file(
         DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
     )
-
-
-def test_download_bars_specific_year_and_out_of_range_year(
-    storage: DataStorage,
-    downloader: DataDownloader,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    full = TimeRange(
-        Time.from_str("2024-06-01 00:00"),
-        Time.from_str("2025-03-01 00:00"),
+    df_2026 = data_storage.load_file(
+        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026))
     )
-    monkeypatch.setattr(
-        downloader_mod.DataProvider, "available_range", lambda i, md: full
-    )
-    monkeypatch.setattr(downloader_mod.DataProvider, "fetch_bars", _pack)
+    assert DfMapper.to_bars(df_2025) == bars_2025
+    assert DfMapper.to_bars(df_2026) == bars_2026
 
-    res_out = downloader.download(
-        Provider.BYBIT, iid, MarketData.BAR_1H, Year(2020)
-    )
-    assert res_out.is_empty
-
-    res_in = downloader.download(
-        Provider.BYBIT, iid, MarketData.BAR_1H, Year(2024)
-    )
-    assert len(res_in.packs) == 1
-    assert res_in.packs[0].year == Year(2024)
-    assert storage.is_exist(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2024))
-    )
+    # Если биржа вернула пустой список баров за год — файл не создаётся
+    gate.bars = []
+    no_bars_res = await dl.download(iid, MarketData.BAR_1H, year=Year(2026))
+    assert no_bars_res.is_empty is True
 
 
-def test_download_not_implemented_branches(
-    downloader: DataDownloader,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-    full = TimeRange(
-        Time.from_str("2025-01-01 00:00"),
-        Time.from_str("2025-02-01 00:00"),
-    )
-    monkeypatch.setattr(
-        downloader_mod.DataProvider, "available_range", lambda i, md: full
-    )
+async def test_downloader_ticks_by_days(data_storage: DataStorage) -> None:
+    gate = FakeGateway(provider=Provider.BYBIT)
+    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    dl = DataDownloader(data_storage, gate)
 
-    with pytest.raises(
-        NotImplementedError, match="Ticks download is not implemented yet"
-    ):
-        downloader.download(Provider.BYBIT, iid, MarketData.TICK)
+    gate.default_range = make_range(
+        "2026-01-01 00:00:00", "2026-01-03 00:00:00"
+    )
+    t_day1 = make_tick("2026-01-01 12:00:00", price=100.0, qty=1.0)
+    # На 2026-01-02 тиков нет — проверим ветку `if not ticks: continue`
+    gate.ticks = [t_day1]
 
-    with pytest.raises(
-        NotImplementedError, match="Download for Book is not implemented"
-    ):
-        downloader.download(Provider.BYBIT, iid, MarketData.BOOK)
+    res = await dl.download(iid, MarketData.TICK)
+    assert len(res.packs) == 1
+    assert res.total == 1
+
+    day1 = Day.from_key("2026-01-01")
+    day2 = Day.from_key("2026-01-02")
+    assert data_storage.is_exist(
+        DataKey(Provider.BYBIT, iid, MarketData.TICK, Year(2026), day1)
+    )
+    assert not data_storage.is_exist(
+        DataKey(Provider.BYBIT, iid, MarketData.TICK, Year(2026), day2)
+    )

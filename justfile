@@ -108,6 +108,7 @@ check-ws:
     uv run ruff check ws
     uv run basedpyright ws
 
+# Check pytests
 [group('Code quality')]
 check-tests:
     uv run ruff check --select I --fix tests
@@ -213,7 +214,7 @@ clean-all:
 # Create avin.zip from HEAD
 [group('Project')]
 archive:
-    git archive --format zip HEAD -o avin.zip
+    git archive --format zip HEAD -o tmp/avin.zip
 
 # Check development environment
 [group('Project')]

@@ -19,7 +19,7 @@ from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.time.timeframe import TimeFrame
-from avin.service.data.df import bars_from_df
+from avin.service.df import DfMapper
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -54,7 +54,7 @@ def df(tf: TimeFrame) -> pl.DataFrame:
 
 
 def bars(tf: TimeFrame) -> list[Bar]:
-    return bars_from_df(df(tf))
+    return DfMapper.to_bars(df(tf))
 
 
 def chart(tf: TimeFrame, iid: InstrumentId = PERPETUAL_IID) -> Chart:

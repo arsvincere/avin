@@ -13,7 +13,16 @@ from avin.storage.analytics_storage import AnalyticsStorage
 from avin.storage.data import DataStorage
 from avin.storage.facade import Storage
 from avin.storage.instruments import InstrumentsStorage
+from avin.storage.terminal import TerminalStorage
 from avin.storage.watchlist import WatchlistStorage
+
+
+def test_storage_facade_factories(tmp_path: Path) -> None:
+    assert isinstance(Storage.instrument(tmp_path), InstrumentsStorage)
+    assert isinstance(Storage.market_data(tmp_path), DataStorage)
+    assert isinstance(Storage.analytics(tmp_path), AnalyticsStorage)
+    assert isinstance(Storage.watchlist(tmp_path), WatchlistStorage)
+    assert isinstance(Storage.terminal(tmp_path), TerminalStorage)
 
 
 def test_instrument_with_explicit_root(tmp_path: Path) -> None:

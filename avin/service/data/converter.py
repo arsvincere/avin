@@ -10,27 +10,21 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from avin.domain.chart.bar import Bar
+from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
-from avin.service.data.df import bars_from_df, bars_to_df
 from avin.service.data.result import DataConvertResult
-from avin.service.instruments.service import InstrumentsService
+from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 
 
 class DataConverter:
-    def __init__(
-        self,
-        storage: DataStorage,
-        instruments_service: InstrumentsService,
-    ) -> None:
+    def __init__(self, storage: DataStorage) -> None:
         self._storage = storage
-        self._instruments = instruments_service
 
     def convert(
         self,
@@ -43,8 +37,6 @@ class DataConverter:
         if not MarketData.can_convert(source, target):
             raise ValueError(f"Cannot convert {source} to {target}")
 
-        i = self._instruments.get_instrument(provider, iid)
-
         if year is not None:
             src_key = DataKey(provider, iid, source, year)
             years = [year] if self._storage.is_exist(src_key) else []
@@ -53,12 +45,12 @@ class DataConverter:
             years = self._storage.available_years(md_key)
 
         if not years:
-            return DataConvertResult(i, source, target, ())
+            return DataConvertResult(provider, iid, source, target, ())
 
         if source.is_bar and target.is_bar:
-            return self._convert_bars(i, source, target, years)
+            return self._convert_bars(provider, iid, source, target, years)
         if source.is_tick:
-            return self._convert_ticks(i, source, target, years)
+            return self._convert_ticks(provider, iid, source, target, years)
 
         raise NotImplementedError(
             f"Conversion from {source} to {target} is not implemented"
@@ -66,7 +58,8 @@ class DataConverter:
 
     def _convert_bars(
         self,
-        i: InstrumentInfo,
+        provider: Provider,
+        iid: InstrumentId,
         source: MarketData,
         target: MarketData,
         years: list[Year],
@@ -76,19 +69,23 @@ class DataConverter:
 
         converted: list[tuple[Year, int]] = []
         for y in years:
-            src_key = DataKey(i.provider, i.iid, source, y)
-            bars = bars_from_df(self._storage.load_file(src_key))
+            src_key = DataKey(provider, iid, source, y)
+            bars = DfMapper.to_bars(self._storage.load_file(src_key))
             out_bars = _convert_bars(bars, in_tf, out_tf)
 
-            dst_key = DataKey(i.provider, i.iid, target, y)
-            self._storage.save_file(dst_key, bars_to_df(out_bars))
-            converted.append((y, len(out_bars)))
+            pack = BarPack(out_tf, y, out_bars)
+            dst_key = DataKey(provider, iid, target, y)
+            self._storage.save_file(dst_key, DfMapper.from_bars(pack))
+            converted.append((y, len(pack)))
 
-        return DataConvertResult(i, source, target, tuple(converted))
+        return DataConvertResult(
+            provider, iid, source, target, tuple(converted)
+        )
 
     def _convert_ticks(
         self,
-        i: InstrumentInfo,
+        provider: Provider,
+        iid: InstrumentId,
         source: MarketData,
         target: MarketData,
         years: list[Year],
