@@ -127,9 +127,9 @@ def main() -> int:
         ),
         venv_import_check("avin"),
         venv_import_check("polars"),
-        venv_import_check("PyQt6"),
         venv_import_check("t_tech"),
         venv_import_check("pybit"),
+        venv_import_check("PySide6"),
     ]
 
     print_header()

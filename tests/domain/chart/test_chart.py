@@ -163,7 +163,7 @@ def test_backfill_and_notifications() -> None:
     chart = make_chart([b3, b4], iid="MOEX.SHARE.SBER")
 
     ind = _DummyIndicator()
-    chart.add_indicator(ind, on_backfill=ind.on_backfill)
+    chart.add_indicator(ind, on_backfill=ind.on_backfill)  # type: ignore
 
     chart.backfill([])
     assert chart.bars == [b3, b4]
@@ -188,11 +188,11 @@ def test_indicator_notifications_plain_functions_and_remove() -> None:
     def on_plain_new(_chart: Chart, bar: Bar) -> None:
         plain_calls.append(bar)
 
-    chart.add_indicator(ind, on_new=on_plain_new, on_upd=ind.on_upd)
+    chart.add_indicator(ind, on_new=on_plain_new, on_upd=ind.on_upd)  # type: ignore
     assert chart.indicators == [ind]
 
     with pytest.raises(ValueError, match="already attached"):
-        chart.add_indicator(ind, on_new=ind.on_new)
+        chart.add_indicator(ind, on_new=ind.on_new)  # type: ignore
 
     b1 = make_bar("2026-01-01 10:00", c=100.0)
     b1_upd = make_bar("2026-01-01 10:00", c=102.0)
@@ -221,7 +221,7 @@ def test_indicator_notifications_plain_functions_and_remove() -> None:
 def test_weak_indicators_cleanup_and_clear() -> None:
     chart = make_chart(iid="MOEX.SHARE.SBER")
     ind: _DummyIndicator | None = _DummyIndicator()
-    chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)
+    chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)  # type: ignore
 
     chart.add(make_bar("2026-01-01 10:00", c=100.0))
     assert len(ind.new_bars) == 1
@@ -235,7 +235,9 @@ def test_weak_indicators_cleanup_and_clear() -> None:
 
     alive_ind = _DummyIndicator()
     chart.add_indicator(
-        alive_ind, on_new=alive_ind.on_new, on_upd=alive_ind.on_upd
+        alive_ind,  # type: ignore
+        on_new=alive_ind.on_new,
+        on_upd=alive_ind.on_upd,
     )
     chart.clear_indicators()
     assert chart.indicators == []

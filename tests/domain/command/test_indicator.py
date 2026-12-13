@@ -41,8 +41,8 @@ class _FakeChartMeta:
 
 def test_indicator_commands_creation_and_immutability() -> None:
     meta = _FakeChartMeta()
-    cmd_add = AddIndicator(meta=meta)
-    cmd_rem = RemoveIndicator(meta=meta)
+    cmd_add = AddIndicator(meta=meta)  # type: ignore
+    cmd_rem = RemoveIndicator(meta=meta)  # type: ignore
     cmd_clr = ClearIndicators()
 
     assert cmd_add.meta is meta

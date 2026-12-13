@@ -33,13 +33,13 @@ venv:
 
 # Install git hooks
 [group('Prepare')]
-install-hooks:
+hooks:
     chmod +x script/hooks/commit-msg
     git config core.hooksPath script/hooks
 
 # Install T-Bank SDK from custom registry
 [group('Prepare')]
-install-tbank: venv
+tbank: venv
     uv pip install t-tech-investments==1.49.2 \
         --allow-insecure-host opensource.tbank.ru \
         --extra-index-url \
@@ -50,71 +50,47 @@ install-tbank: venv
 gen-stubs: venv
     uv run pyside6-genpyi QtCore QtGui QtWidgets --feature snake_case
 
-# Install AVIN in editable mode
-[group('Prepare')]
-install: venv cache
-    uv sync --no-dev --inexact
-
 # Install AVIN with dev dependencies
 [group('Prepare')]
 install-dev: venv cache
     mkdir -p .cache
-    @if [ -f /etc/NIXOS ]; then \
-        nix-shell -p pkg-config cairo.dev gobject-introspection.dev glib.dev \
-            libffi.dev fontconfig.dev freetype.dev libpng.dev pixman zlib.dev \
-            libxcb.dev libX11.dev xorgproto \
-            --run "uv sync --group dev --inexact"; \
-    else \
-        uv sync --group dev --inexact; \
-    fi
-    just install-tbank
+    uv sync --group dev --inexact
+    just tbank
     just get-stubs
 
+# Check development environment
+[group('Prepare')]
+doctor:
+    python3 script/doctor.py
 
 # ----------------------------------------------------------------------------
-# Code quality
+# Code
 # ----------------------------------------------------------------------------
 
-# Fix imports
-[group('Code quality')]
+# Sort imports
+[group('Code')]
 imports:
     uv run ruff check --select I --fix avin tests
 
 # Format code
-[group('Code quality')]
+[group('Code')]
 fmt:
     uv run ruff format avin tests
 
-# Run ruff linter
-[group('Code quality')]
+# Ruff linter
+[group('Code')]
 lint:
     uv run ruff check avin tests
 
 # Check spelling
-[group('Code quality')]
+[group('Code')]
 spell:
     uv run typos
 
 # Run basedpyright type check
-[group('Code quality')]
+[group('Code')]
 type:
-    uv run basedpyright avin
-
-# Check private workspace
-[group('Code quality')]
-check-ws:
-    uv run ruff check --select I --fix ws
-    uv run ruff format ws
-    uv run ruff check ws
-    uv run basedpyright ws
-
-# Check pytests
-[group('Code quality')]
-check-tests:
-    uv run ruff check --select I --fix tests
-    uv run ruff format tests
-    uv run ruff check tests
-    uv run basedpyright tests
+    uv run basedpyright avin tests
 
 # ----------------------------------------------------------------------------
 # Tests
@@ -123,27 +99,12 @@ check-tests:
 # Run unit tests
 [group('Tests')]
 test:
-    uv run pytest -m "not integration and not slow"
-
-# Run one test file with stdout
-[group('Tests')]
-test-file file:
-    uv run pytest "{{file}}" -s
-
-# Run integration tests
-[group('Tests')]
-test-integration:
-    uv run pytest -m integration
+    uv run pytest -m "not slow"
 
 # Run slow tests
 [group('Tests')]
 test-slow:
     uv run pytest -m slow
-
-# Run smoke tests
-[group('Tests')]
-test-smoke:
-    uv run pytest -m smoke -q
 
 # Run all tests
 [group('Tests')]
@@ -167,11 +128,11 @@ cov-all:
 
 
 # ----------------------------------------------------------------------------
-# Benchmarks
+# Bench
 # ----------------------------------------------------------------------------
 
 # Bench build footprint from ticks
-[group('Benchmarks')]
+[group('Bench')]
 bench-footprint:
     uv run python bench/footprint_builder.py
 
@@ -192,7 +153,6 @@ pre-commit:
 # Remove caches
 [group('Project')]
 clean:
-    uv run ruff clean || true
     rm -rf *.egg-info
     rm -rf .cache
     rm -rf .coverage
@@ -215,8 +175,3 @@ clean-all:
 [group('Project')]
 archive:
     git archive --format zip HEAD -o tmp/avin.zip
-
-# Check development environment
-[group('Project')]
-doctor:
-    python3 script/doctor.py

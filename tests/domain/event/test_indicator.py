@@ -56,8 +56,8 @@ class _FakeChartMeta:
 
 def test_indicator_events_creation_and_immutability() -> None:
     meta = _FakeChartMeta()
-    ev_added = IndicatorAdded(meta=meta)
-    ev_removed = IndicatorRemoved(meta=meta)
+    ev_added = IndicatorAdded(meta=meta)  # type: ignore
+    ev_removed = IndicatorRemoved(meta=meta)  # type: ignore
 
     assert ev_added.meta is meta
     assert ev_removed.meta is meta
