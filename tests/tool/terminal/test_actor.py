@@ -44,7 +44,7 @@ def test_terminal_actor_lifecycle_commands_and_notifications(
         bars_count=10,
         tick_days=1,
     )
-    actor = TerminalActor(tmp_ctx, data=data)
+    actor = TerminalActor(tmp_ctx, session_data=data)
 
     # stop() до start() — безопасный no-op
     actor.stop()
@@ -107,6 +107,6 @@ def test_terminal_actor_with_default_data(
         lambda venue, sink: FakeGateway(venue=venue),
     )
 
-    actor = TerminalActor(tmp_ctx, data=None)
+    actor = TerminalActor(tmp_ctx, session_data=TerminalSessionData.default())
     assert actor.session.name == "default"
     assert actor.state.account.current is None

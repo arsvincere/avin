@@ -65,11 +65,11 @@ core        ->
 # Asset
 
 ```text
-InstrumentId                - identity (Exchange + Category + Ticker)
+InstrumentId            - identity (Exchange + Category + Ticker)
 ↓
-InstrumentInfo              - venue and reference data
+InstrumentInfo          - venue and reference data
 ↓
-Share Perpetual Spot ...    - concrete types, mutable runtime container for loaded data
+Share Future Spot ...   - concrete types, mutable runtime container for loaded data
 ↓
-AnyAsset                    - union for all tradable instrument kind
+AnyAsset                - union for all tradable instrument kind
 ```

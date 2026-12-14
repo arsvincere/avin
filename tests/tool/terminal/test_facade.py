@@ -39,7 +39,7 @@ def test_terminal_facade_lifecycle(
         bars_count=10,
         tick_days=0,
     )
-    term = Terminal(tmp_ctx, data=data)
+    term = Terminal(tmp_ctx, session_data=data)
 
     assert term.session.name == "ui_test"
     assert term.state.account.current is None

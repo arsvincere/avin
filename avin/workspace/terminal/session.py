@@ -51,11 +51,11 @@ class TerminalSessionData(msgspec.Struct):
     def default(cls) -> TerminalSessionData:
         return cls(
             name="default",
-            venue=Venue.BYBIT,
+            venue=None,
             account=None,
             watchlist=None,
             iid=None,
             tf=TimeFrame.DAY,
-            bars_count=1000,
-            tick_days=7,
+            bars_count=500,
+            tick_days=3,
         )

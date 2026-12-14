@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import queue
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from avin.core.bus import Bus
@@ -40,9 +40,11 @@ class TerminalOutbox:
     def is_closed(self) -> bool:
         return self._closed
 
-    def start(self) -> None:
+    def start(self, notify_cb: Callable[[], None]) -> None:
         if not self._closed:
             return
+
+        self._notify_cb = notify_cb
 
         for event_type in _DIRECT_TYPES:
             self._bus.subscribe(event_type, self.send_event)
@@ -80,6 +82,10 @@ class TerminalOutbox:
         while not self._queue.empty():
             with contextlib.suppress(queue.Empty):
                 yield self._queue.get_nowait()
+
+    def flush(self) -> None:
+        if not self._queue.empty() and self._notify_cb is not None:
+            self._notify_cb()
 
     def _on_chart_event(self, event: ChartEvent) -> None:
         if self._session.is_active_chart_event(event):

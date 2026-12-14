@@ -12,9 +12,7 @@ from collections.abc import Callable
 from avin.domain.command.protocol import CommandSink
 from avin.domain.event.protocol import EventSource
 from avin.runtime.context import Context
-from avin.runtime.state.facade import State
 from avin.tool.terminal.actor import TerminalActor
-from avin.tool.terminal.session import TerminalSession
 from avin.workspace.terminal.session import TerminalSessionData
 
 
@@ -22,10 +20,13 @@ class Terminal:
     def __init__(
         self,
         ctx: Context,
-        data: TerminalSessionData | None = None,
+        session_data: TerminalSessionData | None = None,
     ) -> None:
+        if session_data is None:
+            session_data = TerminalSessionData.default()
+
         self._ctx = ctx
-        self._actor = TerminalActor(ctx=ctx, data=data)
+        self._actor = TerminalActor(ctx, session_data)
 
     @property
     def inbox(self) -> CommandSink:
@@ -35,16 +36,9 @@ class Terminal:
     def outbox(self) -> EventSource:
         return self._actor.outbox
 
-    @property
-    def session(self) -> TerminalSession:
-        return self._actor.session
-
-    @property
-    def state(self) -> State:
-        return self._actor.state
-
     def start(self, notify_cb: Callable[[], None]) -> None:
         self._actor.start(notify_cb)
 
     def stop(self) -> None:
-        self._actor.stop()
+        session_data = self._actor.stop()
+        self._ctx.svc.terminal.save(session_data)

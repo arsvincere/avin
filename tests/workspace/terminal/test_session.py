@@ -18,13 +18,13 @@ from tests._factories.instrument import make_iid
 def test_default_and_normalization() -> None:
     default = TerminalSessionData.default()
     assert default.name == "default"
-    assert default.venue is Venue.BYBIT
+    assert default.venue is None
     assert default.account is None
     assert default.watchlist is None
     assert default.iid is None
     assert default.tf is TimeFrame.DAY
-    assert default.bars_count == 1000
-    assert default.tick_days == 7
+    assert default.bars_count == 500
+    assert default.tick_days == 3
 
     custom = TerminalSessionData(
         name="  scalp  ",

@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import enum
 import logging
 import threading
 from collections.abc import Callable, Coroutine
 from typing import Any
 
 from avin.core.bus import Bus
-from avin.domain.account.account import Account
 from avin.domain.asset.any import AnyAsset
 from avin.domain.command.any import AnyCommand
 from avin.domain.command.session import SelectVenue
@@ -34,12 +34,27 @@ log = logging.getLogger(__name__)
 _MAX_CACHED_ASSETS = 2000
 
 
+# TODO: ввести статусы
+class KernelStatus(enum.IntEnum):
+    # сборка компонентов, регистрация обработчиков на Bus.
+    INIT = enum.auto()
+    # подключение шлюзов.
+    CONNECTING = enum.auto()
+    # критически важная фаза: загрузка инструментов, сверка открытых ордеров
+    # и позиций, догрузка хвостов графиков. Стратегии и UI еще не получают
+    # торговых сигналов.
+    SYNCING = enum.auto()
+    # штатная работа, включение подписок в реальном времени.
+    RUNNING = enum.auto()
+    # отмена фоновых задач (spawn), отписка от сокетов, сброс буферов на диск.
+    STOPPING = enum.auto()
+
+
 class Kernel:
     def __init__(
         self,
         ctx: Context,
         venue: Venue | None = None,
-        account: Account | None = None,
         max_cached_assets: int = _MAX_CACHED_ASSETS,
     ) -> None:
         self._ctx = ctx
@@ -47,7 +62,6 @@ class Kernel:
         self._bus = Bus()
         self._state = State(
             max_assets=max_cached_assets,
-            account=account,
             on_asset_evict=self._on_asset_evict,
         )
         self._gw: Gateway | None = (
@@ -120,16 +134,6 @@ class Kernel:
         self._bg_tasks.add(task)
         task.add_done_callback(self._bg_tasks.discard)
 
-    def stop(self) -> None:
-        self._running = False
-        if self._loop is None or self._stop_event is None:
-            return
-
-        if threading.get_ident() == self._thread_ident:
-            self._stop_event.set()
-        else:
-            self._loop.call_soon_threadsafe(self._stop_event.set)
-
     async def start(
         self,
         on_started: Callable[[], None] | None = None,
@@ -144,6 +148,16 @@ class Kernel:
 
         await self._start_gateway()
 
+    def stop(self) -> None:
+        self._running = False
+        if self._loop is None or self._stop_event is None:
+            return
+
+        if threading.get_ident() == self._thread_ident:
+            self._stop_event.set()
+        else:
+            self._loop.call_soon_threadsafe(self._stop_event.set)
+
     async def shutdown(self) -> None:
         self._running = False
         await self._stop_gateway()
@@ -152,14 +166,14 @@ class Kernel:
 
     async def run_loop(
         self,
-        on_flush: Callable[[], None] | None = None,
+        on_step: Callable[[], None] | None = None,
     ) -> None:
         assert self._cmd_queue is not None
         assert self._gw_queue is not None
         assert self._stop_event is not None
 
-        if on_flush is not None:
-            on_flush()
+        if on_step is not None:
+            on_step()
 
         while self._running:
             has_cmds = False
@@ -167,16 +181,16 @@ class Kernel:
                 self._bus.send(self._cmd_queue.get_nowait())
                 has_cmds = True
 
-            if has_cmds and on_flush is not None:
-                on_flush()
+            if has_cmds and on_step is not None:
+                on_step()
 
             if not self._running:
                 return
 
             if not self._gw_queue.empty():
                 self._bus.send(self._gw_queue.get_nowait())
-                if on_flush is not None:
-                    on_flush()
+                if on_step is not None:
+                    on_step()
                 continue
 
             cmd_task = asyncio.create_task(self._cmd_queue.get())
@@ -202,8 +216,8 @@ class Kernel:
             if gw_task in done:
                 self._bus.send(gw_task.result())
 
-            if on_flush is not None:
-                on_flush()
+            if on_step is not None:
+                on_step()
 
     async def _start_gateway(self) -> None:
         if self._gw is not None:
