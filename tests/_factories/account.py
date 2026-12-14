@@ -1,15 +1,10 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.direction import Direction
@@ -17,19 +12,21 @@ from avin.domain.market.money import Money
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def make_position(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     dir: Direction = Direction.LONG,
     qty: float = 1.0,
     avg_price: float = 50000.0,
 ) -> Position:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = (
+        symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
+    )
     return Position(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         dir=dir,
         qty=Quantity(qty),
         avg_price=Price(avg_price),

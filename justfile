@@ -1,41 +1,32 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 set shell := ["bash", "-uc"]
-python_version := "3.13"
+python_version := "3.14"
 venv := ".venv"
 
 # List of all commands
+[private]
 default:
     @just --list --unsorted \
-        --list-heading $'\033[1mAVIN DEV COMMANDS\033[0m\n\n' \
-        --list-prefix '  → '
+        --list-heading $'{{BOLD+RED}}AVIN Dev commands:{{NORMAL}}\n\n' \
+        --list-prefix '   '
 
-# ----------------------------------------------------------------------------
-# Prepare
-# ----------------------------------------------------------------------------
-
-# Create local cache dir
-[group('Prepare')]
-cache:
-    mkdir -p .cache
+# ── Prepare ─────────────────────────────────────────────────────────────────
 
 # Create python venv if missing (.venv)
 [group('Prepare')]
 venv:
+    mkdir -p .cache
     @if [ ! -d "{{venv}}" ]; then \
         uv venv --python {{python_version}} {{venv}}; \
     fi
 
-# Install git hooks
+# Install requirements
 [group('Prepare')]
-hooks:
-    chmod +x script/hooks/commit-msg
-    git config core.hooksPath script/hooks
+requirements: venv
+    uv sync --group dev --inexact
 
 # Install T-Bank SDK from custom registry
 [group('Prepare')]
@@ -45,27 +36,36 @@ tbank: venv
         --extra-index-url \
         https://opensource.tbank.ru/api/v4/projects/238/packages/pypi/simple
 
-# Regenerate PySide6 stubs with snake_case support
+# Install git hooks
 [group('Prepare')]
-gen-stubs: venv
-    uv run pyside6-genpyi QtCore QtGui QtWidgets --feature snake_case
+hooks:
+    chmod +x script/hooks/commit-msg
+    git config core.hooksPath script/hooks
 
-# Install AVIN with dev dependencies
+# Regenerate PySide6 and PySide6QtAds stubs
 [group('Prepare')]
-install-dev: venv cache
-    mkdir -p .cache
-    uv sync --group dev --inexact
-    just tbank
-    just get-stubs
+stubs: venv
+    uv run pyside6-genpyi QtCore QtGui QtWidgets QtSvg
+    uv run python -c "import builtins, importlib.util, logging, PySide6; \
+        from pathlib import Path; \
+        from types import SimpleNamespace; \
+        from PySide6.support.signature.lib.pyi_generator import generate_pyi; \
+        builtins.PySide6 = PySide6; \
+        spec = importlib.util.find_spec('PySide6QtAds.PySide6QtAds'); \
+        assert spec and spec.origin; \
+        p = Path(spec.origin); \
+        opts = SimpleNamespace(logger=logging.getLogger('generate_pyi'), \
+        is_ci=False, _pyside_call=False, quiet=False); \
+        generate_pyi(str(p), p.parent, opts); \
+        (p.parent / '__init__.pyi').write_text( \
+        (p.parent / '__init__.py').read_text())"
 
 # Check development environment
 [group('Prepare')]
 doctor:
-    python3 script/doctor.py
+    python script/doctor.py
 
-# ----------------------------------------------------------------------------
-# Code
-# ----------------------------------------------------------------------------
+# ── Code ────────────────────────────────────────────────────────────────────
 
 # Sort imports
 [group('Code')]
@@ -82,6 +82,16 @@ fmt:
 lint:
     uv run ruff check avin tests
 
+# Check layers contracts
+[group('Code')]
+layers:
+    uv run lint-imports --show-timings
+
+# Check dependencies
+[group('Code')]
+deps:
+    uv run deptry .
+
 # Check spelling
 [group('Code')]
 spell:
@@ -90,11 +100,9 @@ spell:
 # Run basedpyright type check
 [group('Code')]
 type:
-    uv run basedpyright avin tests
+    uv run basedpyright avin
 
-# ----------------------------------------------------------------------------
-# Tests
-# ----------------------------------------------------------------------------
+# ── Tests ───────────────────────────────────────────────────────────────────
 
 # Run unit tests
 [group('Tests')]
@@ -111,59 +119,78 @@ test-slow:
 test-all:
     uv run pytest tests
 
-# ----------------------------------------------------------------------------
-# Coverage
-# ----------------------------------------------------------------------------
-
 # Run test coverage for a specific submodule (e.g. just cov domain)
-[group('Coverage')]
+[group('Tests')]
 cov module:
     uv run pytest "tests/{{module}}" --cov="avin.{{module}}" \
         --cov-report=term-missing
 
 # Run full test coverage
-[group('Coverage')]
+[group('Tests')]
 cov-all:
     uv run pytest --cov=avin --cov-report=term-missing
 
+# ── Project ─────────────────────────────────────────────────────────────────
 
-# ----------------------------------------------------------------------------
-# Bench
-# ----------------------------------------------------------------------------
-
-# Bench build footprint from ticks
-[group('Bench')]
-bench-footprint:
-    uv run python bench/footprint_builder.py
-
-# ----------------------------------------------------------------------------
-# Project
-# ----------------------------------------------------------------------------
-
-# Fix imports, format, lint, typecheck and test
+# Check all code quality
 [group('Project')]
 pre-commit:
     just imports
     just fmt
     just lint
+    just layers
+    just deps
     just spell
     just type
     just test
 
+# Build package
+[group('Project')]
+build: pre-commit
+    rm -rf dist/
+    uv build
+
+# Install AVIN with dev dependencies
+[group('Project')]
+install-dev: venv
+    just requirements
+    just tbank
+    just stubs
+    just doctor
+
+# Install release in ~/.local/bin/avin
+[group('Project')]
+install-home: build
+    uv tool install --from dist/*.whl arsvincere --force --reinstall
+    rm -rf dist
+
+# Install in workspace
+[group('Project')]
+install-wsp: build
+    uv pip install \
+        --python "/home/alex/project/trading/.venv" \
+        --force-reinstall dist/*.whl
+    rm -rf dist
+
+# Publish package release on PyPI
+[group('Project')]
+publish: build
+    uv publish --token "$(< ~/.pypi_token)"
+    rm -rf dist
+
 # Remove caches
 [group('Project')]
 clean:
-    rm -rf *.egg-info
     rm -rf .cache
-    rm -rf .coverage
+    rm -rf .grimp_cache
+    rm -rf .import_linter_cache
     rm -rf .mypy_cache
     rm -rf .pytest_cache
     rm -rf .ruff_cache
-    rm -rf avin.zip
-    rm -rf coverage.xml
-    rm -rf htmlcov
-    rm -rf build
     rm -rf dist
+    rm -rf tmp/avin.zip
+    rm -rf tmp/cov.txt
+    rm -rf tmp/pre.txt
 
 # Remove caches and .venv
 [group('Project')]
@@ -171,7 +198,9 @@ clean-all:
     just clean
     rm -rf {{venv}}/
 
-# Create avin.zip from HEAD
+# Build code and stubs pack for Google Notebook
 [group('Project')]
-archive:
-    git archive --format zip HEAD -o tmp/avin.zip
+pack:
+    rm -rf tmp/Google/*
+    uv run --with mypy stubgen avin -o tmp/Google/.stub_mypy
+    uv run python script/google_pack.py

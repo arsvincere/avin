@@ -1,12 +1,15 @@
 <p align="center">
-  <img alt="AVIN - Trade System" src="res/cover/cover_0.png">
+  <img alt="AVIN - Trade System" src="res/splash/splash.png">
 </p>
 
 # AVIN — Data. Research. Execution.
 
-> Understand the market before trading it.
+Open source analytical trading platform.
 
-Analytical trading platform.
+Applications:
+* Data  - historical market data management.
+* Lab   - market research and strategy development.
+* Live  - discretionary and algorithmic trading workstation.
 
 ## Status
 
@@ -14,13 +17,14 @@ Active development
 
 ## Tech stack
 
-* Python 3.13
+* Python 3.14
 * PySide6
-* polars / parquet / msgspec / duckdb / aiohttp / websockets / uvloop
+* polars / msgspec / aiohttp / websockets / uvloop
+* parquet / duckdb
 * uv / basedpyright / ruff / pytest / pytest-cov
 
 contact = [email](mailto:mr.alexavin@gmail.com)
 
-<div align="center">
+<p align="center">
   <img src="res/screenshots/2025-02-08T09:38:34,639514036+03:00.png" alt="GUI screenshot">
-</div>
+</p>

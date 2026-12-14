@@ -1,0 +1,51 @@
+/* QtAds Docking ************************************************************/
+ads--CDockSplitter::handle {
+    background-color: var(--bg-lighter);
+}
+
+ads--CDockSplitter::handle:hover {
+    background-color: var(--accent);
+}
+
+ads--CDockAreaTitleBar {
+    background-color: var(--bg-darker);
+    border-bottom: var(--border-size) solid var(--bg-lighter);
+    min-height: 22px;
+    max-height: 22px;
+    padding: 0;
+}
+
+ads--CDockWidgetTab {
+    background-color: var(--bg-darker);
+    border: none;
+    border-right: var(--border-size) solid var(--bg-lighter);
+    padding: 0 8px;
+    margin: 0;
+}
+
+ads--CDockWidgetTab QLabel,
+ads--CElidingLabel {
+    background-color: transparent;
+    color: var(--fg-secondary);
+    padding: 0;
+    margin: 0;
+}
+
+ads--CDockWidgetTab:hover {
+    background-color: var(--bg-light);
+}
+
+ads--CDockWidgetTab:hover QLabel,
+ads--CDockWidgetTab:hover ads--CElidingLabel {
+    color: var(--fg-primary);
+}
+
+ads--CDockWidgetTab[activeTab="true"] {
+    background-color: var(--bg-dark);
+    border-top: var(--border-bold-size) solid var(--accent);
+}
+
+ads--CDockWidgetTab[activeTab="true"] QLabel,
+ads--CDockWidgetTab[activeTab="true"] ads--CElidingLabel {
+    color: var(--fg-title);
+}

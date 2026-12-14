@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,6 +21,8 @@ analytics = "analytics"
 search = "search"
 terminal = "terminal"
 test = "test"
+live = "live"
+lab = "lab"
 """
 
 DEFAULT_CONFIG_TOML = """\
@@ -67,14 +64,14 @@ def make_data_toml(
     download: list[str] | None = None,
     convert: list[tuple[str, str]] | None = None,
 ) -> DataToml:
-    iids = (
+    symbols = (
         instruments
         if instruments is not None
         else ["BYBIT.PERPETUAL.BTCUSDT"]
     )
     lines = [
         f"[{provider}]",
-        f"instruments = [{', '.join(f'"{x}"' for x in iids)}]",
+        f"instruments = [{', '.join(f'"{x}"' for x in symbols)}]",
     ]
     if download:
         lines.append(f"[{provider}.download]")

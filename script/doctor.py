@@ -1,22 +1,19 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import subprocess
 import tomllib
-from dataclasses import dataclass
 from pathlib import Path
+
+import msgspec
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
+VENV_BIN = VENV / "bin"
+VENV_PYTHON = VENV_BIN / "python"
 CACHE = ROOT / ".cache"
 PYPROJECT = ROOT / "pyproject.toml"
-VENV_PYTHON = VENV / "bin" / "python"
 
 GREEN = "\033[32m"
 RED = "\033[31m"
@@ -25,35 +22,66 @@ DIM = "\033[2m"
 RESET = "\033[0m"
 
 
-@dataclass(frozen=True)
-class Check:
+def main() -> int:
+    checks = [
+        directory_check(".cache", CACHE),
+        directory_check(".venv", VENV),
+        pyproject_check(),
+        system_command_check("system python", ["python3", "--version"]),
+        system_command_check("venv python", [str(VENV_PYTHON), "--version"]),
+        system_command_check("uv", ["uv", "--version"]),
+        system_command_check("just", ["just", "--version"]),
+        system_command_check("git", ["git", "--version"]),
+        venv_command_check("ruff"),
+        venv_command_check("import-linter"),
+        venv_command_check("deptry"),
+        venv_command_check("typos"),
+        venv_command_check("basedpyright"),
+        venv_command_check("mypy"),
+        venv_command_check("pytest"),
+        venv_import_check("avin"),
+        venv_import_check("polars"),
+        venv_import_check("t_tech"),
+        venv_import_check("PySide6"),
+    ]
+
+    print_header()
+
+    for check in checks:
+        print_check(check)
+
+    print()
+
+    failed = [check for check in checks if not check.ok]
+
+    if failed:
+        print(f"{RED}{BOLD}AVIN environment is broken.{RESET}")
+        print("Margin call on your .venv!")
+        return 1
+
+    print(f"{GREEN}{BOLD}AVIN environment is ready.{RESET}")
+    print("Bullish .venv — go long on code, no stop-loss needed!")
+    return 0
+
+
+class Check(msgspec.Struct):
     name: str
     ok: bool
-    detail: str = ""
+    detail: str
 
 
-def run(cmd: list[str]) -> tuple[bool, str]:
-    try:
-        result = subprocess.run(  # noqa
-            cmd,
-            cwd=ROOT,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=False,
-        )
-    except FileNotFoundError:
-        return False, "not found"
-
-    output = result.stdout.strip() or result.stderr.strip()
-    first_line = output.splitlines()[0] if output else ""
-
-    return result.returncode == 0, first_line
+def print_header() -> None:
+    print()
+    print(f"{BOLD}AVIN DOCTOR{RESET}")
+    print("Debug your environment before debugging your code.")
+    print()
 
 
-def command_check(name: str, cmd: list[str]) -> Check:
-    ok, detail = run(cmd)
-    return Check(name=name, ok=ok, detail=detail)
+def print_check(check: Check) -> None:
+    mark = f"{GREEN}✓{RESET}" if check.ok else f"{RED}✗{RESET}"
+    detail = f"{DIM}{check.detail}{RESET}" if check.detail else ""
+
+    print(f"  {mark} {check.name:<18} {detail}")
 
 
 def directory_check(name: str, path: Path) -> Check:
@@ -68,11 +96,32 @@ def pyproject_check() -> Check:
         return Check(name="pyproject.toml", ok=False, detail="missing")
 
     try:
-        tomllib.loads(PYPROJECT.read_text())
+        _ = tomllib.loads(PYPROJECT.read_text())
     except tomllib.TOMLDecodeError as e:
         return Check(name="pyproject.toml", ok=False, detail=str(e))
 
     return Check(name="pyproject.toml", ok=True, detail="valid TOML")
+
+
+def system_command_check(name: str, cmd: list[str]) -> Check:
+    ok, detail = run(cmd)
+    return Check(name=name, ok=ok, detail=detail)
+
+
+def venv_command_check(
+    name: str,
+    args: list[str] | None = None,
+) -> Check:
+    bin_path = VENV_BIN / name
+    if not bin_path.exists():
+        return Check(
+            name=name,
+            ok=False,
+            detail=f"{name} missing in .venv/bin",
+        )
+
+    ok, detail = run([str(bin_path), *(args or ["--version"])])
+    return Check(name=name, ok=ok, detail=detail)
 
 
 def venv_import_check(module: str) -> Check:
@@ -97,57 +146,23 @@ def venv_import_check(module: str) -> Check:
     )
 
 
-def print_header() -> None:
-    print()
-    print(f"{BOLD}AVIN DEV DOCTOR{RESET}")
-    print(f"{DIM}Understand the market before trading it.{RESET}")
-    print()
+def run(cmd: list[str]) -> tuple[bool, str]:
+    try:
+        result = subprocess.run(  # noqa
+            cmd,
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    except FileNotFoundError:
+        return False, "not found"
 
+    output = result.stdout.strip() or result.stderr.strip()
+    first_line = output.splitlines()[0] if output else ""
 
-def print_check(check: Check) -> None:
-    mark = f"{GREEN}✓{RESET}" if check.ok else f"{RED}✗{RESET}"
-    detail = f"{DIM}{check.detail}{RESET}" if check.detail else ""
-
-    print(f"  {mark} {check.name:<18} {detail}")
-
-
-def main() -> int:
-    checks = [
-        directory_check(".cache", CACHE),
-        directory_check(".venv", VENV),
-        command_check("system python", ["python3", "--version"]),
-        command_check("venv python", [str(VENV_PYTHON), "--version"]),
-        pyproject_check(),
-        command_check("uv", ["uv", "--version"]),
-        command_check("just", ["just", "--version"]),
-        command_check("git", ["git", "--version"]),
-        command_check("ruff", [str(VENV_PYTHON), "-m", "ruff", "--version"]),
-        command_check(
-            "pytest", [str(VENV_PYTHON), "-m", "pytest", "--version"]
-        ),
-        venv_import_check("avin"),
-        venv_import_check("polars"),
-        venv_import_check("t_tech"),
-        venv_import_check("pybit"),
-        venv_import_check("PySide6"),
-    ]
-
-    print_header()
-
-    for check in checks:
-        print_check(check)
-
-    print()
-
-    failed = [check for check in checks if not check.ok]
-
-    if failed:
-        print(f"{RED}{BOLD}AVIN environment is broken.{RESET}")
-        print(f"{DIM}Fix failed checks above.{RESET}")
-        return 1
-
-    print(f"{GREEN}{BOLD}AVIN environment is ready.{RESET}")
-    return 0
+    return result.returncode == 0, first_line
 
 
 if __name__ == "__main__":

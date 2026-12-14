@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import logging
 import shutil
@@ -14,12 +9,12 @@ from pathlib import Path
 import polars as pl
 
 import avin.storage.helper as helper
+from avin.domain.chrono.day import Day
+from avin.domain.chrono.time import DAY, Time
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.time.day import Day
-from avin.domain.time.time import DAY, Time
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
 
 log = logging.getLogger(__name__)

@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.domain.asset.base_asset import BaseAsset
 from avin.domain.market.price import Price
@@ -17,4 +12,4 @@ class TradableAsset(BaseAsset):
         return self._info.round_price(price)
 
     def round_quantity(self, quantity: Quantity) -> Quantity:
-        return self._info.round_quantity(quantity)
+        return self._info.round_qty(quantity)

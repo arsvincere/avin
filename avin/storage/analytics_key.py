@@ -1,32 +1,30 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
-
-from dataclasses import dataclass
 from pathlib import Path
 
-from avin.domain.data.data_kind import DataKind
+import msgspec
+
+from avin.core.file import FileFormat
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 
 
-@dataclass(frozen=True, slots=True)
-class AnalyticsKey:
-    provider: Provider
-    iid: InstrumentId | None = None
+class AnalyticsKey(msgspec.Struct, frozen=True):
+    provider: Provider | None = None
+    symbol: Symbol | None = None
     md: MarketData | None = None
     name: str | None = None
-    kind: DataKind | None = None
+    kind: FileFormat | None = None
 
     def __post_init__(self) -> None:
-        if self.md is not None and self.iid is None:
-            raise ValueError("Cannot specify 'md' without 'iid'")
+        if self.symbol is not None and self.provider is None:
+            raise ValueError("Cannot specify 'symbol' without 'provider'")
+
+        if self.md is not None and self.symbol is None:
+            raise ValueError("Cannot specify 'md' without 'symbol'")
 
         if self.name is not None and self.md is None:
             raise ValueError("Cannot specify 'name' without 'md'")
@@ -57,14 +55,17 @@ class AnalyticsKey:
         return not self.is_file
 
     def path(self) -> Path:
+        if self.provider is None:
+            return Path("")
+
         p = Path(self.provider.key())
 
-        if self.iid is not None:
+        if self.symbol is not None:
             p = (
                 p
-                / self.iid.exchange.key()
-                / self.iid.category.key()
-                / self.iid.ticker.key()
+                / self.symbol.exchange.key()
+                / self.symbol.category.key()
+                / self.symbol.ticker.key()
             )
 
         if self.md is not None:

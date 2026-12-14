@@ -1,31 +1,26 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Sequence
 
 import msgspec
 
+from avin.domain.chrono.day import Day
+from avin.domain.chrono.time import Time
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.time.day import Day
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.year import Year
-from avin.gateway.protocol import HistoryGate
+from avin.domain.instrument.symbol import Symbol
+from avin.domain.port.history import HistoryPort
 from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.task import (
     ConvertTask,
     DownloadTask,
     UpdateTask,
 )
-from avin.service.gateway.service import GatewayService
+from avin.service.port.service import PortService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 from avin.workspace.data.toml import DataToml, ProviderConfig
@@ -71,7 +66,7 @@ class SyncPlan:
         cls,
         manifest: DataToml,
         storage: DataStorage,
-        gateway_service: GatewayService,
+        gateway_service: PortService,
         force: bool = False,
     ) -> SyncPlan:
         now = Time.now()
@@ -79,7 +74,7 @@ class SyncPlan:
         plans: list[ProviderPlan] = []
 
         for cfg in manifest.configs:
-            gate = gateway_service.history_gate(cfg.provider)
+            gate = gateway_service.history_port(cfg.provider)
             await gate.connect()
             try:
                 plan = await _plan_provider(
@@ -99,13 +94,13 @@ class SyncPlan:
 
 async def _plan_provider(
     cfg: ProviderConfig,
-    gate: HistoryGate,
+    gate: HistoryPort,
     storage: DataStorage,
     now: Time,
     current_year: Year,
     force: bool,
 ) -> ProviderPlan:
-    available = await gate.available_data()
+    available = gate.available_data
     for md in cfg.download:
         if md not in available:
             raise ValueError(
@@ -117,9 +112,9 @@ async def _plan_provider(
     updates: list[UpdateTask] = []
     converts: list[ConvertTask] = []
 
-    for iid in cfg.instruments:
+    for symbol in cfg.instruments:
         await _plan_downloads(
-            iid=iid,
+            symbol=symbol,
             cfg=cfg,
             gate=gate,
             storage=storage,
@@ -130,7 +125,7 @@ async def _plan_provider(
             updates=updates,
         )
         await _plan_converts(
-            iid=iid,
+            symbol=symbol,
             cfg=cfg,
             gate=gate,
             storage=storage,
@@ -148,9 +143,9 @@ async def _plan_provider(
 
 
 async def _plan_downloads(
-    iid: InstrumentId,
+    symbol: Symbol,
     cfg: ProviderConfig,
-    gate: HistoryGate,
+    gate: HistoryPort,
     storage: DataStorage,
     now: Time,
     current_year: Year,
@@ -163,20 +158,22 @@ async def _plan_downloads(
         first_year = cfg.first_year(md)
         assert first_year is not None
 
-        years = await _target_years(gate, iid, md, first_year, current_year)
+        years = await _target_years(
+            gate, symbol, md, first_year, current_year
+        )
         for y in years:
-            task = DownloadTask(provider, iid, md, y)
+            task = DownloadTask(provider, symbol, md, y)
             if _need_download(storage, task, force):
                 downloads.append(task)
 
-        if _need_update(storage, provider, iid, md, now, force):
-            updates.append(UpdateTask(provider, iid, md))
+        if _need_update(storage, provider, symbol, md, now, force):
+            updates.append(UpdateTask(provider, symbol, md))
 
 
 async def _plan_converts(
-    iid: InstrumentId,
+    symbol: Symbol,
     cfg: ProviderConfig,
-    gate: HistoryGate,
+    gate: HistoryPort,
     storage: DataStorage,
     current_year: Year,
     force: bool,
@@ -188,10 +185,10 @@ async def _plan_converts(
         assert first_year is not None
 
         years = await _target_years(
-            gate, iid, source, first_year, current_year
+            gate, symbol, source, first_year, current_year
         )
         for y in years:
-            task = ConvertTask(provider, iid, source, target, y)
+            task = ConvertTask(provider, symbol, source, target, y)
             if _need_convert(storage, task, force):
                 converts.append(task)
 
@@ -210,7 +207,7 @@ def _need_download(
 def _need_update(
     storage: DataStorage,
     provider: Provider,
-    iid: InstrumentId,
+    symbol: Symbol,
     md: MarketData,
     now: Time,
     force: bool,
@@ -218,7 +215,7 @@ def _need_update(
     if force:
         return False
 
-    md_key = DataKey(provider, iid, md)
+    md_key = DataKey(provider, symbol, md)
     last_t = storage.last_time(md_key)
     if last_t is None:
         return False
@@ -251,13 +248,13 @@ def _need_convert(
 
 
 async def _target_years(
-    gate: HistoryGate,
-    iid: InstrumentId,
+    gate: HistoryPort,
+    symbol: Symbol,
     md: MarketData,
     first_year: Year,
     current_year: Year,
 ) -> list[Year]:
-    avail = await gate.available_range(iid, md)
+    avail = await gate.available_range(symbol, md)
     if avail is None:
         return []
 

@@ -1,14 +1,9 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import pytest
-from avin.core.lru_cache import LruCache
+from avin.core.cache import LruCache
 
 
 def test_lru_cache_validation_and_unbounded() -> None:

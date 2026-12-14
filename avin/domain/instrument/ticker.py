@@ -1,17 +1,10 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import re
 
 import msgspec
-
-_TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._-]*$")
 
 
 class Ticker(msgspec.Struct, frozen=True):
@@ -39,3 +32,6 @@ class Ticker(msgspec.Struct, frozen=True):
     @classmethod
     def from_key(cls, key: str) -> Ticker:
         return cls(key)
+
+
+_TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._-]*$")

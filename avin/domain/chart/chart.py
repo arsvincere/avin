@@ -1,36 +1,24 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import enum
 import weakref
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator
+from types import MethodType
 
+from avin.core.id import Id
 from avin.domain.chart.bar import Bar
-from avin.domain.id import Id
-from avin.domain.indicator.protocol import ChartIndicator
+from avin.domain.chrono.time import Time
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.feature.protocol import ChartIndicator
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.timeframe import TimeFrame
 
 BarCallback = Callable[["Chart", Bar], None]
-BackfillCallback = Callable[["Chart", Sequence[Bar]], None]
-
-type _WeakBarCallback = weakref.ref[BarCallback]
-type _WeakBackfillCallback = weakref.ref[BackfillCallback]
-type _IndicatorHooks = tuple[
-    _WeakBarCallback | None,
-    _WeakBarCallback | None,
-    _WeakBackfillCallback | None,
-]
+BackfillCallback = Callable[["Chart", list[Bar]], None]
 
 
 class BarAddResult(enum.IntEnum):
@@ -168,19 +156,29 @@ class Chart:
         self._notify_upd(bar)
         return BarAddResult.UPDATED
 
-    def backfill(self, bars: Sequence[Bar]) -> None:
+    def backfill(self, bars: list[Bar]) -> list[Bar]:
         if not bars:
-            return
+            return []
 
-        if self._bars:
-            first_t = self._bars[0].t
-            if bars[-1].t >= first_t:
-                raise ValueError(
-                    f"Backfill bars must precede first chart bar ({first_t})"
-                )
+        if not self._bars:
+            self._bars = bars
+            self._notify_backfill(bars)
+            return bars
 
-        self._bars = [*bars, *self._bars]
-        self._notify_backfill(bars)
+        first_t = self._bars[0].t
+        if bars[-1].t < first_t:
+            self._bars = [*bars, *self._bars]
+            self._notify_backfill(bars)
+            return bars
+
+        cut = bisect_left(bars, first_t, key=lambda b: b.t)
+        added = list(bars[:cut])
+        if not added:
+            return []
+
+        self._bars = [*added, *self._bars]
+        self._notify_backfill(added)
+        return added
 
     def add_indicator(
         self,
@@ -225,7 +223,7 @@ class Chart:
             if callback is not None:
                 callback(self, bar)
 
-    def _notify_backfill(self, bars: Sequence[Bar]) -> None:
+    def _notify_backfill(self, bars: list[Bar]) -> None:
         for weak_bf in self._bf_hooks:
             callback = weak_bf()
             if callback is not None:
@@ -250,7 +248,17 @@ class Chart:
 
 
 def _make_weak[T: Callable[..., None]](callback: T) -> weakref.ref[T]:
-    if hasattr(callback, "__self__"):
-        return weakref.WeakMethod(callback)
+    match callback:
+        case MethodType():
+            return weakref.WeakMethod(callback)  # type: ignore[return-value]
+        case _:
+            return weakref.ref(callback)
 
-    return weakref.ref(callback)
+
+type _WeakBarCallback = weakref.ref[BarCallback]
+type _WeakBackfillCallback = weakref.ref[BackfillCallback]
+type _IndicatorHooks = tuple[
+    _WeakBarCallback | None,
+    _WeakBarCallback | None,
+    _WeakBackfillCallback | None,
+]

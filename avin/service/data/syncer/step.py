@@ -1,15 +1,10 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Iterable
 
-from avin.gateway.protocol import HistoryGate
+from avin.domain.port.history import HistoryPort
 from avin.service.data.converter import DataConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.syncer.task import (
@@ -27,13 +22,13 @@ class DownloadStep:
 
     async def apply(
         self,
-        gate: HistoryGate,
+        gate: HistoryPort,
         tasks: Iterable[DownloadTask],
     ) -> list[DownloadTask]:
         downloader = DataDownloader(self._storage, gate)
         done: list[DownloadTask] = []
         for task in tasks:
-            res = await downloader.download(task.iid, task.md, task.year)
+            res = await downloader.download(task.symbol, task.md, task.year)
             if not res.is_empty:
                 done.append(task)
 
@@ -46,7 +41,7 @@ class UpdateStep:
 
     async def apply(
         self,
-        gate: HistoryGate,
+        gate: HistoryPort,
         tasks: Iterable[UpdateTask],
     ) -> list[UpdateTask]:
         updater = DataUpdater(self._storage, gate)
@@ -68,7 +63,7 @@ class ConvertStep:
         for task in tasks:
             res = self._converter.convert(
                 task.provider,
-                task.iid,
+                task.symbol,
                 task.source_md,
                 task.target_md,
                 task.year,

@@ -1,19 +1,14 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
+from collections.abc import Callable, Iterable
 
-from collections.abc import Callable
-
-from avin.core.lru_cache import LruCache
+from avin.core.cache import LruCache
 from avin.domain.asset.any import AnyAsset
 from avin.domain.chart.chart import Chart
+from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.time.timeframe import TimeFrame
 
 
 class AssetState:
@@ -39,6 +34,12 @@ class AssetState:
     def get(self, iid: InstrumentId) -> AnyAsset | None:
         return self._cache.get(iid)
 
+    def put(self, asset: AnyAsset) -> None:
+        self._cache.put(asset.iid, asset)
+
+    def list(self) -> Iterable[AnyAsset]:
+        return self._cache.values()
+
     def require(self, iid: InstrumentId) -> AnyAsset:
         asset = self._cache.get(iid)
         if asset is None:
@@ -46,15 +47,9 @@ class AssetState:
 
         return asset
 
-    def put(self, asset: AnyAsset) -> None:
-        self._cache.put(asset.iid, asset)
-
-    def list(self) -> tuple[AnyAsset, ...]:
-        return self._cache.values()
-
     def chart(self, iid: InstrumentId, tf: TimeFrame) -> Chart | None:
         asset = self._cache.get(iid)
-        if asset is None or not asset.has_chart(tf):
+        if asset is None:
             return None
 
         return asset.chart(tf)

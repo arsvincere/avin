@@ -1,28 +1,35 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
-
-from avin.domain.event.account import AccountEvent
-from avin.domain.event.chart import ChartEvent
-from avin.domain.event.indicator import IndicatorEvent
-from avin.domain.event.instrument import InstrumentEvent
-from avin.domain.event.market import MarketEvent
-from avin.domain.event.order import OrderEvent
-from avin.domain.event.position import PositionEvent
-from avin.domain.event.session import SessionEvent
+from avin.core.msg import SystemMessage
+from avin.domain.event.asset import (
+    AssetEvent,
+    ChartEvent,
+    FeatureEvent,
+    FootprintEvent,
+    WatchlistEvent,
+)
+from avin.domain.event.dto import PortDto
+from avin.domain.event.port import (
+    AccountEvent,
+    BalanceEvent,
+    OrderEvent,
+    PortEvent,
+    PositionEvent,
+)
 
 type AnyEvent = (
-    AccountEvent
+    SystemMessage
+    | AccountEvent
+    | AssetEvent
+    | BalanceEvent
     | ChartEvent
-    | IndicatorEvent
-    | InstrumentEvent
-    | MarketEvent
+    | FeatureEvent
+    | FootprintEvent
     | OrderEvent
+    | PortDto
+    | PortEvent
     | PositionEvent
-    | SessionEvent
+    | WatchlistEvent
 )

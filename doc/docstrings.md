@@ -2,7 +2,6 @@
 
 * Type: назначение, смысл объекта, invariants, happy path examples.
 * Method: контракт, ошибки, важные edge cases.
-* Method with `Result<T, E>`: документируем условия, при которых возвращается ошибка.
 
 ## Rust
 
@@ -41,6 +40,7 @@ Comment объясняет неочевидную причину, constraint, ri
 
 * Rust/PyO3 internals.
 * Python/_native internals.
+* private implementation
 
 # File header
 

@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import os
 from pathlib import Path
@@ -38,6 +33,11 @@ class Workspace:
 
     def __str__(self) -> str:
         return f"Workspace({self._dirs.root})"
+
+    def setup_log(self) -> None:
+        from avin.workspace.log import setup_logging
+
+        setup_logging(self)
 
     @property
     def dirs(self) -> AvinToml:

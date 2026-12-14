@@ -1,19 +1,14 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import math
 from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 
+from avin.domain.chrono.day import Day
+from avin.domain.chrono.time_range import TimeRange
 from avin.domain.footprint.tick import Tick
-from avin.domain.time.day import Day
-from avin.domain.time.time_range import TimeRange
 
 
 class TickPack:

@@ -1,24 +1,19 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
-
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.chrono.time import Time
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price
-from avin.domain.time.time import Time
 from avin.domain.trade.trade import Trade
 
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_fill
 
 
 def make_trade(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     strategy: str = "test_strategy",
     dir: Direction = Direction.LONG,
@@ -31,7 +26,9 @@ def make_trade(
     stop_loss: float | None = None,
     take_profit: float | None = None,
 ) -> Trade:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = (
+        symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
+    )
     f_entry = make_fill(
         time=open_time,
         side=dir.entry_side,
@@ -49,7 +46,7 @@ def make_trade(
         ext_id="exec-exit",
     )
     return Trade.from_fills(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         strategy=strategy,
         dir=dir,
         fills=[f_entry, f_exit],

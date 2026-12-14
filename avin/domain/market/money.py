@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
 from avin.domain.market.amount import Amount
@@ -21,20 +16,14 @@ class Money(msgspec.Struct, frozen=True):
 
     def __add__(self, other: Money) -> Money:
         self._check_currency(other)
-        return Money(
-            Amount(self.amount.value + other.amount.value),
-            self.currency,
-        )
+        return Money(self.amount + other.amount, self.currency)
 
     def __sub__(self, other: Money) -> Money:
         self._check_currency(other)
-        return Money(
-            Amount(self.amount.value - other.amount.value),
-            self.currency,
-        )
+        return Money(self.amount - other.amount, self.currency)
 
     def __neg__(self) -> Money:
-        return Money(Amount(-self.amount.value), self.currency)
+        return Money(-self.amount, self.currency)
 
     @property
     def is_zero(self) -> bool:

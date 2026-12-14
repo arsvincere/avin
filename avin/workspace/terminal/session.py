@@ -1,17 +1,12 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
 
+from avin.domain.account.venue import Venue
+from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.venue import Venue
-from avin.domain.time.timeframe import TimeFrame
 
 
 class TerminalSessionData(msgspec.Struct):
@@ -51,11 +46,11 @@ class TerminalSessionData(msgspec.Struct):
     def default(cls) -> TerminalSessionData:
         return cls(
             name="default",
-            venue=Venue.BYBIT,
+            venue=None,
             account=None,
             watchlist=None,
             iid=None,
             tf=TimeFrame.DAY,
-            bars_count=1000,
-            tick_days=7,
+            bars_count=500,
+            tick_days=3,
         )

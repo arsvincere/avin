@@ -1,15 +1,10 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import enum
 
-from avin.domain.time.timeframe import TimeFrame
+from avin.domain.chrono.timeframe import TimeFrame
 
 
 class MarketData(enum.Enum):

@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import asyncio
 import logging
@@ -14,18 +9,30 @@ import time
 import click
 
 from avin.app.cli.types import INSTRUMENT_ID, MARKET_DATA, PROVIDER, YEAR
+from avin.app.data.tui import MarketDataTui
+from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.time.year import Year
+from avin.domain.instrument.symbol import Symbol
 from avin.runtime.context import Context
 
 log = logging.getLogger(__name__)
 
 
-@click.group()
-def data() -> None:
+@click.group(invoke_without_command=True)
+@click.pass_context
+def data(click_ctx: click.Context) -> None:
     """Manage market data."""
+
+    wsp = click_ctx.obj
+    ctx = Context.lab(wsp)
+    click_ctx.obj = ctx
+
+    if click_ctx.invoked_subcommand is not None:
+        wsp.setup_log()
+        return
+
+    MarketDataTui().run()
 
 
 @data.command("info")
@@ -78,7 +85,7 @@ def info(ctx: Context, provider: Provider | None) -> None:
 def download(
     ctx: Context,
     provider: Provider,
-    instrument: InstrumentId,
+    instrument: Symbol,
     md: MarketData,
     year: Year | None,
 ) -> None:
@@ -132,7 +139,7 @@ def download(
 def convert(
     ctx: Context,
     provider: Provider,
-    instrument: InstrumentId,
+    instrument: Symbol,
     source: MarketData,
     target: MarketData,
     year: Year | None,
@@ -173,7 +180,7 @@ def convert(
 def update(
     ctx: Context,
     provider: Provider | None,
-    instrument: InstrumentId | None,
+    instrument: Symbol | None,
     md: MarketData | None,
 ) -> None:
     """Update cached market data to the latest completed bars."""
@@ -231,7 +238,7 @@ def update(
 def delete(
     ctx: Context,
     provider: Provider | None,
-    instrument: InstrumentId | None,
+    instrument: Symbol | None,
     md: MarketData | None,
     year: Year | None,
     yes: bool,

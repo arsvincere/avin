@@ -34,7 +34,7 @@ def main() -> None:
     t0 = perf_counter()
     dfs = []
     for day in extract_range_dates(begin, end):
-        df = TickStorage.load(asset.iid(), source, md, day)
+        df = TickStorage.load(asset.symbol(), source, md, day)
         dfs.append(df)
     df = pl.concat(dfs)
     t1 = perf_counter()

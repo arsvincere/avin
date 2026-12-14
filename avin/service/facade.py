@@ -1,17 +1,12 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.service.analytics.service import AnalyticsService
 from avin.service.asset.service import AssetService
 from avin.service.data.service import DataService
-from avin.service.gateway.service import GatewayService
 from avin.service.instruments.service import InstrumentsService
+from avin.service.port.service import PortService
 from avin.service.terminal.service import TerminalService
 from avin.service.watchlist.service import WatchlistService
 from avin.storage.facade import Storage
@@ -22,7 +17,7 @@ class Service:
     def __init__(self, wsp: Workspace) -> None:
         self._wsp = wsp
 
-        self._gateway: GatewayService | None = None
+        self._gateway: PortService | None = None
         self._instruments: InstrumentsService | None = None
         self._data: DataService | None = None
         self._assets: AssetService | None = None
@@ -31,9 +26,9 @@ class Service:
         self._terminal: TerminalService | None = None
 
     @property
-    def gateway(self) -> GatewayService:
+    def port(self) -> PortService:
         if self._gateway is None:
-            self._gateway = GatewayService(self._wsp)
+            self._gateway = PortService(self._wsp)
 
         return self._gateway
 
@@ -42,7 +37,7 @@ class Service:
         if self._instruments is None:
             storage = Storage.instrument(self._wsp.dirs.instruments)
             self._instruments = InstrumentsService(
-                self._wsp, storage, self.gateway
+                self._wsp, storage, self.port
             )
 
         return self._instruments
@@ -51,12 +46,12 @@ class Service:
     def data(self) -> DataService:
         if self._data is None:
             storage = Storage.market_data(self._wsp.dirs.market_data)
-            self._data = DataService(self._wsp, storage, self.gateway)
+            self._data = DataService(self._wsp, storage, self.port)
 
         return self._data
 
     @property
-    def assets(self) -> AssetService:
+    def asset(self) -> AssetService:
         if self._assets is None:
             storage = Storage.market_data(self._wsp.dirs.market_data)
             self._assets = AssetService(storage, self.instruments)

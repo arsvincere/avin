@@ -1,84 +1,40 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
+from collections.abc import Iterable
 
+from avin.core.id import Id
 from avin.domain.account.account import Account
-from avin.domain.account.position import Position
-from avin.domain.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.amount import Amount
-from avin.domain.market.currency import Currency
-from avin.domain.market.money import Money
-from avin.domain.order.order import AnyOrder
+from avin.domain.account.venue import Venue
 
 
 class AccountState:
-    def __init__(self, account: Account | None) -> None:
-        self._account = account
+    def __init__(self) -> None:
+        self._accounts: dict[Id, Account] = {}
 
-    @property
-    def current(self) -> Account | None:
-        return self._account
+    def get(self, account_id: Id) -> Account | None:
+        return self._accounts.get(account_id)
 
-    def require(self) -> Account:
-        if self._account is None:
-            raise RuntimeError("Active account is not set")
+    def put(self, account: Account) -> None:
+        self._accounts[account.id] = account
 
-        return self._account
+    def list(self) -> Iterable[Account]:
+        return self._accounts.values()
 
-    def set(self, account: Account | None) -> None:
-        self._account = account
+    def require(self, account_id: Id) -> Account:
+        account = self._accounts.get(account_id)
+        if account is None:
+            raise LookupError(f"Account for {account_id} not found")
+
+        return account
+
+    def accounts(self, venue: Venue) -> list[Account]:
+        return [
+            account
+            for account in self._accounts.values()
+            if account.venue is venue
+        ]
 
     def clear(self) -> None:
-        self._account = None
-
-    def balance(self, currency: Currency) -> Money:
-        if self._account is None:
-            return Money(Amount(0.0), currency)
-
-        return self._account.balance(currency)
-
-    def balances(self) -> tuple[Money, ...]:
-        if self._account is None:
-            return ()
-
-        return tuple(self._account.balances.values())
-
-    def position(self, iid: InstrumentId) -> Position | None:
-        if self._account is None:
-            return None
-
-        return self._account.position(iid)
-
-    def positions(self) -> tuple[Position, ...]:
-        if self._account is None:
-            return ()
-
-        return tuple(self._account.positions.values())
-
-    def order(self, order_id: Id) -> AnyOrder | None:
-        if self._account is None:
-            return None
-
-        return self._account.order(order_id)
-
-    def orders(self) -> tuple[AnyOrder, ...]:
-        if self._account is None:
-            return ()
-
-        return tuple(self._account.orders.values())
-
-    def orders_for(self, iid: InstrumentId) -> tuple[AnyOrder, ...]:
-        if self._account is None:
-            return ()
-
-        return tuple(
-            order
-            for order in self._account.orders.values()
-            if order.iid == iid
-        )
+        self._accounts.clear()

@@ -1,18 +1,13 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from datetime import datetime as DateTime
 
 import msgspec
 
+from avin.domain.chrono.time import Time
 from avin.domain.market.side import Side
-from avin.domain.time.time import Time
 
 
 class Tick(msgspec.Struct, frozen=True):

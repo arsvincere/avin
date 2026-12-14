@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.service.data.syncer.plan import ProviderPlan, SyncPlan
 from avin.service.data.syncer.result import DataSyncResult
@@ -19,7 +14,7 @@ from avin.service.data.syncer.task import (
     DownloadTask,
     UpdateTask,
 )
-from avin.service.gateway.service import GatewayService
+from avin.service.port.service import PortService
 from avin.storage.data import DataStorage
 from avin.workspace.data.toml import DataToml
 
@@ -28,7 +23,7 @@ class DataSyncer:
     def __init__(
         self,
         storage: DataStorage,
-        gateway_service: GatewayService,
+        gateway_service: PortService,
     ) -> None:
         self._storage = storage
         self._gate_svc = gateway_service
@@ -75,7 +70,7 @@ class DataSyncer:
         upd: list[UpdateTask] = []
 
         if plan.downloads or plan.updates:
-            gate = self._gate_svc.history_gate(plan.provider)
+            gate = self._gate_svc.history_port(plan.provider)
             await gate.connect()
             try:
                 if plan.downloads:

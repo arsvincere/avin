@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
 
@@ -15,13 +10,13 @@ from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.service.gateway.service import GatewayService
 from avin.service.instruments.result import (
     InstrumentCacheResult,
     InstrumentDeleteResult,
     InstrumentInfoResult,
     InstrumentPruneResult,
 )
+from avin.service.port.service import PortService
 from avin.storage.instruments import InstrumentsStorage
 from avin.storage.instruments_key import InstrumentsKey
 from avin.workspace.root import Workspace
@@ -32,23 +27,22 @@ class InstrumentsService:
         self,
         wsp: Workspace,
         storage: InstrumentsStorage,
-        gateway_service: GatewayService,
+        port_service: PortService,
     ) -> None:
         self._wsp = wsp
         self._storage = storage
-        self._gate_svc = gateway_service
-        self._cache: dict[
-            InstrumentsKey, dict[InstrumentId, InstrumentInfo]
+        self._port_svc = port_service
+        self._cache: dict[  # TODO: use core LruCache
+            InstrumentsKey,
+            dict[InstrumentId, InstrumentInfo],
         ] = {}
 
-    def get_instrument(
-        self, provider: Provider, iid: InstrumentId
-    ) -> InstrumentInfo:
-        key = InstrumentsKey(provider, iid.exchange, iid.category)
+    def get_info(self, iid: InstrumentId) -> InstrumentInfo:
+        key = InstrumentsKey(iid.provider, iid.exchange, iid.category)
         bucket = self._get_bucket(key)
         instrument = bucket.get(iid)
         if instrument is None:
-            raise LookupError(f"Instrument '{iid}' not found for {provider}")
+            raise LookupError(f"Instrument '{iid}' not found")
 
         return instrument
 
@@ -117,8 +111,8 @@ class InstrumentsService:
             else list(self._wsp.data.providers)
         )
         results: list[InstrumentCacheResult] = []
-        for item in providers:
-            results.append(await self._cache_provider(item))
+        for provider in providers:
+            results.append(await self._cache_provider(provider))
 
         return results
 
@@ -164,14 +158,14 @@ class InstrumentsService:
     async def _cache_provider(
         self, provider: Provider
     ) -> InstrumentCacheResult:
-        gate = self._gate_svc.history_gate(provider)
+        gate = self._port_svc.history_port(provider)
         await gate.connect()
         try:
             instruments = await gate.fetch_instruments()
         finally:
             await gate.disconnect()
 
-        packs = InstrumentPack.from_instruments(provider, instruments)
+        packs = InstrumentPack.from_instruments(instruments)
         self._evict_provider(provider)
 
         for pack in packs:

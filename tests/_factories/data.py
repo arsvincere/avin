@@ -1,15 +1,13 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Iterable, Sequence
 
 from avin.domain.chart.bar import Bar
+from avin.domain.chrono.day import Day
+from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.chrono.year import Year
 from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
@@ -18,9 +16,6 @@ from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.time.day import Day
-from avin.domain.time.timeframe import TimeFrame
-from avin.domain.time.year import Year
 
 from tests._factories.instrument import make_perp_info
 from tests._factories.market import make_bars, make_tick

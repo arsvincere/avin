@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import asyncio
 
@@ -19,8 +14,14 @@ from avin.runtime.context import Context
 
 
 @click.group()
-def instruments() -> None:
+@click.pass_context
+def instruments(click_ctx: click.Context) -> None:
     """Manage cached instruments."""
+
+    wsp = click_ctx.obj
+    wsp.setup_log()
+    ctx = Context.lab(wsp)
+    click_ctx.obj = ctx
 
 
 @instruments.command("cache")
@@ -144,7 +145,7 @@ def search(
         return
 
     for item in items:
-        click.echo(f"{item.provider}: {item.iid} ({item.name})")
+        click.echo(f"{item.iid} - ({item.name})")
 
 
 @instruments.command("prune")

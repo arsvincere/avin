@@ -1,18 +1,17 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
-
+import enum
+import logging
 from collections import defaultdict, deque
 from collections.abc import Callable
-from enum import IntEnum, auto
 from typing import Any, Protocol
 
-from avin.domain.id import Id
+from avin.core.id import Id
+from avin.core.types import unpack_types
+
+log = logging.getLogger(__name__)
 
 
 class Request(Protocol):
@@ -27,13 +26,8 @@ class Response(Protocol):
 
 class Bus:
     def __init__(self) -> None:
-        # Обработчики команд
         self._handlers: _Handlers = {}
-
-        # Подписки на эвенты
         self._subscribers: _Subs = defaultdict(list)
-
-        # Обработчики запросов, и ожидающие запросы
         self._req_handlers: _ReqHandlers = {}
         self._pending_requests: _PendingReq = {}
 
@@ -59,6 +53,12 @@ class Bus:
             )
 
         del self._handlers[msg_type]
+
+    def check_group(self, group: Any) -> None:
+        expected = set(unpack_types(group))
+        missing = [t.__name__ for t in expected if t not in self._handlers]
+        if missing:
+            raise ValueError(f"Missing handlers for {group}: {missing}")
 
     def subscribe[T](
         self,
@@ -108,11 +108,13 @@ class Bus:
 
         del self._req_handlers[req_type]
 
-    def send(self, cmd: object) -> None:
-        self._enqueue(_Kind.COMMAND, cmd)
+    def send(self, msg: object) -> None:
+        log.debug(f"Bus send: {msg}")
+        self._enqueue(_Kind.SEND, msg)
 
-    def publish(self, event: object) -> None:
-        self._enqueue(_Kind.EVENT, event)
+    def publish(self, msg: object) -> None:
+        log.debug(f"Bus publish: {msg}")
+        self._enqueue(_Kind.PUBLISH, msg)
 
     def request[T: Response](
         self,
@@ -147,15 +149,16 @@ class Bus:
             while self._queue:
                 next_kind, next_item = self._queue.popleft()
                 self._dispatch(next_kind, next_item)
-        finally:
-            # NOTE: эммм? а может достаточно self._dispatching = False??
+        except BaseException:
             self._queue.clear()
+            raise
+        finally:
             self._dispatching = False
 
     def _dispatch(self, kind: _Kind, item: Any) -> None:
         item_type = type(item)
         match kind:
-            case _Kind.COMMAND:
+            case _Kind.SEND:
                 handler = self._handlers.get(item_type)
                 if handler is None:
                     raise LookupError(
@@ -164,7 +167,7 @@ class Bus:
                     )
                 handler(item)
 
-            case _Kind.EVENT:
+            case _Kind.PUBLISH:
                 subs = self._subscribers.get(item_type)
                 if not subs:
                     return
@@ -190,11 +193,11 @@ class Bus:
                 callback(item)
 
 
-class _Kind(IntEnum):
-    COMMAND = auto()
-    EVENT = auto()
-    REQUEST = auto()
-    RESPONSE = auto()
+class _Kind(enum.IntEnum):
+    SEND = enum.auto()
+    PUBLISH = enum.auto()
+    REQUEST = enum.auto()
+    RESPONSE = enum.auto()
 
 
 type _Handlers = dict[type[Any], Callable[[Any], None]]

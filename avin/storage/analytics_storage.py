@@ -1,11 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import logging
 import shutil
@@ -17,7 +12,7 @@ import msgspec
 import polars as pl
 
 import avin.storage.helper as helper
-from avin.domain.data.data_kind import DataKind
+from avin.core.file import FileFormat
 from avin.storage.analytics_key import AnalyticsKey
 from avin.storage.helper import atomic_write_bytes, atomic_write_json
 
@@ -32,7 +27,7 @@ class AnalyticsStorage:
         return (self._root / key.path()).exists()
 
     def save_df(self, key: AnalyticsKey, df: pl.DataFrame) -> None:
-        if key.kind is not DataKind.DF:
+        if key.kind is not FileFormat.PARQUET:
             raise ValueError(f"Expected DF key for save, got '{key}'")
         if df.is_empty():
             raise ValueError(f"Cannot save empty DataFrame for '{key}'")
@@ -45,7 +40,7 @@ class AnalyticsStorage:
     def load_df(
         self, key: AnalyticsKey, columns: Sequence[str] | None = None
     ) -> pl.DataFrame:
-        if key.kind is not DataKind.DF:
+        if key.kind is not FileFormat.PARQUET:
             raise ValueError(f"Expected DF key for load, got '{key}'")
 
         path = self._root / key.path()
@@ -59,7 +54,7 @@ class AnalyticsStorage:
     def save_json(
         self, key: AnalyticsKey, data: dict[str, Any] | list[Any]
     ) -> None:
-        if key.kind is not DataKind.JSON:
+        if key.kind is not FileFormat.JSON:
             raise ValueError(f"Expected JSON key for save, got '{key}'")
 
         path = self._root / key.path()
@@ -68,7 +63,7 @@ class AnalyticsStorage:
         log.debug(f"Saved {path}")
 
     def load_json(self, key: AnalyticsKey) -> dict[str, Any] | list[Any]:
-        if key.kind is not DataKind.JSON:
+        if key.kind is not FileFormat.JSON:
             raise ValueError(f"Expected JSON key for load, got '{key}'")
 
         path = self._root / key.path()
@@ -78,7 +73,7 @@ class AnalyticsStorage:
         return msgspec.json.decode(path.read_bytes())
 
     def save_txt(self, key: AnalyticsKey, text: str) -> None:
-        if key.kind is not DataKind.TEXT:
+        if key.kind is not FileFormat.TEXT:
             raise ValueError(f"Expected TEXT key for save, got '{key}'")
 
         path = self._root / key.path()
@@ -87,7 +82,7 @@ class AnalyticsStorage:
         log.debug(f"Saved {path}")
 
     def load_txt(self, key: AnalyticsKey) -> str:
-        if key.kind is not DataKind.TEXT:
+        if key.kind is not FileFormat.TEXT:
             raise ValueError(f"Expected TEXT key for load, got '{key}'")
 
         path = self._root / key.path()
@@ -97,7 +92,7 @@ class AnalyticsStorage:
         return path.read_text(encoding="utf-8")
 
     def save_bin(self, key: AnalyticsKey, data: bytes) -> None:
-        if key.kind is not DataKind.BIN:
+        if key.kind is not FileFormat.BIN:
             raise ValueError(f"Expected BIN key for save, got '{key}'")
 
         path = self._root / key.path()
@@ -106,7 +101,7 @@ class AnalyticsStorage:
         log.debug(f"Saved {path}")
 
     def load_bin(self, key: AnalyticsKey) -> bytes:
-        if key.kind is not DataKind.BIN:
+        if key.kind is not FileFormat.BIN:
             raise ValueError(f"Expected BIN key for load, got '{key}'")
 
         path = self._root / key.path()

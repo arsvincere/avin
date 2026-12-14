@@ -1,26 +1,22 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from abc import ABC, abstractmethod
 
 from avin.domain.asset.loader import Loader
 from avin.domain.chart.chart import Chart
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.timeframe import TimeFrame
 
 
 class BaseAsset(ABC):
@@ -41,18 +37,22 @@ class BaseAsset(ABC):
         if not isinstance(other, BaseAsset):
             return NotImplemented
 
-        return self.provider is other.provider and self.iid == other.iid
+        return self.iid == other.iid
 
     def __hash__(self) -> int:
-        return hash((self.provider, self.iid))
-
-    @property
-    def provider(self) -> Provider:
-        return self._info.provider
+        return hash(self.iid)
 
     @property
     def iid(self) -> InstrumentId:
         return self._info.iid
+
+    @property
+    def symbol(self) -> Symbol:
+        return self._info.iid.symbol
+
+    @property
+    def provider(self) -> Provider:
+        return self._info.provider
 
     @property
     def exchange(self) -> Exchange:
@@ -79,8 +79,8 @@ class BaseAsset(ABC):
         return self._info.price_step
 
     @property
-    def quantity_step(self) -> Quantity:
-        return self._info.quantity_step
+    def qty_step(self) -> Quantity:
+        return self._info.qty_step
 
     @property
     def charts(self) -> dict[TimeFrame, Chart]:

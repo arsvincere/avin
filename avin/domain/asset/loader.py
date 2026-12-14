@@ -1,18 +1,13 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from typing import Protocol
 
 from avin.domain.chart.chart import Chart
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.footprint.tick import Tick
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.timeframe import TimeFrame
 
 
 class Loader(Protocol):

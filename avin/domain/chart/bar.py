@@ -1,20 +1,15 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from datetime import datetime as DateTime
 
 import msgspec
 
 from avin.domain.chart.bar_kind import BarKind
+from avin.domain.chrono.time import Time
 from avin.domain.market.price import Price
 from avin.domain.market.price_range import PriceRange
-from avin.domain.time.time import Time
 
 
 class Bar(msgspec.Struct, frozen=True):
@@ -55,23 +50,23 @@ class Bar(msgspec.Struct, frozen=True):
         return self.o == self.c
 
     def range(self) -> PriceRange:
-        low = Price(self.l)
-        high = Price(self.h)
+        low = Price.from_float(self.l)
+        high = Price.from_float(self.h)
         return PriceRange(low, high)
 
     def body(self) -> PriceRange:
-        low = Price(min(self.o, self.c))
-        high = Price(max(self.o, self.c))
+        low = Price.from_float(min(self.o, self.c))
+        high = Price.from_float(max(self.o, self.c))
         return PriceRange(low, high)
 
     def lower(self) -> PriceRange:
-        low = Price(self.l)
-        high = Price(min(self.o, self.c))
+        low = Price.from_float(self.l)
+        high = Price.from_float(min(self.o, self.c))
         return PriceRange(low, high)
 
     def upper(self) -> PriceRange:
-        low = Price(max(self.o, self.c))
-        high = Price(self.h)
+        low = Price.from_float(max(self.o, self.c))
+        high = Price.from_float(self.h)
         return PriceRange(low, high)
 
     @classmethod

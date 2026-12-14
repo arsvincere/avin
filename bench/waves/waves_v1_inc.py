@@ -3,8 +3,6 @@
 #  Инкрементальный вариант расчета волн Waves
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import csv
 import time
 from enum import IntEnum
@@ -15,14 +13,14 @@ import msgspec
 from avin import Asset
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
-from avin.domain.indicator.base_indicator import BaseIndicator
+from avin.domain.feature.base_indicator import BaseIndicator
 from avin.domain.market.price import Price
 from avin.domain.market.price_range import PriceRange
-from avin.domain.time.time import Time
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.timeframe import TimeFrame
+from avin.domain.chrono.time import Time
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
 
-IID = "BYBIT.PERPETUAL.BTCUSDT"
+SYMBOL = "BYBIT.PERPETUAL.BTCUSDT"
 TF = TimeFrame.M5
 FROM_TIME = "2025-01-01 00:00"
 TILL_TIME = "2026-01-01 00:00"
@@ -439,7 +437,7 @@ def print_result(row: dict[str, object], waves: Waves) -> None:
     print("-" * 40)
     print(f"created:   {row['created']}")
     print(f"comment:   {row['comment']}")
-    print(f"iid:       {row['iid']}")
+    print(f"symbol:    {row['symbol']}")
     print(f"tf:        {row['tf']}")
     print(f"range:     {row['begin']} -> {row['end']}")
     print(f"bars:      {row['bars']}")
@@ -469,12 +467,12 @@ def save_result(row: dict[str, object]) -> None:
 
 def main() -> None:
     t0 = time.perf_counter()
-    asset = Asset(IID)
+    asset = Asset(SYMBOL)
     tr = TimeRange(Time.from_str(FROM_TIME), Time.from_str(TILL_TIME))
     src_chart = asset.load_chart_range(TF, tr)
     t1 = time.perf_counter()
 
-    chart = Chart(asset.iid, TF)
+    chart = Chart(asset.symbol, TF)
     waves = Waves(chart)
     for bar in src_chart.bars:
         chart.add(bar)
@@ -483,7 +481,7 @@ def main() -> None:
     created_at = Time.now()
     row: dict[str, object] = {
         "created": created_at,
-        "iid": str(asset.iid),
+        "symbol": str(asset.symbol),
         "tf": str(chart.tf),
         "begin": tr.begin,
         "end": tr.end,

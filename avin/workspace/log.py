@@ -1,28 +1,12 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import logging
 import sys
 from logging.handlers import TimedRotatingFileHandler
 
 from avin.workspace.root import Workspace
-
-_LOGGER_NAME = "avin"
-
-_LEVEL_MAP: dict[str, int] = {
-    "off": logging.CRITICAL + 10,
-    "critical": logging.CRITICAL,
-    "error": logging.ERROR,
-    "warning": logging.WARNING,
-    "info": logging.INFO,
-    "debug": logging.DEBUG,
-}
 
 
 def setup_logging(workspace: Workspace) -> logging.Logger:
@@ -49,9 +33,10 @@ def setup_logging(workspace: Workspace) -> logging.Logger:
 
 
 def _setup_console(logger: logging.Logger, level: int) -> None:
-    console_formatter = logging.Formatter(
+    console_formatter = _ColorFormatter(
         "%(asctime)s [%(levelname)s] %(message)s",
         datefmt="%H:%M:%S",
+        use_color=sys.stdout.isatty(),
     )
 
     console_handler = logging.StreamHandler(sys.stdout)
@@ -81,3 +66,43 @@ def _setup_file(logger: logging.Logger, level: int, ws: Workspace) -> None:
     file_handler.setFormatter(file_formatter)
 
     logger.addHandler(file_handler)
+
+
+class _ColorFormatter(logging.Formatter):
+    def __init__(self, fmt: str, datefmt: str, *, use_color: bool) -> None:
+        super().__init__(fmt, datefmt=datefmt)
+        self._use_color = use_color
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        if not self._use_color:
+            return text
+
+        color = _COLORS.get(record.levelno)
+        if color is None:
+            return text
+
+        if record.levelno == logging.DEBUG:
+            return f"{color}{text}{_RESET}"
+
+        tag = f"[{record.levelname}]"
+        colored_tag = f"[{color}{record.levelname}{_RESET}]"
+        return text.replace(tag, colored_tag, 1)
+
+
+_LOGGER_NAME = "avin"
+_LEVEL_MAP: dict[str, int] = {
+    "critical": logging.CRITICAL,
+    "error": logging.ERROR,
+    "warning": logging.WARNING,
+    "info": logging.INFO,
+    "debug": logging.DEBUG,
+}
+_RESET = "\033[0m"
+_COLORS: dict[int, str] = {
+    logging.DEBUG: "\033[90m",  # серый
+    logging.INFO: "\033[32m",  # зелёный
+    logging.WARNING: "\033[33m",  # жёлтый
+    logging.ERROR: "\033[31m",  # красный
+    logging.CRITICAL: "\033[1;91m",  # ярко-красный жирный
+}

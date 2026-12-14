@@ -1,75 +1,63 @@
 # AVIN Architecture
 
 ```text
-avin        - public package interface (only re-exports)
+avin        - public package interface (re-exports only)
 
 app         - main CLI entry point, modular GUI applications, shared widgets
 
-tool        - autonomous headless trading tools: terminal, trader, tester, scanner
-runtime     - stateful execution layout: kernel, state, engines
+platform    - headless trading toolkit & online/offline nodes
+runtime     - stateful execution environment: host, kernel, state, engines
 service     - stateless internal operations and storage orchestration
 
-gateway     - historical market data, broker and crypto exchange adapters
 storage     - persistence backends, storage layout and data access
+transport   - broker/exchange ports, historical market data providers
 workspace   - workspace dirs, configuration, secrets and logging
 
-indicator   - custom technical & quantitative indicators
-domain      - pure market and trading models, commands and events
-core        - foundational primitives: message bus, data structures, math, formatting
+feature     - custom market models, factors, metrics, TA indicators
+domain      - pure market and trading models, commands, events, contracts
+core        - foundational primitives: bus, cache, id, math, formats
 ```
 
 # Dependency rules
 
-## Simplified hierarchy
-
 ```text
 avin
-↓
+ 
 app
-↓
-tool
-↓
+ 
+platform
+ 
 runtime
-↓
+ 
 service
-↓
-workspace / storage / gateway
-↓
-indicator
-↓
+ 
+workspace | transport | storage
+ 
+feature
+ 
 domain
-↓
+ 
 core
 ```
 
-## Permissible dependency directions
+# Flows
 
 ```text
-avin        -> any
+User commands   Inbox   Kernel   Bus   Engine   State   Port     net
 
-app         -> core domain indicator tool
-
-tool        -> core domain indicator runtime
-runtime     -> core domain indicator service
-service     -> core domain indicator workspace storage gateway
-
-gateway     -> core domain
-storage     -> core domain
-workspace   -> core domain
-
-indicator   -> core domain
-domain      -> core
-core        ->
+Market events   Port    Kernel   Bus   Engine   State   Outbox   app
 ```
 
 # Asset
 
 ```text
-InstrumentId                - identity (Exchange + Category + Ticker)
-↓
-InstrumentInfo              - venue and reference data
-↓
-Share Perpetual Spot ...    - concrete types, mutable runtime container for loaded data
-↓
-AnyAsset                    - union for all tradable instrument kind
+Symbol                - exchange listing key 'Exchange.Category.Ticker'
+                       paired with Venue in orders, fills, and positions
+InstrumentId          - provider-scoped identity 'Provider:Symbol'
+                       needed because market data and specs differ by provider
+InstrumentInfo        - InstrumentId + reference metadata: name, currency,
+                       price/quantity steps, and raw provider payload
+Spot, Perpetual, ...  - concrete asset types, mutable runtime containers
+                       for loaded market data (charts, ticks, etc.)
+AnyAsset              - type union of all tradable asset classes
 ```

@@ -1,20 +1,15 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import math
 from bisect import bisect_left
 from collections.abc import Iterator, Sequence
 
 from avin.domain.chart.bar import Bar
-from avin.domain.time.time_range import TimeRange
-from avin.domain.time.timeframe import TimeFrame
-from avin.domain.time.year import Year
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.chrono.year import Year
 
 
 class BarPack:

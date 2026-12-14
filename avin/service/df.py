@@ -1,20 +1,15 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-from __future__ import annotations
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Iterable
 
 import polars as pl
 
 from avin.domain.chart.bar import Bar
+from avin.domain.chrono.time import Time
 from avin.domain.footprint.tick import Tick
 from avin.domain.market.side import Side
-from avin.domain.time.time import Time
 
 
 class DfMapper:

@@ -1,21 +1,12 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from __future__ import annotations
-
-from collections.abc import Callable
-
-from avin.domain.account.account import Account
-from avin.domain.asset.any import AnyAsset
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.runtime.state.account import AccountState
 from avin.runtime.state.asset import AssetState
-
-type AssetEvictCallback = Callable[[InstrumentId, AnyAsset], None]
+from avin.runtime.state.feature import FeatureState
+from avin.runtime.state.port import PortState
+from avin.runtime.state.subscription import SubscriptionState
 
 
 class State:
@@ -23,34 +14,36 @@ class State:
         self,
         *,
         max_assets: int | None = None,
-        account: Account | None = None,
-        on_asset_evict: AssetEvictCallback | None = None,
     ) -> None:
-        self._account = AccountState(account)
-        self._asset = AssetState(
-            max_assets=max_assets,
-            on_evict=on_asset_evict,
-            can_evict=self._can_evict_asset,
-        )
-
-    @property
-    def account(self) -> AccountState:
-        return self._account
+        self._asset_state = AssetState(max_assets=max_assets)
+        self._feature_state = FeatureState()
+        self._subscription_state = SubscriptionState()
+        self._account_state = AccountState()
+        self._port_state = PortState()
 
     @property
     def asset(self) -> AssetState:
-        return self._asset
+        return self._asset_state
+
+    @property
+    def feature(self) -> FeatureState:
+        return self._feature_state
+
+    @property
+    def subscription(self) -> SubscriptionState:
+        return self._subscription_state
+
+    @property
+    def account(self) -> AccountState:
+        return self._account_state
+
+    @property
+    def port(self) -> PortState:
+        return self._port_state
 
     def clear(self) -> None:
-        self._asset.clear()
-        self._account.clear()
-
-    def _can_evict_asset(
-        self,
-        iid: InstrumentId,
-        _asset: AnyAsset,
-    ) -> bool:
-        pos = self._account.position(iid)
-        orders = self._account.orders_for(iid)
-
-        return pos is None and not orders
+        self._port_state.clear()
+        self._account_state.clear()
+        self._subscription_state.clear()
+        self._feature_state.clear()
+        self._asset_state.clear()
