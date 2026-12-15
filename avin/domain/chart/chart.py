@@ -11,9 +11,10 @@ import enum
 import weakref
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterator, Sequence
+from types import MethodType
 
 from avin.domain.chart.bar import Bar
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.indicator.protocol import ChartIndicator
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker
@@ -250,7 +251,8 @@ class Chart:
 
 
 def _make_weak[T: Callable[..., None]](callback: T) -> weakref.ref[T]:
-    if hasattr(callback, "__self__"):
-        return weakref.WeakMethod(callback)
-
-    return weakref.ref(callback)
+    match callback:
+        case MethodType():
+            return weakref.WeakMethod(callback)  # type: ignore[return-value]
+        case _:
+            return weakref.ref(callback)

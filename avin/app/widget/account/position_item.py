@@ -23,7 +23,7 @@ class PositionItem(QTreeWidgetItem):
                 str(position.dir),
                 str(position.qty),
                 str(position.avg_price),
-                str(position.val),
+                str(position.amount),
             ]
         )
         self._position = position

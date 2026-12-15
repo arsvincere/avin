@@ -38,7 +38,7 @@ def test_creation_and_properties() -> None:
     assert info.name == "Bitcoin"
     assert info.currency == "USDT"
     assert info.price_step == Price(0.1)
-    assert info.quantity_step == Quantity(0.001)
+    assert info.qty_step == Quantity(0.001)
     assert info.raw_info == {"symbol": "BTCUSDT", "symbolId": 5}
     assert str(info) == "BYBIT.PERPETUAL.BTCUSDT"
 
@@ -50,7 +50,7 @@ def test_default_raw_info_and_immutability() -> None:
         name="Ethereum",
         currency="USDT",
         price_step=Price(0.01),
-        quantity_step=Quantity(0.01),
+        qty_step=Quantity(0.01),
     )
 
     assert info.raw_info == {}
@@ -89,7 +89,7 @@ def test_round_price_avoids_float_artifacts() -> None:
 )
 def test_round_quantity_bybit(raw_qty: float, expected_qty: float) -> None:
     btc = make_perp_info()
-    assert btc.round_quantity(Quantity(raw_qty)) == Quantity(expected_qty)
+    assert btc.round_qty(Quantity(raw_qty)) == Quantity(expected_qty)
 
 
 @pytest.mark.parametrize(
@@ -102,7 +102,7 @@ def test_round_quantity_bybit(raw_qty: float, expected_qty: float) -> None:
 )
 def test_round_quantity_moex_lot(raw_qty: float, expected_qty: float) -> None:
     sber = make_share_info()
-    assert sber.round_quantity(Quantity(raw_qty)) == Quantity(expected_qty)
+    assert sber.round_qty(Quantity(raw_qty)) == Quantity(expected_qty)
 
 
 def test_msgspec_json_roundtrip() -> None:
@@ -124,7 +124,7 @@ def test_msgspec_json_roundtrip() -> None:
         ({"currency": ""}, "currency cannot be empty"),
         ({"price_step": Price(0.0)}, "'price_step' must be > 0"),
         ({"price_step": Price(-0.1)}, "'price_step' must be > 0"),
-        ({"quantity_step": Quantity(0.0)}, "'quantity_step' must be > 0"),
+        ({"qty_step": Quantity(0.0)}, "'qty_step' must be > 0"),
     ],
 )
 def test_validation_errors(
@@ -137,7 +137,7 @@ def test_validation_errors(
         "name": "Bitcoin",
         "currency": "USDT",
         "price_step": Price(0.1),
-        "quantity_step": Quantity(0.001),
+        "qty_step": Quantity(0.001),
         "raw_info": {},
     }
     base.update(kwargs_override)

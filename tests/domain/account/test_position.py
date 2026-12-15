@@ -22,7 +22,7 @@ from tests._factories.order import make_fill
 def test_position_init_and_invariants() -> None:
     iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
     pos = make_position(iid, qty=2.0, avg_price=50000.0)
-    assert pos.val == Amount(100000.0)
+    assert pos.amount == Amount(100000.0)
 
     with pytest.raises(ValueError, match="must be positive"):
         Position(

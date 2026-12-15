@@ -17,4 +17,4 @@ class TradableAsset(BaseAsset):
         return self._info.round_price(price)
 
     def round_quantity(self, quantity: Quantity) -> Quantity:
-        return self._info.round_quantity(quantity)
+        return self._info.round_qty(quantity)

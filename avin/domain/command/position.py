@@ -5,19 +5,22 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
+from avin.core.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.market.venue import Venue
 
 
 class ClosePosition(msgspec.Struct, frozen=True):
+    venue: Venue
+    account_id: Id
     iid: InstrumentId
 
 
 class CloseAllPositions(msgspec.Struct, frozen=True):
-    pass
+    venue: Venue
+    account_id: Id
 
 
 type PositionCommand = ClosePosition | CloseAllPositions

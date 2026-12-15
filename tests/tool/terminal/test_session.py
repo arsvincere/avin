@@ -14,11 +14,11 @@ from typing import Any, cast
 import pytest
 from avin.core.bus import Bus
 from avin.domain.command.chart import SelectTimeFrame
-from avin.domain.command.instrument import SelectAsset, SelectWatchlist
+from avin.domain.command.instrument import LoadAsset, LoadWatchlist
 from avin.domain.event.account import AccountChanged
 from avin.domain.event.chart import ChartChanged
-from avin.domain.event.instrument import AssetChanged, WatchlistChanged
-from avin.domain.event.session import VenueChanged
+from avin.domain.event.instrument import AssetLoaded, WatchlistLoaded
+from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue
 from avin.domain.time.time import HOUR, Time
 from avin.domain.time.timeframe import TimeFrame
@@ -139,13 +139,13 @@ async def test_terminal_session_build_properties_and_activate(
         session.set_tick_days(-1)
 
     # События при activate_current()
-    wl_ev: list[WatchlistChanged] = []
+    wl_ev: list[WatchlistLoaded] = []
     acc_ev: list[AccountChanged] = []
-    asset_ev: list[AssetChanged] = []
+    asset_ev: list[AssetLoaded] = []
     chart_ev: list[ChartChanged] = []
-    bus.subscribe(WatchlistChanged, wl_ev.append)
+    bus.subscribe(WatchlistLoaded, wl_ev.append)
     bus.subscribe(AccountChanged, acc_ev.append)
-    bus.subscribe(AssetChanged, asset_ev.append)
+    bus.subscribe(AssetLoaded, asset_ev.append)
     bus.subscribe(ChartChanged, chart_ev.append)
 
     session.activate_current()
@@ -228,17 +228,17 @@ async def test_terminal_session_commands_and_empty_watchlist(
 
     # SelectWatchlist("main") загружает список и выбирает первый
     # инструмент (BTCUSDT)
-    bus.send(SelectWatchlist("main"))
+    bus.send(LoadWatchlist("main"))
     await _drain(tasks)
     assert session.iid == btc.iid
 
     # Повторный выбор того же watchlist, asset или tf — no-op
-    bus.send(SelectWatchlist("main"))
-    bus.send(SelectAsset(btc.iid))
+    bus.send(LoadWatchlist("main"))
+    bus.send(LoadAsset(btc.iid))
     bus.send(SelectTimeFrame(TimeFrame.M5))
 
     # Выбор второго инструмента (ETHUSDT) и другого таймфрейма (1H)
-    bus.send(SelectAsset(eth.iid))
+    bus.send(LoadAsset(eth.iid))
     await _drain(tasks)
     assert session.iid == eth.iid
 
@@ -247,7 +247,7 @@ async def test_terminal_session_commands_and_empty_watchlist(
     assert session.tf is TimeFrame.H1
 
     # Переключение обратно на уже закэшированные в State актив и график
-    bus.send(SelectAsset(btc.iid))
+    bus.send(LoadAsset(btc.iid))
     assert session.iid == btc.iid
     bus.send(SelectTimeFrame(TimeFrame.M5))
     assert session.tf is TimeFrame.M5
@@ -259,6 +259,6 @@ async def test_terminal_session_commands_and_empty_watchlist(
     assert session.tf is TimeFrame.H4
 
     # Переключение на пустой watchlist сбрасывает iid в None
-    bus.send(SelectWatchlist("empty"))
+    bus.send(LoadWatchlist("empty"))
     assert session.iid is None
     assert make_iid("BYBIT.PERPETUAL.BTCUSDT") != session.iid

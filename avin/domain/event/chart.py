@@ -5,33 +5,36 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 
 import msgspec
 
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
+from avin.domain.market.venue import Venue
 
 
-class ChartChanged(msgspec.Struct, frozen=True):
+class ChartLoaded(msgspec.Struct, frozen=True):
+    venue: Venue
     chart: Chart
 
 
+class ChartBackFilled(msgspec.Struct, frozen=True):
+    venue: Venue
+    chart: Chart
+    bars: Sequence[Bar]
+
+
 class ChartNewBar(msgspec.Struct, frozen=True):
+    venue: Venue
     chart: Chart
     bar: Bar
 
 
 class ChartUpdBar(msgspec.Struct, frozen=True):
+    venue: Venue
     chart: Chart
     bar: Bar
 
 
-class ChartBackFilled(msgspec.Struct, frozen=True):
-    chart: Chart
-    bars: Sequence[Bar]
-
-
-type ChartEvent = ChartChanged | ChartNewBar | ChartUpdBar | ChartBackFilled
+type ChartEvent = ChartLoaded | ChartBackFilled | ChartNewBar | ChartUpdBar

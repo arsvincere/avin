@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 from avin.domain.asset.perpetual import Perpetual
-from avin.domain.event.instrument import AssetChanged, WatchlistChanged
+from avin.domain.event.instrument import AssetLoaded, WatchlistLoaded
 from tests._factories.instrument import make_perp_info, make_watchlist
 
 
@@ -17,8 +17,8 @@ def test_instrument_events_creation_and_immutability() -> None:
     wl = make_watchlist()
     asset = Perpetual(make_perp_info())
 
-    ev_wl = WatchlistChanged(watchlist=wl)
-    ev_asset = AssetChanged(asset=asset)
+    ev_wl = WatchlistLoaded(watchlist=wl)
+    ev_asset = AssetLoaded(asset=asset)
 
     assert ev_wl.watchlist is wl
     assert ev_asset.asset is asset

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import msgspec
 
+from avin.core.id import Id
 from avin.core.math import FLOAT_TOLERANCE, is_zero
-from avin.domain.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
@@ -160,6 +160,6 @@ def _avg_price(fills: list[Fill]) -> Price:
     if is_zero(total_qty):
         raise ValueError("Total trade fill quantity cannot be zero")
 
-    total_val = sum(f.val.value for f in fills)
+    total_val = sum(f.amount.value for f in fills)
 
     return Price(total_val / total_qty)

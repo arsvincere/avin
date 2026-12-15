@@ -5,29 +5,25 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Any
 
-from avin.domain.account.position import Position
+from avin.domain.account.account import Account
 from avin.domain.chart.bar import Bar
-from avin.domain.command.market import (
+from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,
     UnsubTicks,
 )
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.event.protocol import EventSink
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.money import Money
 from avin.domain.market.venue import Venue
-from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.gate.exec import BybitExec
@@ -127,6 +123,10 @@ class BybitGateway:
 
     # ── ExecGate ────────────────────────────────────────────────────────────
 
+    async def sync_all_accounts(self) -> tuple[Account, ...]: ...  # TODO: me
+
+    async def sync_account(self, account_id) -> Account: ...  # TODO: me
+
     async def post_order(self, cmd: PostOrder) -> None:
         await self._require_exec().post_order(cmd)
 
@@ -135,15 +135,6 @@ class BybitGateway:
 
     async def cancel_order(self, cmd: CancelOrder) -> None:
         await self._require_exec().cancel_order(cmd)
-
-    async def fetch_balances(self) -> list[Money]:
-        return await self._require_exec().fetch_balances()
-
-    async def fetch_open_orders(self) -> list[AnyOrder]:
-        return await self._require_exec().fetch_open_orders()
-
-    async def fetch_positions(self) -> list[Position]:
-        return await self._require_exec().fetch_positions()
 
     # ── Internal ────────────────────────────────────────────────────────────
 

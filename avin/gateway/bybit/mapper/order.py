@@ -20,7 +20,7 @@ from avin.domain.event.order import (
     OrderPosted,
     OrderRejected,
 )
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId

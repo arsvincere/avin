@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.toolbar import WatchlistToolBar
 from avin.app.widget.watchlist.tree import WatchlistTree
-from avin.domain.event.instrument import WatchlistChanged
+from avin.domain.event.instrument import WatchlistLoaded
 from avin.domain.instrument.watchlist import Watchlist
 
 
@@ -46,7 +46,7 @@ class WatchlistWidget(QWidget):
         layout.add_widget(self._tree)
 
     def _subscribe_events(self) -> None:
-        self._ui.bus.subscribe(WatchlistChanged, self._on_watchlist_changed)
+        self._ui.bus.subscribe(WatchlistLoaded, self._on_watchlist_changed)
 
-    def _on_watchlist_changed(self, event: WatchlistChanged) -> None:
+    def _on_watchlist_changed(self, event: WatchlistLoaded) -> None:
         self.set_current(event.watchlist)

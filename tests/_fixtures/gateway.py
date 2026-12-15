@@ -12,7 +12,7 @@ from collections.abc import Sequence
 import pytest
 from avin.domain.account.position import Position
 from avin.domain.chart.bar import Bar
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,

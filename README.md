@@ -4,9 +4,12 @@
 
 # AVIN — Data. Research. Execution.
 
-> Understand the market before trading it.
+Open source analytical trading platform.
 
-Analytical trading platform.
+Applications:
+* Data  — historical market data management.
+* Lab   — market research and strategy development.
+* Live  — discretionary and algorithmic trading workstation.
 
 ## Status
 

@@ -16,7 +16,7 @@ from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu, QToolBar, QToolButton, QWidget
 
 from avin.app.ui_context import UiContext
-from avin.domain.command.instrument import SelectWatchlist
+from avin.domain.command.instrument import LoadWatchlist
 
 
 class WatchlistToolBar(QToolBar):
@@ -73,4 +73,4 @@ class WatchlistToolBar(QToolBar):
         if name == self._current_name:
             return
 
-        self._ui.sink.send_command(SelectWatchlist(name))
+        self._ui.sink.send_command(LoadWatchlist(name))

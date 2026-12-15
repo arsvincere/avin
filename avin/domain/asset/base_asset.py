@@ -79,8 +79,8 @@ class BaseAsset(ABC):
         return self._info.price_step
 
     @property
-    def quantity_step(self) -> Quantity:
-        return self._info.quantity_step
+    def qty_step(self) -> Quantity:
+        return self._info.qty_step
 
     @property
     def charts(self) -> dict[TimeFrame, Chart]:

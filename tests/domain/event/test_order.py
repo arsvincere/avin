@@ -16,7 +16,7 @@ from avin.domain.event.order import (
     OrderPosted,
     OrderRejected,
 )
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from tests._factories.order import make_fill

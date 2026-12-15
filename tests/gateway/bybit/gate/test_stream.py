@@ -10,14 +10,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,
     UnsubTicks,
 )
 from avin.domain.data.provider import Provider
-from avin.domain.event.market import BarEvent, TickEvent
+from avin.domain.event.stream import BarEvent, TickEvent
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.gate.stream import BybitStream

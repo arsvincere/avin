@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import pytest
 from avin.core.bus import Bus
-from avin.domain.id import Id
+from avin.core.id import Id
 
 
 @dataclass(frozen=True)

@@ -5,20 +5,22 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.asset.any import AnyAsset
 from avin.domain.instrument.watchlist import Watchlist
 
 
-class WatchlistChanged(msgspec.Struct, frozen=True):
+class UserWatchlistsLoaded(msgspec.Struct, frozen=True):
+    names: list[str]
+
+
+class WatchlistLoaded(msgspec.Struct, frozen=True):
     watchlist: Watchlist
 
 
-class AssetChanged(msgspec.Struct, frozen=True):
+class AssetLoaded(msgspec.Struct, frozen=True):
     asset: AnyAsset
 
 
-type InstrumentEvent = WatchlistChanged | AssetChanged
+type InstrumentEvent = UserWatchlistsLoaded | WatchlistLoaded | AssetLoaded

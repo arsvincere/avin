@@ -5,39 +5,43 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 
 
 class SubBars(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
 
-    def key(self) -> tuple[InstrumentId, TimeFrame]:
-        return (self.iid, self.tf)
+    def key(self) -> tuple[Venue, InstrumentId, TimeFrame]:
+        return (self.venue, self.iid, self.tf)
 
 
 class UnsubBars(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
 
-    def key(self) -> tuple[InstrumentId, TimeFrame]:
-        return (self.iid, self.tf)
+    def key(self) -> tuple[Venue, InstrumentId, TimeFrame]:
+        return (self.venue, self.iid, self.tf)
 
 
 class SubTicks(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
 
 
 class UnsubTicks(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
 
 
-class SubscribeBook(msgspec.Struct, frozen=True):
+class SubBook(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
     depth: int
 
@@ -46,15 +50,11 @@ class SubscribeBook(msgspec.Struct, frozen=True):
             raise ValueError(f"Book depth must be positive, got {self.depth}")
 
 
-class UnsubscribeBook(msgspec.Struct, frozen=True):
+class UnsubBook(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
 
 
-type MarketCommand = (
-    SubBars
-    | UnsubBars
-    | SubTicks
-    | UnsubTicks
-    | SubscribeBook
-    | UnsubscribeBook
+type StreamCommand = (
+    SubBars | UnsubBars | SubTicks | UnsubTicks | SubBook | UnsubBook
 )

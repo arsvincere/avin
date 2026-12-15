@@ -5,28 +5,24 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Protocol
 
-from avin.domain.account.position import Position
+from avin.domain.account.account import Account
 from avin.domain.chart.bar import Bar
-from avin.domain.command.market import (
+from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,
     UnsubTicks,
 )
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
-from avin.domain.market.money import Money
 from avin.domain.market.venue import Venue
-from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 
@@ -97,17 +93,15 @@ class ExecGate(BaseGate, Protocol):
     @property
     def venue(self) -> Venue: ...
 
+    async def sync_all_accounts(self) -> tuple[Account, ...]: ...
+
+    async def sync_account(self, account_id) -> Account: ...
+
     async def post_order(self, cmd: PostOrder) -> None: ...
 
     async def amend_order(self, cmd: AmendOrder) -> None: ...
 
     async def cancel_order(self, cmd: CancelOrder) -> None: ...
-
-    async def fetch_balances(self) -> list[Money]: ...
-
-    async def fetch_open_orders(self) -> list[AnyOrder]: ...
-
-    async def fetch_positions(self) -> list[Position]: ...
 
 
 class Gateway(HistoryGate, StreamGate, ExecGate, Protocol): ...

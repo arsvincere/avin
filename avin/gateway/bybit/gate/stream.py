@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
 
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,

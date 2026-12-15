@@ -6,7 +6,7 @@
 # ────────────────────────────────────────────────────────────────────────────
 
 set shell := ["bash", "-uc"]
-python_version := "3.13"
+python_version := "3.14"
 venv := ".venv"
 
 # List of all commands
@@ -56,7 +56,7 @@ install-dev: venv cache
     mkdir -p .cache
     uv sync --group dev --inexact
     just tbank
-    just get-stubs
+    just gen-stubs
 
 # Check development environment
 [group('Prepare')]
@@ -159,11 +159,13 @@ clean:
     rm -rf .mypy_cache
     rm -rf .pytest_cache
     rm -rf .ruff_cache
-    rm -rf avin.zip
-    rm -rf coverage.xml
-    rm -rf htmlcov
     rm -rf build
+    rm -rf coverage.xml
     rm -rf dist
+    rm -rf htmlcov
+    rm -rf tmp/avin.zip
+    rm -rf tmp/cov.txt
+    rm -rf tmp/pre.txt
 
 # Remove caches and .venv
 [group('Project')]

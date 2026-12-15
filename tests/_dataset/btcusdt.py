@@ -32,7 +32,7 @@ PERPETUAL_INFO = InstrumentInfo(
     name="BTCUSDT Perpetual",
     currency="USDT",
     price_step=Price(0.1),
-    quantity_step=Quantity(0.001),
+    qty_step=Quantity(0.001),
     raw_info={"symbol": "BTCUSDT"},
 )
 
@@ -42,7 +42,7 @@ SPOT_INFO = InstrumentInfo(
     name="BTCUSDT Spot",
     currency="USDT",
     price_step=Price(0.01),
-    quantity_step=Quantity(0.00001),
+    qty_step=Quantity(0.00001),
     raw_info={"symbol": "BTCUSDT"},
 )
 

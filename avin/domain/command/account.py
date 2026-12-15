@@ -5,35 +5,36 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
+from avin.domain.account.account import Account
+from avin.domain.market.venue import Venue
 
-class SelectAccount(msgspec.Struct, frozen=True):
-    name: str
 
-    def __post_init__(self) -> None:
-        if not self.name.strip():
-            raise ValueError("Account name cannot be empty")
+class SyncAllAccounts(msgspec.Struct, frozen=True):
+    venue: Venue
 
 
 class SyncAccount(msgspec.Struct, frozen=True):
-    pass
+    venue: Venue
+    account: Account
 
 
 class SyncBalances(msgspec.Struct, frozen=True):
-    pass
+    venue: Venue
+    account: Account
 
 
 class SyncOrders(msgspec.Struct, frozen=True):
-    pass
+    venue: Venue
+    account: Account
 
 
 class SyncPositions(msgspec.Struct, frozen=True):
-    pass
+    venue: Venue
+    account: Account
 
 
 type AccountCommand = (
-    SelectAccount | SyncAccount | SyncBalances | SyncOrders | SyncPositions
+    SyncAllAccounts | SyncAccount | SyncBalances | SyncOrders | SyncPositions
 )

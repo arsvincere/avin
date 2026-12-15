@@ -18,13 +18,13 @@ from avin.domain.asset.perpetual import Perpetual
 from avin.domain.asset.spot import Spot
 from avin.domain.chart.chart import BarAddResult, Chart
 from avin.domain.command.chart import BackFillBars
-from avin.domain.command.market import SubBars, UnsubBars
+from avin.domain.command.stream import SubBars, UnsubBars
 from avin.domain.event.chart import (
     ChartBackFilled,
     ChartNewBar,
     ChartUpdBar,
 )
-from avin.domain.event.market import BarEvent
+from avin.domain.event.stream import BarEvent
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.time.time import Time

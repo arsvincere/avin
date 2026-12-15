@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import msgspec
 import pytest
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -31,7 +31,7 @@ def test_init_and_val() -> None:
         ext_id="exec-1",
     )
 
-    assert fill.val == Amount(250.0)
+    assert fill.amount == Amount(250.0)
     assert fill.commission == Amount(0.25)
     assert fill.side is Side.BUY
     assert fill.order_id == oid
@@ -49,7 +49,7 @@ def test_zero_qty_raises_and_rebate_allowed() -> None:
         commission=-0.15,
         ext_id="exec-2",
     )
-    assert rebate_fill.val == Amount(50.0)
+    assert rebate_fill.amount == Amount(50.0)
     assert rebate_fill.commission == Amount(-0.15)
 
 

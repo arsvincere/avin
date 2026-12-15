@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 from avin.domain.chart.bar import Bar
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,

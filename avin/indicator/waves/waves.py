@@ -97,7 +97,7 @@ import msgspec
 
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.indicator.factory import ChartIndicatorFactory
 from avin.domain.indicator.kind import IndicatorKind
 from avin.domain.indicator.protocol import ChartIndicator
@@ -108,7 +108,6 @@ from avin.indicator.waves.trend import Trend
 from avin.indicator.waves.trend_kind import TrendKind
 
 R0, R1, R2, R3, R4 = Rank.R0, Rank.R1, Rank.R2, Rank.R3, Rank.R4
-_RANKS: tuple[Rank, ...] = (R0, R1, R2, R3, R4)
 MIN, MAX = ExtremumKind.MIN, ExtremumKind.MAX
 
 
@@ -312,6 +311,7 @@ class Waves:
             self._cum_val[e1.idx - 1] if e1.idx > 0 else 0.0
         )
         kind = TrendKind.BULL if e1.price < e2.price else TrendKind.BEAR
+
         return Trend(
             begin=e1,
             end=e2,
@@ -326,3 +326,6 @@ class Waves:
 
     def _on_backfill(self, chart: Chart, bars: Sequence[Bar]) -> None:
         self._recalculate(chart)
+
+
+_RANKS: tuple[Rank, ...] = (R0, R1, R2, R3, R4)

@@ -14,7 +14,7 @@ import pytest
 from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.event.order import FillEvent, OrderFilled
 from avin.domain.event.position import PositionClosed
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money

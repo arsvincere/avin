@@ -47,7 +47,7 @@ from avin.domain.event.position import (
     PositionOpened,
     PositionUpdated,
 )
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.direction import Direction

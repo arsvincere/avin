@@ -27,7 +27,7 @@ def make_perp_info(
     name: str | None = None,
     currency: str = "USDT",
     price_step: float = 0.1,
-    quantity_step: float = 0.001,
+    qty_step: float = 0.001,
     raw_info: dict[str, Any] | None = None,
 ) -> InstrumentInfo:
     iid = make_iid(f"BYBIT.PERPETUAL.{ticker}")
@@ -37,7 +37,7 @@ def make_perp_info(
         name=name or f"{ticker} Perpetual",
         currency=currency,
         price_step=Price(price_step),
-        quantity_step=Quantity(quantity_step),
+        qty_step=Quantity(qty_step),
         raw_info=raw_info if raw_info is not None else {"symbol": ticker},
     )
 
@@ -48,7 +48,7 @@ def make_spot_info(
     name: str | None = None,
     currency: str = "USDT",
     price_step: float = 0.01,
-    quantity_step: float = 0.00001,
+    qty_step: float = 0.00001,
     raw_info: dict[str, Any] | None = None,
 ) -> InstrumentInfo:
     iid = make_iid(f"BYBIT.SPOT.{ticker}")
@@ -58,7 +58,7 @@ def make_spot_info(
         name=name or f"{ticker} Spot",
         currency=currency,
         price_step=Price(price_step),
-        quantity_step=Quantity(quantity_step),
+        qty_step=Quantity(qty_step),
         raw_info=raw_info if raw_info is not None else {"symbol": ticker},
     )
 
@@ -69,7 +69,7 @@ def make_share_info(
     name: str = "Сбер Банк",
     currency: str = "RUB",
     price_step: float = 0.01,
-    quantity_step: float = 10.0,
+    qty_step: float = 10.0,
     raw_info: dict[str, Any] | None = None,
 ) -> InstrumentInfo:
     iid = make_iid(f"MOEX.SHARE.{ticker}")
@@ -79,7 +79,7 @@ def make_share_info(
         name=name,
         currency=currency,
         price_step=Price(price_step),
-        quantity_step=Quantity(quantity_step),
+        qty_step=Quantity(qty_step),
         raw_info=raw_info if raw_info is not None else {"ticker": ticker},
     )
 

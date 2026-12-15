@@ -5,80 +5,91 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
-from avin.core.math import FLOAT_TOLERANCE, is_zero
+from avin.core.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
+from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 
 
 class Position(msgspec.Struct, frozen=True):
+    venue: Venue
+    account_id: Id
     iid: InstrumentId
     dir: Direction
     qty: Quantity
     avg_price: Price
 
     def __post_init__(self) -> None:
-        if self.qty.value <= FLOAT_TOLERANCE:
-            raise ValueError(
-                f"Position quantity must be positive, got {self.qty.value}"
-            )
+        if self.qty == Quantity.ZERO:
+            raise ValueError(f"Position quantity must be > 0, got {self.qty}")
 
     @property
-    def val(self) -> Amount:
-        return Amount(self.qty.value * self.avg_price.value)
+    def amount(self) -> Amount:
+        return self.qty * self.avg_price
 
     def unrealized_pnl(self, price: Price) -> Amount:
-        diff = (price.value - self.avg_price.value) * self.dir
-        return Amount(diff * self.qty.value)
+        diff = price - self.avg_price
+        return diff * self.qty * int(self.dir)
 
     def pnl_percent(self, price: Price) -> float:
-        entry_val = self.val.value
-        if is_zero(entry_val):
+        entry_val = self.amount
+        if entry_val.is_zero:
             return 0.0
 
-        return (self.unrealized_pnl(price).value / entry_val) * 100.0
+        return (self.unrealized_pnl(price) / entry_val) * 100.0
 
     def apply_fill(self, fill: Fill) -> Position | None:
-        if fill.side is self.dir.entry_side:
-            new_qty = self.qty.value + fill.qty.value
-            new_val = self.val.value + fill.val.value
-            return Position(
-                iid=self.iid,
-                dir=self.dir,
-                qty=Quantity(new_qty),
-                avg_price=Price(new_val / new_qty),
+        if fill.venue is not self.venue:
+            raise ValueError(
+                f"Fill venue {fill.venue} does not match "
+                f"position venue {self.venue}"
             )
 
-        diff = self.qty.value - fill.qty.value
-        if is_zero(diff):
+        if fill.account_id != self.account_id:
+            raise ValueError(
+                f"Fill account id {fill.account_id} does not match "
+                f"position account id {self.account_id}"
+            )
+
+        if fill.iid != self.iid:
+            raise ValueError(
+                f"Fill iid {fill.iid} does not match position iid {self.iid}"
+            )
+
+        if fill.side is self.dir.entry_side:
+            new_qty = self.qty + fill.qty
+            new_amount = self.amount + fill.amount
+            return msgspec.structs.replace(
+                self,
+                qty=new_qty,
+                avg_price=new_amount / new_qty,
+            )
+
+        if fill.qty == self.qty:
             return None
 
-        if diff > 0.0:
-            return Position(
-                iid=self.iid,
-                dir=self.dir,
-                qty=Quantity(diff),
-                avg_price=self.avg_price,
-            )
+        if fill.qty < self.qty:
+            return msgspec.structs.replace(self, qty=self.qty - fill.qty)
 
-        return Position(
-            iid=self.iid,
+        return msgspec.structs.replace(
+            self,
             dir=self.dir.opposite,
-            qty=Quantity(-diff),
+            qty=fill.qty - self.qty,
             avg_price=fill.price,
         )
 
     @classmethod
-    def from_fill(cls, iid: InstrumentId, fill: Fill) -> Position:
+    def from_fill(cls, fill: Fill) -> Position:
         return cls(
-            iid=iid,
+            venue=fill.venue,
+            account_id=fill.account_id,
+            iid=fill.iid,
             dir=Direction.from_side(fill.side),
             qty=fill.qty,
             avg_price=fill.price,

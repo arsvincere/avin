@@ -5,34 +5,36 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
+from typing import Self
 
-from avin.core.math import FLOAT_TOLERANCE
-from avin.domain.id import Id
+import msgspec
+
+from avin.core.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
+from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order_status import OrderStatus
 
 
-class BaseOrder:
+class BaseOrder(msgspec.Struct, frozen=True):
     id: Id
+    venue: Venue
+    account_id: Id
     iid: InstrumentId
     side: Side
     qty: Quantity
     reduce_only: bool
-    fills: list[Fill]
-    ext_id: str | None
+    fills: tuple[Fill, ...]
     status: OrderStatus
+    ext_id: str | None
 
     def __post_init__(self) -> None:
-        if self.qty.value <= FLOAT_TOLERANCE:
-            raise ValueError(
-                f"Order quantity must be positive, got {self.qty.value}"
-            )
+        if self.qty == Quantity.ZERO:
+            raise ValueError(f"Order quantity must be > 0, got {self.qty}")
 
     @property
     def is_open(self) -> bool:
@@ -44,15 +46,14 @@ class BaseOrder:
 
     @property
     def filled_qty(self) -> Quantity:
-        total = sum(f.qty.value for f in self.fills)
-        return Quantity(total)
+        return sum((f.qty for f in self.fills), Quantity.ZERO)
 
     @property
     def leaves_qty(self) -> Quantity:
         if self.status.is_closed:
-            return Quantity(0.0)
-        filled = self.filled_qty.value
-        return Quantity(max(0.0, self.qty.value - filled))
+            return Quantity.ZERO
+
+        return self.qty - self.filled_qty
 
     @property
     def avg_price(self) -> Price | None:
@@ -60,52 +61,83 @@ class BaseOrder:
         if qty.is_zero:
             return None
 
-        return Price(self.val.value / qty.value)
+        return self.amount / qty
 
     @property
     def commission(self) -> Amount:
-        total = sum(f.commission.value for f in self.fills)
-        return Amount(total)
+        return sum((f.commission for f in self.fills), Amount.ZERO)
 
     @property
-    def val(self) -> Amount:
-        total = sum(f.val.value for f in self.fills)
-        return Amount(total)
+    def amount(self) -> Amount:
+        return sum((f.amount for f in self.fills), Amount.ZERO)
 
-    def post(self, ext_id: str) -> None:
-        if not ext_id:
+    def post(self, ext_id: str) -> Self:
+        if not ext_id.strip():
             raise ValueError("External ID cannot be empty")
-        self.ext_id = ext_id
-        self._set_status(OrderStatus.POSTED)
 
-    def apply_fill(self, fill: Fill) -> None:
+        self._check_transition(OrderStatus.POSTED)
+
+        return msgspec.structs.replace(
+            self,
+            ext_id=ext_id,
+            status=OrderStatus.POSTED,
+        )
+
+    def apply_fill(self, fill: Fill) -> Self:
         if self.status.is_closed:
             raise ValueError(
                 f"Cannot apply fill to closed order in status {self.status}"
             )
 
-        new_filled = self.filled_qty.value + fill.qty.value
-        if new_filled > self.qty.value + FLOAT_TOLERANCE:
+        if fill.venue is not self.venue:
             raise ValueError(
-                f"Filled quantity {new_filled} exceeds order quantity "
-                f"{self.qty.value}"
+                f"Fill venue {fill.venue} does not match "
+                f"order venue {self.venue}"
             )
 
-        self.fills.append(fill)
+        if fill.account_id != self.account_id:
+            raise ValueError(
+                f"Fill account id {fill.account_id} does not match "
+                f"order account id {self.account_id}"
+            )
+
+        if fill.order_id != self.id:
+            raise ValueError(
+                f"Fill order id {fill.order_id} does not match "
+                f"order id {self.id}"
+            )
+
+        new_filled = self.filled_qty + fill.qty
+        if new_filled > self.qty:
+            raise ValueError(
+                f"Filled quantity {new_filled} exceeds order quantity "
+                f"{self.qty}"
+            )
+
         target = (
             OrderStatus.FILLED
-            if new_filled >= self.qty.value - FLOAT_TOLERANCE
+            if new_filled == self.qty
             else OrderStatus.PARTIAL
         )
-        self._set_status(target)
+        self._check_transition(target)
 
-    def cancel(self) -> None:
-        self._set_status(OrderStatus.CANCELED)
+        return msgspec.structs.replace(
+            self,
+            fills=(*self.fills, fill),
+            status=target,
+        )
 
-    def reject(self) -> None:
-        self._set_status(OrderStatus.REJECTED)
+    def cancel(self) -> Self:
+        self._check_transition(OrderStatus.CANCELED)
 
-    def _amend_qty(self, qty: Quantity | None) -> None:
+        return msgspec.structs.replace(self, status=OrderStatus.CANCELED)
+
+    def reject(self) -> Self:
+        self._check_transition(OrderStatus.REJECTED)
+
+        return msgspec.structs.replace(self, status=OrderStatus.REJECTED)
+
+    def _validate_amend_qty(self, qty: Quantity | None) -> None:
         if not self.status.is_open:
             raise ValueError(
                 f"Cannot amend closed order in status {self.status}"
@@ -114,18 +146,14 @@ class BaseOrder:
         if qty is None:
             return
 
-        filled = self.filled_qty.value
-        if qty.value <= filled + FLOAT_TOLERANCE:
+        filled = self.filled_qty
+        if qty <= filled:
             raise ValueError(
-                f"Amended quantity {qty.value} must exceed filled quantity "
-                f"{filled}"
+                f"Amended quantity {qty} must exceed filled quantity {filled}"
             )
 
-        self.qty = qty
-
-    def _set_status(self, target: OrderStatus) -> None:
+    def _check_transition(self, target: OrderStatus) -> None:
         if not self.status.can_set(target):
             raise ValueError(
                 f"Cannot change order status from {self.status} to {target}"
             )
-        self.status = target

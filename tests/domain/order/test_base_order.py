@@ -34,7 +34,7 @@ def test_post_and_status_flags() -> None:
     assert order.leaves_qty == Quantity(2.0)
     assert order.avg_price is None
     assert order.commission == Amount(0.0)
-    assert order.val == Amount(0.0)
+    assert order.amount == Amount(0.0)
 
     with pytest.raises(ValueError, match="External ID cannot be empty"):
         order.post("")
@@ -58,7 +58,7 @@ def test_partial_and_full_fills() -> None:
     assert order.leaves_qty == Quantity(6.0)
     assert order.avg_price == Price(100.0)
     assert order.commission == Amount(0.4)
-    assert order.val == Amount(400.0)
+    assert order.amount == Amount(400.0)
 
     f2 = make_fill(
         order.id, price=110.0, qty=6.0, commission=0.6, ext_id="f-2"
@@ -70,7 +70,7 @@ def test_partial_and_full_fills() -> None:
     assert order.leaves_qty == Quantity(0.0)
     assert order.avg_price == Price(106.0)
     assert order.commission == Amount(1.0)
-    assert order.val == Amount(1060.0)
+    assert order.amount == Amount(1060.0)
 
 
 def test_fill_validation_errors() -> None:

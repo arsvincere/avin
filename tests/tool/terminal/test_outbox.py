@@ -12,7 +12,7 @@ from typing import cast
 from avin.core.bus import Bus
 from avin.domain.event.account import BalancesSynced
 from avin.domain.event.chart import ChartChanged
-from avin.domain.event.session import VenueChanged
+from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.tool.terminal.outbox import TerminalOutbox

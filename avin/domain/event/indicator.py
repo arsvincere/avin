@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.indicator.meta import IndicatorMeta
@@ -20,4 +18,8 @@ class IndicatorRemoved(msgspec.Struct, frozen=True):
     meta: IndicatorMeta
 
 
-type IndicatorEvent = IndicatorAdded | IndicatorRemoved
+class IndicatorsCleared(msgspec.Struct, frozen=True):
+    pass
+
+
+type IndicatorEvent = IndicatorAdded | IndicatorRemoved | IndicatorsCleared

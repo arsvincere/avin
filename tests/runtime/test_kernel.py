@@ -12,16 +12,16 @@ import asyncio
 import pytest
 from avin.domain.asset.perpetual import Perpetual
 from avin.domain.command.account import SyncBalances
-from avin.domain.command.session import SelectVenue
+from avin.domain.command.venue import SelectVenue
 from avin.domain.event.account import BalancesSynced
 from avin.domain.event.position import PositionClosed
-from avin.domain.event.session import VenueChanged
+from avin.domain.event.venue import VenueChanged
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
 from avin.domain.market.venue import Venue
 from avin.runtime.context import Context
-from avin.runtime.kernel import Kernel
+from avin.runtime.kernel.facade import Kernel
 from tests._factories.account import make_account
 from tests._factories.instrument import make_iid, make_perp_info
 from tests._fixtures.gateway import FakeGateway

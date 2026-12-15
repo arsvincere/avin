@@ -5,14 +5,17 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.market.venue import Venue
 
 
-class SelectWatchlist(msgspec.Struct, frozen=True):
+class LoadUserWatchlists(msgspec.Struct, frozen=True):
+    pass
+
+
+class LoadWatchlist(msgspec.Struct, frozen=True):
     name: str
 
     def __post_init__(self) -> None:
@@ -20,8 +23,9 @@ class SelectWatchlist(msgspec.Struct, frozen=True):
             raise ValueError("Watchlist name cannot be empty")
 
 
-class SelectAsset(msgspec.Struct, frozen=True):
+class LoadAsset(msgspec.Struct, frozen=True):
+    venue: Venue
     iid: InstrumentId
 
 
-type InstrumentCommand = SelectWatchlist | SelectAsset
+type InstrumentCommand = LoadUserWatchlists | LoadWatchlist | LoadAsset

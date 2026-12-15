@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.indicator.meta import AssetIndicatorMeta, ChartIndicatorMeta
 
 

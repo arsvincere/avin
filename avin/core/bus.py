@@ -12,7 +12,7 @@ from collections.abc import Callable
 from enum import IntEnum, auto
 from typing import Any, Protocol
 
-from avin.domain.id import Id
+from avin.core.id import Id
 
 
 class Request(Protocol):
@@ -27,13 +27,8 @@ class Response(Protocol):
 
 class Bus:
     def __init__(self) -> None:
-        # Обработчики команд
         self._handlers: _Handlers = {}
-
-        # Подписки на эвенты
         self._subscribers: _Subs = defaultdict(list)
-
-        # Обработчики запросов, и ожидающие запросы
         self._req_handlers: _ReqHandlers = {}
         self._pending_requests: _PendingReq = {}
 
@@ -108,11 +103,11 @@ class Bus:
 
         del self._req_handlers[req_type]
 
-    def send(self, cmd: object) -> None:
-        self._enqueue(_Kind.COMMAND, cmd)
+    def send(self, msg: object) -> None:
+        self._enqueue(_Kind.SEND, msg)
 
-    def publish(self, event: object) -> None:
-        self._enqueue(_Kind.EVENT, event)
+    def publish(self, msg: object) -> None:
+        self._enqueue(_Kind.PUBLISH, msg)
 
     def request[T: Response](
         self,
@@ -147,15 +142,16 @@ class Bus:
             while self._queue:
                 next_kind, next_item = self._queue.popleft()
                 self._dispatch(next_kind, next_item)
-        finally:
-            # NOTE: эммм? а может достаточно self._dispatching = False??
+        except BaseException:
             self._queue.clear()
+            raise
+        finally:
             self._dispatching = False
 
     def _dispatch(self, kind: _Kind, item: Any) -> None:
         item_type = type(item)
         match kind:
-            case _Kind.COMMAND:
+            case _Kind.SEND:
                 handler = self._handlers.get(item_type)
                 if handler is None:
                     raise LookupError(
@@ -164,7 +160,7 @@ class Bus:
                     )
                 handler(item)
 
-            case _Kind.EVENT:
+            case _Kind.PUBLISH:
                 subs = self._subscribers.get(item_type)
                 if not subs:
                     return
@@ -191,8 +187,8 @@ class Bus:
 
 
 class _Kind(IntEnum):
-    COMMAND = auto()
-    EVENT = auto()
+    SEND = auto()
+    PUBLISH = auto()
     REQUEST = auto()
     RESPONSE = auto()
 

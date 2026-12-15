@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.item import WatchlistItem
-from avin.domain.command.instrument import SelectAsset
+from avin.domain.command.instrument import LoadAsset
 from avin.domain.instrument.watchlist import Watchlist
 
 
@@ -75,4 +75,4 @@ class WatchlistTree(QTreeWidget):
             return
 
         assert isinstance(current, WatchlistItem)
-        self._ui.sink.send_command(SelectAsset(current.iid))
+        self._ui.sink.send_command(LoadAsset(current.iid))

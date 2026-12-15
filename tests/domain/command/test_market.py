@@ -8,12 +8,12 @@
 from __future__ import annotations
 
 import pytest
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
-    SubscribeBook,
+    SubBook,
     SubTicks,
     UnsubBars,
-    UnsubscribeBook,
+    UnsubBook,
     UnsubTicks,
 )
 from avin.domain.time.timeframe import TimeFrame
@@ -33,17 +33,17 @@ def test_market_commands_creation_keys_and_validation() -> None:
     assert sub_ticks.iid == iid
     assert unsub_ticks.iid == iid
 
-    sub_book = SubscribeBook(iid=iid, depth=25)
-    unsub_book = UnsubscribeBook(iid=iid)
+    sub_book = SubBook(iid=iid, depth=25)
+    unsub_book = UnsubBook(iid=iid)
     assert sub_book.iid == iid
     assert sub_book.depth == 25
     assert unsub_book.iid == iid
 
     with pytest.raises(ValueError, match="Book depth must be positive"):
-        SubscribeBook(iid=iid, depth=0)
+        SubBook(iid=iid, depth=0)
 
     with pytest.raises(ValueError, match="Book depth must be positive"):
-        SubscribeBook(iid=iid, depth=-5)
+        SubBook(iid=iid, depth=-5)
 
     with pytest.raises(AttributeError):
         sub_book.depth = 50  # type: ignore[misc]

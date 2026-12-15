@@ -5,26 +5,28 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
+from collections.abc import Sequence
 
 import msgspec
 
+from avin.core.id import Id
 from avin.domain.account.position import Position
-from avin.domain.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
+from avin.domain.market.venue import Venue
 from avin.domain.order.order import AnyOrder
 
 
-class Account(msgspec.Struct):
-    name: str
-    balances: dict[Currency, Money]
-    positions: dict[InstrumentId, Position]
-    orders: dict[Id, AnyOrder]
+class Account(msgspec.Struct, frozen=True):
     id: Id
+    venue: Venue
+    name: str
     ext_id: str
+    balances: tuple[Money, ...] = ()
+    orders: tuple[AnyOrder, ...] = ()
+    positions: tuple[Position, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -33,55 +35,144 @@ class Account(msgspec.Struct):
         if not self.ext_id.strip():
             raise ValueError("Account external id cannot be empty")
 
-        for currency, money in self.balances.items():
-            if money.currency is not currency:
-                raise ValueError(
-                    f"Balance key {currency} does not match {money.currency}"
-                )
+        for order in self.orders:
+            self._validate_order(order)
 
-        for iid, pos in self.positions.items():
-            if pos.iid != iid:
-                raise ValueError(
-                    f"Position key {iid} does not match {pos.iid}"
-                )
-
-        for order_id, order in self.orders.items():
-            if order.id != order_id:
-                raise ValueError(
-                    f"Order key {order_id} does not match {order.id}"
-                )
+        for pos in self.positions:
+            self._validate_position(pos)
 
     def balance(self, currency: Currency) -> Money:
-        return self.balances.get(currency, Money(Amount(0.0), currency))
+        for money in self.balances:
+            if money.currency is currency:
+                return money
 
-    def position(self, iid: InstrumentId) -> Position | None:
-        return self.positions.get(iid)
+        return Money(Amount.ZERO, currency)
+
+    def set_balance(self, money: Money) -> Account:
+        updated = [
+            b for b in self.balances if b.currency is not money.currency
+        ]
+        updated.append(money)
+
+        return msgspec.structs.replace(self, balances=tuple(updated))
+
+    def remove_balance(self, currency: Currency) -> Account:
+        updated = tuple(
+            b for b in self.balances if b.currency is not currency
+        )
+
+        return msgspec.structs.replace(self, balances=updated)
+
+    def with_balances(self, balances: Sequence[Money]) -> Account:
+        by_currency: dict[Currency, Money] = {}
+        for money in balances:
+            by_currency[money.currency] = money
+
+        return msgspec.structs.replace(
+            self, balances=tuple(by_currency.values())
+        )
 
     def order(self, order_id: Id) -> AnyOrder | None:
-        return self.orders.get(order_id)
+        for item in self.orders:
+            if item.id == order_id:
+                return item
 
-    def set_balance(self, money: Money) -> None:
-        self.balances[money.currency] = money
+        return None
 
-    def set_position(self, pos: Position) -> None:
-        self.positions[pos.iid] = pos
+    def orders_for(self, iid: InstrumentId) -> tuple[AnyOrder, ...]:
+        return tuple(o for o in self.orders if o.iid == iid)
 
-    def remove_position(self, iid: InstrumentId) -> None:
-        self.positions.pop(iid, None)
+    def set_order(self, order: AnyOrder) -> Account:
+        self._validate_order(order)
 
-    def set_order(self, order: AnyOrder) -> None:
-        self.orders[order.id] = order
+        updated = [o for o in self.orders if o.id != order.id]
+        updated.append(order)
 
-    def remove_order(self, order_id: Id) -> None:
-        self.orders.pop(order_id, None)
+        return msgspec.structs.replace(self, orders=tuple(updated))
+
+    def remove_order(self, order_id: Id) -> Account:
+        updated = tuple(o for o in self.orders if o.id != order_id)
+
+        return msgspec.structs.replace(self, orders=updated)
+
+    def with_orders(self, orders: Sequence[AnyOrder]) -> Account:
+        by_id: dict[Id, AnyOrder] = {}
+        for item in orders:
+            self._validate_order(item)
+            by_id[item.id] = item
+
+        return msgspec.structs.replace(self, orders=tuple(by_id.values()))
+
+    def position(self, iid: InstrumentId) -> Position | None:
+        for item in self.positions:
+            if item.iid == iid:
+                return item
+
+        return None
+
+    def set_position(self, pos: Position) -> Account:
+        self._validate_position(pos)
+
+        updated = [p for p in self.positions if p.iid != pos.iid]
+        updated.append(pos)
+
+        return msgspec.structs.replace(self, positions=tuple(updated))
+
+    def remove_position(self, iid: InstrumentId) -> Account:
+        updated = tuple(p for p in self.positions if p.iid != iid)
+
+        return msgspec.structs.replace(self, positions=updated)
+
+    def with_positions(self, positions: Sequence[Position]) -> Account:
+        by_iid: dict[InstrumentId, Position] = {}
+        for item in positions:
+            self._validate_position(item)
+            by_iid[item.iid] = item
+
+        return msgspec.structs.replace(self, positions=tuple(by_iid.values()))
+
+    def _validate_order(self, order: AnyOrder) -> None:
+        if order.venue is not self.venue:
+            raise ValueError(
+                f"Order {order.id} venue {order.venue} "
+                f"does not match account venue {self.venue}"
+            )
+
+        if order.account_id != self.id:
+            raise ValueError(
+                f"Order {order.id} account id {order.account_id} "
+                f"does not match account id {self.id}"
+            )
+
+    def _validate_position(self, pos: Position) -> None:
+        if pos.venue is not self.venue:
+            raise ValueError(
+                f"Position {pos.iid} venue {pos.venue} "
+                f"does not match account venue {self.venue}"
+            )
+
+        if pos.account_id != self.id:
+            raise ValueError(
+                f"Position {pos.iid} account id {pos.account_id} "
+                f"does not match account id {self.id}"
+            )
 
     @classmethod
-    def new(cls, name: str, ext_id: str) -> Account:
+    def new(
+        cls,
+        venue: Venue,
+        name: str,
+        ext_id: str,
+        balances: Sequence[Money] = (),
+        orders: Sequence[AnyOrder] = (),
+        positions: Sequence[Position] = (),
+    ) -> Account:
         return cls(
-            name=name,
-            balances={},
-            positions={},
-            orders={},
             id=Id.new(),
+            venue=venue,
+            name=name,
             ext_id=ext_id,
+            balances=tuple(balances),
+            orders=tuple(orders),
+            positions=tuple(positions),
         )

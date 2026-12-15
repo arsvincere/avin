@@ -10,7 +10,7 @@ from __future__ import annotations
 import msgspec
 import pytest
 from avin.domain.account.account import Account
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money

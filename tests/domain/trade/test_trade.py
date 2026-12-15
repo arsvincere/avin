@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import msgspec
 import pytest
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price

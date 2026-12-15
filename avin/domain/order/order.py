@@ -7,11 +7,12 @@
 
 from __future__ import annotations
 
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
+from avin.domain.market.venue import Venue
 from avin.domain.order.limit import LimitOrder
 from avin.domain.order.market import MarketOrder
 from avin.domain.order.order_status import OrderStatus
@@ -25,6 +26,8 @@ type AnyOrder = MarketOrder | LimitOrder | StopOrder | StopLimitOrder
 class Order:
     @staticmethod
     def market(
+        venue: Venue,
+        account_id: Id,
         iid: InstrumentId,
         side: Side,
         qty: Quantity,
@@ -32,17 +35,21 @@ class Order:
     ) -> MarketOrder:
         return MarketOrder(
             id=Id.new(),
+            venue=venue,
+            account_id=account_id,
             iid=iid,
             side=side,
             qty=qty,
             reduce_only=reduce_only,
-            fills=[],
-            ext_id=None,
+            fills=(),
             status=OrderStatus.NEW,
+            ext_id=None,
         )
 
     @staticmethod
     def limit(
+        venue: Venue,
+        account_id: Id,
         iid: InstrumentId,
         side: Side,
         qty: Quantity,
@@ -52,19 +59,23 @@ class Order:
     ) -> LimitOrder:
         return LimitOrder(
             id=Id.new(),
+            venue=venue,
+            account_id=account_id,
             iid=iid,
             side=side,
             qty=qty,
             price=price,
             reduce_only=reduce_only,
             tif=tif,
-            fills=[],
-            ext_id=None,
+            fills=(),
             status=OrderStatus.NEW,
+            ext_id=None,
         )
 
     @staticmethod
     def stop(
+        venue: Venue,
+        account_id: Id,
         iid: InstrumentId,
         side: Side,
         qty: Quantity,
@@ -73,18 +84,22 @@ class Order:
     ) -> StopOrder:
         return StopOrder(
             id=Id.new(),
+            venue=venue,
+            account_id=account_id,
             iid=iid,
             side=side,
             qty=qty,
             stop_price=stop_price,
             reduce_only=reduce_only,
-            fills=[],
-            ext_id=None,
+            fills=(),
             status=OrderStatus.NEW,
+            ext_id=None,
         )
 
     @staticmethod
     def stop_limit(
+        venue: Venue,
+        account_id: Id,
         iid: InstrumentId,
         side: Side,
         qty: Quantity,
@@ -95,6 +110,8 @@ class Order:
     ) -> StopLimitOrder:
         return StopLimitOrder(
             id=Id.new(),
+            venue=venue,
+            account_id=account_id,
             iid=iid,
             side=side,
             qty=qty,
@@ -102,7 +119,7 @@ class Order:
             exec_price=exec_price,
             reduce_only=reduce_only,
             tif=tif,
-            fills=[],
-            ext_id=None,
+            fills=(),
             status=OrderStatus.NEW,
+            ext_id=None,
         )

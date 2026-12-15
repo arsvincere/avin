@@ -7,38 +7,29 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import msgspec
 
-from avin.domain.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.domain.market.side import Side
 from avin.domain.order.base_order import BaseOrder
-from avin.domain.order.fill import Fill
 from avin.domain.order.order_kind import OrderKind
-from avin.domain.order.order_status import OrderStatus
 
 
 class StopOrder(
-    BaseOrder, msgspec.Struct, tag=OrderKind.STOP.value, tag_field="kind"
+    BaseOrder,
+    frozen=True,
+    tag=OrderKind.STOP.value,
+    tag_field="kind",
 ):
-    id: Id
-    iid: InstrumentId
-    side: Side
-    qty: Quantity
     stop_price: Price
-    reduce_only: bool
-    fills: list[Fill]
-    ext_id: str | None
-    status: OrderStatus
 
     def __str__(self) -> str:
-        val = Amount(self.stop_price.value * self.qty.value)
+        amount = self.stop_price * self.qty
         return (
             f"{self.kind} [{self.status}] {self.side} {self.iid.ticker} "
-            f"{self.stop_price} * {self.qty} ~ {val}"
+            f"{self.stop_price} * {self.qty} ~ {amount}"
         )
 
     @property
@@ -50,10 +41,16 @@ class StopOrder(
         *,
         qty: Quantity | None = None,
         stop_price: Price | None = None,
-    ) -> None:
+    ) -> Self:
         if qty is None and stop_price is None:
             raise ValueError("StopOrder.amend requires qty or stop_price")
 
-        self._amend_qty(qty)
-        if stop_price is not None:
-            self.stop_price = stop_price
+        self._validate_amend_qty(qty)
+
+        return msgspec.structs.replace(
+            self,
+            qty=qty if qty is not None else self.qty,
+            stop_price=(
+                stop_price if stop_price is not None else self.stop_price
+            ),
+        )

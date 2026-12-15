@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import pytest
-from avin.domain.event.session import VenueChanged
+from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue
 
 

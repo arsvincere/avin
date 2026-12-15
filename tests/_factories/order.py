@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from avin.domain.id import Id
+from avin.core.id import Id
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price

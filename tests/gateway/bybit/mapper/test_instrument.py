@@ -61,7 +61,7 @@ def test_from_bybit_spot_filters_non_trading() -> None:
     assert info.name == "BTCUSDT"
     assert info.currency == "USDT"
     assert info.price_step == Price(0.01)
-    assert info.quantity_step == Quantity(0.00001)
+    assert info.qty_step == Quantity(0.00001)
     assert info.raw_info == raw[0]
 
 
@@ -110,4 +110,4 @@ def test_from_bybit_perp_filters_status_contract_and_symbol_type() -> None:
         Exchange.BYBIT, Category.PERPETUAL, Ticker("ETHUSDT")
     )
     assert info.price_step == Price(0.05)
-    assert info.quantity_step == Quantity(0.01)
+    assert info.qty_step == Quantity(0.01)

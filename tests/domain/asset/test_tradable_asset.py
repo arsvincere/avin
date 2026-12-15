@@ -22,7 +22,7 @@ def test_tradable_asset_cannot_be_instantiated() -> None:
 
 def test_tradable_asset_rounding() -> None:
     asset = Perpetual(
-        make_perp_info("BTCUSDT", price_step=0.1, quantity_step=0.001)
+        make_perp_info("BTCUSDT", price_step=0.1, qty_step=0.001)
     )
 
     assert isinstance(asset, TradableAsset)

@@ -14,8 +14,10 @@ import threading
 from collections.abc import Callable
 from concurrent.futures import Future
 
+import uvloop
+
 from avin.runtime.context import Context
-from avin.runtime.kernel import Kernel
+from avin.runtime.kernel.facade import Kernel
 from avin.tool.terminal.inbox import TerminalInbox
 from avin.tool.terminal.outbox import TerminalOutbox
 from avin.tool.terminal.session import TerminalSession
@@ -36,10 +38,7 @@ class TerminalHost:
         ctx: Context,
         session_data: TerminalSessionData,
     ) -> None:
-        self._kernel = Kernel(
-            ctx=ctx,
-            venue=session_data.venue,
-        )
+        self._kernel = Kernel(ctx)
         self._session = TerminalSession.build(
             data=session_data,
             ctx=ctx,
@@ -112,7 +111,7 @@ class TerminalHost:
 
     def _run_thread(self, notify_cb: Callable[[], None]) -> None:
         try:
-            session_data = asyncio.run(self._run_loop(notify_cb))
+            session_data = uvloop.run(self._run_loop(notify_cb))
             if not self._startup.done():
                 raise RuntimeError("TerminalHost exited before startup")
 

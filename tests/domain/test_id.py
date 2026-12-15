@@ -11,7 +11,7 @@ import uuid
 
 import msgspec
 import pytest
-from avin.domain.id import Id
+from avin.core.id import Id
 
 
 class TestId:

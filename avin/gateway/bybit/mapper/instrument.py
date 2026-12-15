@@ -50,7 +50,7 @@ class InstrumentMapper:
             name = item["symbol"]
             currency = item["quoteCoin"]
             price_step = Price(float(item["priceFilter"]["tickSize"]))
-            quantity_step = Quantity(
+            qty_step = Quantity(
                 float(item["lotSizeFilter"]["basePrecision"])
             )
 
@@ -60,7 +60,7 @@ class InstrumentMapper:
                 name=name,
                 currency=currency,
                 price_step=price_step,
-                quantity_step=quantity_step,
+                qty_step=qty_step,
                 raw_info=item,
             )
             result.append(info)
@@ -85,7 +85,7 @@ class InstrumentMapper:
             name = item["symbol"]
             currency = item["quoteCoin"]
             price_step = Price(float(item["priceFilter"]["tickSize"]))
-            quantity_step = Quantity(float(item["lotSizeFilter"]["qtyStep"]))
+            qty_step = Quantity(float(item["lotSizeFilter"]["qtyStep"]))
 
             info = InstrumentInfo(
                 provider=Provider.BYBIT,
@@ -93,7 +93,7 @@ class InstrumentMapper:
                 name=name,
                 currency=currency,
                 price_step=price_step,
-                quantity_step=quantity_step,
+                qty_step=qty_step,
                 raw_info=item,
             )
             result.append(info)

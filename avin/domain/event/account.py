@@ -5,18 +5,15 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.account.account import Account
-from avin.domain.account.position import Position
-from avin.domain.market.money import Money
-from avin.domain.order.order import AnyOrder
+from avin.domain.market.venue import Venue
 
 
-class AccountChanged(msgspec.Struct, frozen=True):
-    account: Account
+class AllAccountsSynced(msgspec.Struct, frozen=True):
+    venue: Venue
+    accounts: tuple[Account, ...]
 
 
 class AccountSynced(msgspec.Struct, frozen=True):
@@ -24,19 +21,19 @@ class AccountSynced(msgspec.Struct, frozen=True):
 
 
 class BalancesSynced(msgspec.Struct, frozen=True):
-    balances: list[Money]
+    account: Account
 
 
 class OrdersSynced(msgspec.Struct, frozen=True):
-    orders: list[AnyOrder]
+    account: Account
 
 
 class PositionsSynced(msgspec.Struct, frozen=True):
-    positions: list[Position]
+    account: Account
 
 
 type AccountEvent = (
-    AccountChanged
+    AllAccountsSynced
     | AccountSynced
     | BalancesSynced
     | OrdersSynced

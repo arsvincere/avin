@@ -10,7 +10,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from avin.domain.command.market import (
+from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,

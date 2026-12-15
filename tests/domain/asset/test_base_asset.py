@@ -77,7 +77,7 @@ def test_base_asset_properties_and_str() -> None:
     assert asset.name == "Bitcoin Perp"
     assert asset.currency == "USDT"
     assert asset.price_step == Price(0.1)
-    assert asset.quantity_step == Quantity(0.001)
+    assert asset.qty_step == Quantity(0.001)
 
 
 def test_base_asset_equality_and_hash() -> None:

@@ -21,7 +21,7 @@ from avin.domain.event.indicator import IndicatorEvent
 from avin.domain.event.instrument import InstrumentEvent
 from avin.domain.event.order import OrderEvent
 from avin.domain.event.position import PositionEvent
-from avin.domain.event.session import SessionEvent
+from avin.domain.event.venue import SessionEvent
 from avin.tool.terminal.session import TerminalSession
 
 

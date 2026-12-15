@@ -9,7 +9,7 @@ tool        - autonomous headless trading tools: terminal, trader, tester, scann
 runtime     - stateful execution layout: kernel, state, engines
 service     - stateless internal operations and storage orchestration
 
-gateway     - historical market data, broker and crypto exchange adapters
+gateway     - historical market data, stateful adapters
 storage     - persistence backends, storage layout and data access
 workspace   - workspace dirs, configuration, secrets and logging
 

@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import pytest
-from avin.domain.event.market import BarEvent, TickEvent
+from avin.domain.event.stream import BarEvent, TickEvent
 from avin.domain.time.timeframe import TimeFrame
 from tests._factories.instrument import make_iid
 from tests._factories.market import make_bar, make_tick

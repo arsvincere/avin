@@ -5,15 +5,17 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.domain.market.venue import Venue
 
 
-class VenueChanged(msgspec.Struct, frozen=True):
+class VenueConnected(msgspec.Struct, frozen=True):
     venue: Venue
 
 
-type SessionEvent = VenueChanged
+class VenueDisconnected(msgspec.Struct, frozen=True):
+    venue: Venue
+
+
+type VenueEvent = VenueConnected | VenueDisconnected

@@ -5,15 +5,26 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
+from avin.domain.chart.bar import Bar
+from avin.domain.footprint.tick import Tick
+from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.venue import Venue
+from avin.domain.time.timeframe import TimeFrame
 
 
-class SelectVenue(msgspec.Struct, frozen=True):
+class BarEvent(msgspec.Struct, frozen=True):
     venue: Venue
+    iid: InstrumentId
+    tf: TimeFrame
+    bar: Bar
 
 
-type SessionCommand = SelectVenue
+class TickEvent(msgspec.Struct, frozen=True):
+    venue: Venue
+    iid: InstrumentId
+    tick: Tick
+
+
+type StreamEvent = BarEvent | TickEvent
