@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.event.position import PositionClosed, PositionUpdated
 from avin.domain.market.amount import Amount

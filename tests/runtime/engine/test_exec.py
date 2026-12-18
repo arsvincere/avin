@@ -5,14 +5,13 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import asyncio
 from collections.abc import Coroutine
 from typing import Any, cast
 
 import pytest
 from avin.core.bus import Bus
+from avin.core.id import Id
 from avin.domain.command.account import (
     SelectAccount,
     SyncAccount,
@@ -47,7 +46,6 @@ from avin.domain.event.position import (
     PositionOpened,
     PositionUpdated,
 )
-from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.direction import Direction

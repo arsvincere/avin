@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.market.side import Side
 from avin.service.df import DfMapper
 from tests._factories.market import make_bars, make_tick

@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import subprocess
 import tomllib
 from dataclasses import dataclass

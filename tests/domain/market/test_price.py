@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.core.math import FLOAT_TOLERANCE
 from avin.domain.market.price import Price

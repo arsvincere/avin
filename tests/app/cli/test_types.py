@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import click
 import pytest
 from avin.app.cli.types import (

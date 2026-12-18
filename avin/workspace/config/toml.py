@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from avin.workspace.config.data import DataConfig

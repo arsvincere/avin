@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.gateway.bybit.error import BybitHttpError, BybitWsError
 
 

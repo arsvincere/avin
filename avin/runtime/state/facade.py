@@ -22,9 +22,7 @@ class State:
         max_assets: int | None = None,
     ) -> None:
         self._venue_state = VenueState()
-        self._asset_state = AssetState(
-            max_assets=max_assets,
-        )
+        self._asset_state = AssetState(max_assets=max_assets)
 
     @property
     def venue(self) -> VenueState:

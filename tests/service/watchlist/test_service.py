@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.service.watchlist.service import WatchlistService
 from avin.storage.watchlist import WatchlistStorage
 from tests._factories.instrument import make_iid, make_watchlist

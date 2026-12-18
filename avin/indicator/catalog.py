@@ -5,13 +5,9 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.indicator.kind import IndicatorKind
 from avin.domain.indicator.meta import IndicatorMeta
 from avin.indicator.waves.waves import WavesMeta
-
-_ITEMS: tuple[IndicatorMeta, ...] = (WavesMeta(),)
 
 
 class IndicatorCatalog:
@@ -30,3 +26,6 @@ class IndicatorCatalog:
                 return item
 
         raise ValueError(f"Unknown indicator '{name}'")
+
+
+_ITEMS: tuple[IndicatorMeta, ...] = (WavesMeta(),)

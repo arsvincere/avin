@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price

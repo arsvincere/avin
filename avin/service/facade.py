@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.service.analytics.service import AnalyticsService
 from avin.service.asset.service import AssetService
 from avin.service.data.service import DataService

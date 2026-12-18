@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.time.year import Year

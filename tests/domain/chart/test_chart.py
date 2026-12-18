@@ -5,15 +5,13 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import gc
 from collections.abc import Sequence
 
 import pytest
+from avin.core.id import Id
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import BarAddResult, Chart
-from avin.core.id import Id
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from tests._factories.instrument import make_iid

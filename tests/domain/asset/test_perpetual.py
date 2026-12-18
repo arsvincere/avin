@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.asset.base_asset import BaseAsset
 from avin.domain.asset.perpetual import Perpetual

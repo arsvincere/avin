@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 
 from avin.core.fmt import Align, format_file_size, format_int, format_table

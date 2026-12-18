@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.service.data.syncer.plan import ProviderPlan, SyncPlan
 from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.step import (

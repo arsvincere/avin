@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 pytest_plugins = [
     "tests._fixtures.gateway",
     "tests._fixtures.storage",

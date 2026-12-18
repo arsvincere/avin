@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue

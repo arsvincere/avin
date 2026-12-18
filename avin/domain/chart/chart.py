@@ -5,16 +5,14 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import enum
 import weakref
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterator, Sequence
 from types import MethodType
 
-from avin.domain.chart.bar import Bar
 from avin.core.id import Id
+from avin.domain.chart.bar import Bar
 from avin.domain.indicator.protocol import ChartIndicator
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker

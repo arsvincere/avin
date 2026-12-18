@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import polars as pl
 import pytest
 from avin.domain.instrument.instrument_id import InstrumentId

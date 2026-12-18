@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.asset.perpetual import Perpetual
 from avin.runtime.state.facade import State
 from tests._factories.account import make_account, make_position

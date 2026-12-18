@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import polars as pl
 from avin.domain.data.data_kind import DataKind
 from avin.domain.data.market_data import MarketData

@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 
 import PySide6  # noqa: F401 # isort: skip

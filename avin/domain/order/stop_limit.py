@@ -12,7 +12,9 @@ import msgspec
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.order.base_order import BaseOrder
+from avin.domain.order.limit import LimitOrder
 from avin.domain.order.order_kind import OrderKind
+from avin.domain.order.order_status import OrderStatus
 from avin.domain.order.time_in_force import TimeInForce
 
 
@@ -60,4 +62,28 @@ class StopLimitOrder(
             exec_price=(
                 exec_price if exec_price is not None else self.exec_price
             ),
+        )
+
+    def trigger(self, new_ext_id: str | None = None) -> LimitOrder:
+        if self.status is not OrderStatus.POSTED:
+            raise ValueError(
+                f"Cannot trigger StopLimitOrder in status {self.status}"
+            )
+
+        if new_ext_id is not None and not new_ext_id.strip():
+            raise ValueError("New external ID cannot be empty")
+
+        return LimitOrder(
+            id=self.id,
+            venue=self.venue,
+            account_id=self.account_id,
+            iid=self.iid,
+            side=self.side,
+            qty=self.qty,
+            price=self.exec_price,
+            reduce_only=self.reduce_only,
+            tif=self.tif,
+            fills=(),
+            status=OrderStatus.POSTED,
+            ext_id=new_ext_id if new_ext_id is not None else self.ext_id,
         )

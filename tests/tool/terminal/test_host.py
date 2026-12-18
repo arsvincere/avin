@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import threading
 
 import pytest
@@ -16,7 +14,7 @@ from avin.domain.event.account import AccountChanged
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.runtime.context import Context
-from avin.tool.terminal.host import TerminalHost
+from avin.tool.live import LiveHost
 from avin.workspace.terminal.session import TerminalSessionData
 from tests._fixtures.gateway import FakeGateway
 
@@ -44,7 +42,7 @@ def test_terminal_host_lifecycle_commands_and_notifications(
         bars_count=10,
         tick_days=1,
     )
-    host = TerminalHost(tmp_ctx, session_data=data)
+    host = LiveHost(tmp_ctx, session_data=data)
 
     # stop() до start() — безопасный no-op
     host.stop()
@@ -53,7 +51,7 @@ def test_terminal_host_lifecycle_commands_and_notifications(
     assert host.state is not None
     assert host.session.name == "main"
     assert host.inbox.is_closed is True
-    assert host.outbox.is_closed is True
+    assert host.outbox.is_active is True
 
     notified = threading.Event()
     notify_count = 0
@@ -94,7 +92,7 @@ def test_terminal_host_lifecycle_commands_and_notifications(
 
     assert gateways[0].disconnected is True
     assert host.inbox.is_closed is True
-    assert host.outbox.is_closed is True
+    assert host.outbox.is_active is True
 
 
 def test_terminal_host_with_default_data(
@@ -107,6 +105,6 @@ def test_terminal_host_with_default_data(
         lambda venue, sink: FakeGateway(venue=venue),
     )
 
-    host = TerminalHost(tmp_ctx, session_data=TerminalSessionData.default())
+    host = LiveHost(tmp_ctx, session_data=TerminalSessionData.default())
     assert host.session.name == "default"
     assert host.state.account.current is None

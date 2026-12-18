@@ -3,8 +3,6 @@
 #  Инкрементальный вариант расчета волн Waves (v4 - единый список)
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import csv
 import time
 from enum import IntEnum

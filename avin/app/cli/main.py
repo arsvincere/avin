@@ -5,15 +5,13 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import sys
 
 import click
 
 from avin.app.cli.data import data
 from avin.app.cli.instruments import instruments
-from avin.app.cli.terminal import terminal
+from avin.app.cli.live import live
 from avin.runtime.context import Context
 from avin.workspace.log import setup_logging
 from avin.workspace.root import Workspace
@@ -34,9 +32,9 @@ def cli(click_ctx: click.Context) -> None:
     click_ctx.obj = ctx
 
 
-cli.add_command(instruments)
+cli.add_command(instruments)  # TODO: убрать под капот в data на автомат?
 cli.add_command(data)
-cli.add_command(terminal)
+cli.add_command(live)
 
 
 def main() -> None:

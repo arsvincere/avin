@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections import defaultdict, deque
 from collections.abc import Callable
 from enum import IntEnum, auto

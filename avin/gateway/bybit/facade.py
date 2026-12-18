@@ -5,8 +5,8 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
+import enum
 from collections.abc import Sequence
-from enum import Flag, auto
 from typing import Any
 
 from avin.domain.account.account import Account
@@ -34,11 +34,10 @@ from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
 
 
-class GateMode(Flag):
-    HISTORY = auto()
-    STREAM = auto()
-    EXEC = auto()
-    FULL = HISTORY | STREAM | EXEC
+class GateMode(enum.Flag):
+    HISTORY = enum.auto()
+    STREAM = enum.auto()
+    EXEC = enum.auto()
 
 
 class BybitGateway:

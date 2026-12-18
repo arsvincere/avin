@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from typing import cast
 
 from avin.core.bus import Bus
@@ -15,7 +13,7 @@ from avin.domain.event.chart import ChartChanged
 from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
-from avin.tool.terminal.outbox import TerminalOutbox
+from avin.runtime.outbox import Outbox
 from avin.tool.terminal.session import TerminalSession
 from tests._factories.market import make_chart
 
@@ -35,9 +33,9 @@ class _StubSession:
 def test_terminal_outbox_lifecycle_and_chart_filtering() -> None:
     bus = Bus()
     stub_session = _StubSession("BYBIT.PERPETUAL.BTCUSDT", TimeFrame.H1)
-    outbox = TerminalOutbox(bus, cast(TerminalSession, stub_session))
+    outbox = Outbox(bus, cast(TerminalSession, stub_session))
 
-    assert outbox.is_closed is True
+    assert outbox.is_active is True
     assert outbox.is_empty is True
 
     # До start() события не попадают в очередь
@@ -46,7 +44,7 @@ def test_terminal_outbox_lifecycle_and_chart_filtering() -> None:
 
     outbox.start()
     outbox.start()  # повторный start — no-op
-    assert outbox.is_closed is False
+    assert outbox.is_active is False
 
     # Обычные события пробрасываются напрямую из Bus
     ev_venue = VenueChanged(Venue.BYBIT)
@@ -75,7 +73,7 @@ def test_terminal_outbox_lifecycle_and_chart_filtering() -> None:
     # После stop() отписывается от Bus
     outbox.stop()
     outbox.stop()  # повторный stop — no-op
-    assert outbox.is_closed is True
+    assert outbox.is_active is True
 
     bus.publish(ev_venue)
     assert outbox.is_empty is True

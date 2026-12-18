@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 
 class BybitHttpError(Exception):
     def __init__(self, code: int, message: str, endpoint: str) -> None:

@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import msgspec
 from avin.domain.market.side import Side
 from avin.domain.order.market import MarketOrder

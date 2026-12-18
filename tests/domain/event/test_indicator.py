@@ -5,14 +5,12 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from typing import Literal
 
 import pytest
+from avin.core.id import Id
 from avin.domain.chart.chart import Chart
 from avin.domain.event.indicator import IndicatorAdded, IndicatorRemoved
-from avin.core.id import Id
 from avin.domain.indicator.kind import IndicatorKind
 from avin.domain.indicator.protocol import ChartIndicator
 

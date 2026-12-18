@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.event.stream import BarEvent, TickEvent
 from avin.domain.time.timeframe import TimeFrame

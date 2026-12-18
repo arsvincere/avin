@@ -23,6 +23,10 @@ class OrderAmended(msgspec.Struct, frozen=True):
     order: AnyOrder
 
 
+class OrderTriggered(msgspec.Struct, frozen=True):
+    order: AnyOrder
+
+
 class OrderFilled(msgspec.Struct, frozen=True):
     order: AnyOrder
 
@@ -45,6 +49,7 @@ type OrderEvent = (
     FillEvent
     | OrderPosted
     | OrderAmended
+    | OrderTriggered
     | OrderFilled
     | OrderCanceled
     | OrderRejected

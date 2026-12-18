@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from unittest.mock import AsyncMock, MagicMock
 
 import avin.app.cli.main as main_mod

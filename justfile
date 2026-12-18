@@ -15,9 +15,7 @@ default:
         --list-heading $'\033[1mAVIN DEV COMMANDS\033[0m\n\n' \
         --list-prefix '  → '
 
-# ----------------------------------------------------------------------------
-# Prepare
-# ----------------------------------------------------------------------------
+# ── Prepare ─────────────────────────────────────────────────────────────────
 
 # Create local cache dir
 [group('Prepare')]
@@ -50,6 +48,11 @@ tbank: venv
 gen-stubs: venv
     uv run pyside6-genpyi QtCore QtGui QtWidgets --feature snake_case
 
+# Check development environment
+[group('Prepare')]
+doctor:
+    python3 script/doctor.py
+
 # Install AVIN with dev dependencies
 [group('Prepare')]
 install-dev: venv cache
@@ -57,15 +60,9 @@ install-dev: venv cache
     uv sync --group dev --inexact
     just tbank
     just gen-stubs
+    just doctor
 
-# Check development environment
-[group('Prepare')]
-doctor:
-    python3 script/doctor.py
-
-# ----------------------------------------------------------------------------
-# Code
-# ----------------------------------------------------------------------------
+# ── Code ────────────────────────────────────────────────────────────────────
 
 # Sort imports
 [group('Code')]
@@ -92,9 +89,7 @@ spell:
 type:
     uv run basedpyright avin
 
-# ----------------------------------------------------------------------------
-# Tests
-# ----------------------------------------------------------------------------
+# ── Tests ───────────────────────────────────────────────────────────────────
 
 # Run unit tests
 [group('Tests')]
@@ -111,9 +106,7 @@ test-slow:
 test-all:
     uv run pytest tests
 
-# ----------------------------------------------------------------------------
-# Coverage
-# ----------------------------------------------------------------------------
+# ── Coverage ────────────────────────────────────────────────────────────────
 
 # Run test coverage for a specific submodule (e.g. just cov domain)
 [group('Coverage')]
@@ -126,19 +119,14 @@ cov module:
 cov-all:
     uv run pytest --cov=avin --cov-report=term-missing
 
-
-# ----------------------------------------------------------------------------
-# Bench
-# ----------------------------------------------------------------------------
+# ── Bench ───────────────────────────────────────────────────────────────────
 
 # Bench build footprint from ticks
 [group('Bench')]
 bench-footprint:
     uv run python bench/footprint_builder.py
 
-# ----------------------------------------------------------------------------
-# Project
-# ----------------------------------------------------------------------------
+# ── Project ─────────────────────────────────────────────────────────────────
 
 # Fix imports, format, lint, typecheck and test
 [group('Project')]

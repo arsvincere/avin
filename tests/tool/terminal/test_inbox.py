@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import asyncio
 
 import pytest
@@ -15,11 +13,11 @@ from avin.domain.command.account import (
     SyncBalances,
     SyncOrders,
 )
-from avin.tool.terminal.inbox import TerminalInbox
+from avin.runtime.inbox import Inbox
 
 
 async def test_terminal_inbox_before_start_and_basic_flow() -> None:
-    inbox = TerminalInbox()
+    inbox = Inbox()
     assert inbox.is_closed is True
     assert inbox.is_empty is True
     assert list(inbox.drain_commands()) == []

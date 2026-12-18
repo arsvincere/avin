@@ -52,8 +52,6 @@
      гэпы (XXL), которые торгуются по своим вероятностям.
 """
 
-from __future__ import annotations
-
 import logging
 from collections.abc import Sequence
 from functools import lru_cache

@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.footprint.tick import Tick

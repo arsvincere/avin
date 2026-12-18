@@ -5,15 +5,12 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import PySide6  # noqa: F401 # isort: skip
 from __feature__ import snake_case  # type: ignore # noqa: F401 # isort: skip
 
 import logging
 
 from PySide6.QtCore import QCoreApplication, Qt, Signal
-from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QDockWidget,
     QLabel,
@@ -26,12 +23,12 @@ from avin.app.widget.account.widget import AccountWidget
 from avin.app.widget.watchlist.widget import WatchlistWidget
 from avin.core.bus import Bus
 from avin.runtime.context import Context
-from avin.tool.terminal.facade import Terminal
+from avin.tool.live import LiveHost
 
 log = logging.getLogger(__name__)
 
 
-class TerminalMainWindow(QMainWindow):
+class LiveMainWindow(QMainWindow):
     _wakeup = Signal()
 
     def __init__(
@@ -41,11 +38,11 @@ class TerminalMainWindow(QMainWindow):
     ) -> None:
         super().__init__(parent)
 
-        self._terminal = Terminal(ctx)
+        self._host = LiveHost(ctx)
         self._ui = UiContext(
             ctx=ctx,
             bus=Bus(),
-            sink=self._terminal.inbox,
+            sink=self._host.inbox,
         )
 
         self._setup_window()
@@ -56,11 +53,7 @@ class TerminalMainWindow(QMainWindow):
         self._setup_right_dock()
         self._connect_signals()
 
-        self._terminal.start(self._wakeup.emit)
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        self._terminal.stop()
-        super().close_event(event)
+        self._host.start(self._wakeup.emit)
 
     def _setup_window(self) -> None:
         self.set_window_title("AVIN Terminal")
@@ -122,12 +115,12 @@ class TerminalMainWindow(QMainWindow):
 
     def _connect_signals(self) -> None:
         app = QCoreApplication.instance()
-        if app is not None:
-            app.aboutToQuit.connect(self._terminal.stop)
+        assert app is not None
+        app.aboutToQuit.connect(self._host.stop)
 
         self._wakeup.connect(self._on_wakeup)
 
     def _on_wakeup(self) -> None:
-        for event in self._terminal.outbox.drain_events():
+        for event in self._host.outbox.drain_events():
             log.info(event)
             self._ui.bus.publish(event)

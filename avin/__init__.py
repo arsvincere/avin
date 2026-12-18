@@ -5,8 +5,7 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
+from avin.core.id import Id
 from avin.domain.asset.base_asset import BaseAsset
 from avin.domain.asset.perpetual import Perpetual
 from avin.domain.asset.spot import Spot
@@ -15,7 +14,6 @@ from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.core.id import Id
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId

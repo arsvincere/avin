@@ -5,18 +5,16 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,
     UnsubTicks,
 )
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.market.price import Price

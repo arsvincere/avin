@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.time.time import MILLI, Time
 from avin.domain.time.timeframe import TimeFrame
 

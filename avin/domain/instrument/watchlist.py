@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Iterator
 
 from avin.domain.instrument.instrument_id import InstrumentId

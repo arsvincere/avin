@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import InstrumentId
@@ -153,6 +151,8 @@ class DataService:
         return DataDeleteResult(key, existed)
 
     def _stored_providers(self) -> list[Provider]:
+        # TODO: обходить 1700 ключей чтобы получить список из 1-2 провайдеров
+        # это дичь, надо завести в сторедже метод более эффективный
         unique = dict.fromkeys(
             key.provider
             for key in self._storage.keys()

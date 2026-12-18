@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.command.chart import BackFillBars, SelectTimeFrame
 from avin.domain.time.timeframe import TimeFrame

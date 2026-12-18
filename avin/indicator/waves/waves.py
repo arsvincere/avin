@@ -87,17 +87,15 @@
      обоснованный стоп-лосс (например, 90-й перцентиль MAE).
 """
 
-from __future__ import annotations
-
 from bisect import bisect_left
 from collections.abc import Sequence
 from typing import Literal
 
 import msgspec
 
+from avin.core.id import Id
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
-from avin.core.id import Id
 from avin.domain.indicator.factory import ChartIndicatorFactory
 from avin.domain.indicator.kind import IndicatorKind
 from avin.domain.indicator.protocol import ChartIndicator

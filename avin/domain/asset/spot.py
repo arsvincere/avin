@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.asset.loader import Loader
 from avin.domain.asset.tradable_asset import TradableAsset
 from avin.domain.instrument.category import Category

@@ -5,20 +5,18 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 
 import pytest
 from avin.domain.account.position import Position
 from avin.domain.chart.bar import Bar
+from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.command.stream import (
     SubBars,
     SubTicks,
     UnsubBars,
     UnsubTicks,
 )
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.event.any import AnyEvent

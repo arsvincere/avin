@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.time.day import Day
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange

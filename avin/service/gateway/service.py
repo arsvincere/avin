@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.domain.data.provider import Provider
 from avin.domain.event.protocol import EventSink
 from avin.domain.market.venue import Venue

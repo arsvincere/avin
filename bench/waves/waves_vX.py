@@ -4,8 +4,6 @@
 #  Плюс переход на R0-R4 (v7)
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import csv
 import time
 from pathlib import Path

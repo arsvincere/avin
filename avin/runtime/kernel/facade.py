@@ -21,7 +21,6 @@ from avin.runtime.state.facade import State
 
 class KernelStatus(enum.Enum):
     CREATED = enum.auto()
-    STARTING = enum.auto()
     RUNNING = enum.auto()
     STOPPING = enum.auto()
     TEARING_DOWN = enum.auto()
@@ -36,7 +35,7 @@ class Kernel:
     ) -> None:
         self._ctx = ctx
         self._bus = Bus()
-        self._state = State(max_assets=2000)  # TODO: 2000 -> config
+        self._state = State(max_assets=2000)  # TODO: 2000 -> workspace
 
         self._venue_engine = VenueEngine(
             bus=self._bus,
@@ -86,22 +85,17 @@ class Kernel:
 
     async def run(
         self,
-        on_ready: Callable[[], None] | None = None,
+        on_ready_callback: Callable[[], None],
+        on_step_callback: Callable[[], None],
     ) -> None:
         if self._status is not KernelStatus.CREATED:
             raise RuntimeError("Kernel has already been started")
 
         try:
-            self._status = KernelStatus.STARTING
-
-            # Startup.
-
             self._status = KernelStatus.RUNNING
 
-            if on_ready is not None:
-                on_ready()
-
-            await self._main_loop()
+            on_ready_callback()
+            await self._main_loop(on_step_callback)
 
         except BaseException:
             self._status = KernelStatus.CRASHED
@@ -112,7 +106,6 @@ class Kernel:
             raise RuntimeError("Kernel is not running")
 
         self._status = KernelStatus.STOPPING
-        self._queue.shutdown(immediate=True)
 
     async def shutdown(self) -> None:
         if self._status not in (
@@ -120,18 +113,19 @@ class Kernel:
             KernelStatus.STOPPING,
             KernelStatus.CRASHED,
         ):
-            raise RuntimeError("Invalid kernel state for shutdown")
+            raise RuntimeError(
+                f"Invalid kernel status for shutdown: {self._status}"
+            )
 
         crashed = self._status is KernelStatus.CRASHED
         self._status = KernelStatus.TEARING_DOWN
 
         try:
+            # Resource cleanup.
             self._queue.shutdown(immediate=True)
             await self._task.shutdown()
             await self._venue_engine.shutdown()
             self._state.clear()
-
-            # Resource cleanup.
 
         except BaseException:
             self._status = KernelStatus.CRASHED
@@ -141,13 +135,12 @@ class Kernel:
             KernelStatus.CRASHED if crashed else KernelStatus.STOPPED
         )
 
-    async def _main_loop(self) -> None:
-        while True:
-            try:
-                msg = await self._queue.get()
-            except asyncio.QueueShutDown:
-                return
+    async def _main_loop(self, on_step_callback: Callable[[], None]) -> None:
+        while self._status is KernelStatus.RUNNING:
+            msg = await self._queue.get()
 
             self._bus.send(msg)
             self._queue.task_done()
+            on_step_callback()
+
             await asyncio.sleep(0)

@@ -5,12 +5,10 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
-from enum import StrEnum
+import enum
 
 
-class OrderStatus(StrEnum):
+class OrderStatus(enum.StrEnum):
     NEW = "new"
     POSTED = "posted"
     PARTIAL = "partial"

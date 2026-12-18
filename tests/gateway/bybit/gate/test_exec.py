@@ -5,16 +5,14 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from typing import Any, cast
 
 import pytest
+from avin.core.id import Id
 from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.event.order import FillEvent, OrderFilled
 from avin.domain.event.position import PositionClosed
-from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money

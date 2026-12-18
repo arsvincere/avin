@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 import pytest
 from avin.domain.command.position import CloseAllPositions, ClosePosition
 from tests._factories.instrument import make_iid
