@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from typing import Any
 
 from avin.domain.data.provider import Provider
@@ -49,18 +47,16 @@ class InstrumentMapper:
             ticker = Ticker(item["symbol"])
             name = item["symbol"]
             currency = item["quoteCoin"]
-            price_step = Price(float(item["priceFilter"]["tickSize"]))
-            qty_step = Quantity(
-                float(item["lotSizeFilter"]["basePrecision"])
-            )
+            p_step = Price.from_str(item["priceFilter"]["tickSize"])
+            q_step = Quantity.from_str(item["lotSizeFilter"]["basePrecision"])
 
             info = InstrumentInfo(
                 provider=Provider.BYBIT,
                 iid=InstrumentId(Exchange.BYBIT, Category.SPOT, ticker),
                 name=name,
                 currency=currency,
-                price_step=price_step,
-                qty_step=qty_step,
+                price_step=p_step,
+                qty_step=q_step,
                 raw_info=item,
             )
             result.append(info)
@@ -84,8 +80,8 @@ class InstrumentMapper:
             ticker = Ticker(item["symbol"])
             name = item["symbol"]
             currency = item["quoteCoin"]
-            price_step = Price(float(item["priceFilter"]["tickSize"]))
-            qty_step = Quantity(float(item["lotSizeFilter"]["qtyStep"]))
+            price_step = Price.from_str(item["priceFilter"]["tickSize"])
+            qty_step = Quantity.from_str(item["lotSizeFilter"]["qtyStep"])
 
             info = InstrumentInfo(
                 provider=Provider.BYBIT,

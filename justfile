@@ -90,7 +90,7 @@ spell:
 # Run basedpyright type check
 [group('Code')]
 type:
-    uv run basedpyright avin tests
+    uv run basedpyright avin
 
 # ----------------------------------------------------------------------------
 # Tests

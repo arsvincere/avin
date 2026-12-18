@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from avin.core.id import Id
 from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.event.order import (
     OrderCanceled,
@@ -17,7 +18,6 @@ from avin.domain.event.order import (
     OrderPosted,
     OrderRejected,
 )
-from avin.core.id import Id
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -188,7 +188,7 @@ def test_from_bybit_open_orders_all_types_and_errors() -> None:
         ),
     ]
 
-    orders = OrderMapper.from_bybit_open_orders("linear", raw)
+    orders = OrderMapper.from_bybit_http_orders("linear", raw)
     assert isinstance(orders[0], LimitOrder)
     assert orders[0].id == oid
     assert orders[0].status is OrderStatus.POSTED
@@ -206,7 +206,7 @@ def test_from_bybit_open_orders_all_types_and_errors() -> None:
     assert orders[3].status is OrderStatus.FILLED
 
     with pytest.raises(ValueError, match="Unknown Bybit orderType"):
-        OrderMapper.from_bybit_open_orders(
+        OrderMapper.from_bybit_http_orders(
             "linear", [_raw_order_item(orderType="Weird")]
         )
 

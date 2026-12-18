@@ -5,12 +5,11 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from typing import Any
 
 import msgspec
 
+from avin.core.id import Id
 from avin.domain.account.position import Position
 from avin.domain.event.position import (
     PositionClosed,
@@ -27,6 +26,7 @@ from avin.domain.market.direction import Direction
 from avin.domain.market.money import Money
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
+from avin.domain.market.venue import Venue
 from avin.gateway.bybit.mapper.instrument import InstrumentMapper
 from avin.gateway.bybit.mapper.schema import (
     BalanceMsg,
@@ -45,17 +45,27 @@ class AccountMapper:
 
         for acc in accounts:
             for item in acc.coin:
-                currency = _CURRENCIES.get(item.coin)
+                currency = Currency.from_str(item.coin)
                 if currency is None:
                     continue
 
-                amount = Amount(float(item.walletBalance))
+                amount = Amount.from_str(item.walletBalance)
+                if amount.is_zero:
+                    continue
+
                 balances.append(Money(amount, currency))
 
         return balances
 
     @staticmethod
+    def from_bybit_ws_balances(
+        raw_msg: dict[str, Any],
+    ) -> list[Money]:
+        return AccountMapper.from_bybit_balances(raw_msg["data"])
+
+    @staticmethod
     def from_bybit_positions(
+        account_id: Id,
         category: str,
         raw_positions: list[dict[str, Any]],
     ) -> list[Position]:
@@ -66,47 +76,65 @@ class AccountMapper:
         for item in items:
             # Bybit шлет кучу пустых позиций, которые когда либо
             # были открыты а теперь закрыты
-            if float(item.size) <= 0.0 or not item.side:
+            qty = Quantity.from_str(item.size) if item.size else Quantity.ZERO
+            if qty.is_zero or not item.side:
                 continue
 
-            positions.append(_to_domain_position(cat, item))
+            positions.append(_to_domain_position(account_id, cat, item, qty))
 
         return positions
 
     @staticmethod
     def from_bybit_ws_positions(
+        account_id: Id,
         raw_msg: dict[str, Any],
     ) -> list[PositionEvent]:
         msg = msgspec.convert(raw_msg, type=PositionMsg)
 
-        return [_to_position_event(item) for item in msg.data]
+        return [_to_position_event(account_id, item) for item in msg.data]
 
 
-def _to_domain_position(cat: Category, item: PositionItem) -> Position:
+def _to_domain_position(
+    account_id: Id,
+    cat: Category,
+    item: PositionItem,
+    qty: Quantity,
+) -> Position:
     iid = InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol))
     direction = _to_direction(item.side)
 
     return Position(
+        venue=Venue.BYBIT,
+        account_id=account_id,
         iid=iid,
         dir=direction,
-        qty=Quantity(float(item.size)),
-        avg_price=Price(float(item.avgPrice)),
+        qty=qty,
+        avg_price=Price.from_str(item.avgPrice),
     )
 
 
-def _to_position_event(item: PositionItem) -> PositionEvent:
+def _to_position_event(
+    account_id: Id,
+    item: PositionItem,
+) -> PositionEvent:
     cat = InstrumentMapper.from_bybit_category(item.category)
     iid = InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol))
-    size = float(item.size)
+    qty = Quantity.from_str(item.size) if item.size else Quantity.ZERO
 
-    if size <= 0.0 or not item.side:
-        return PositionClosed(iid=iid)
+    if qty.is_zero or not item.side:
+        return PositionClosed(
+            venue=Venue.BYBIT,
+            account_id=account_id,
+            iid=iid,
+        )
 
     pos = Position(
+        venue=Venue.BYBIT,
+        account_id=account_id,
         iid=iid,
         dir=_to_direction(item.side),
-        qty=Quantity(size),
-        avg_price=Price(float(item.avgPrice)),
+        qty=qty,
+        avg_price=Price.from_str(item.avgPrice),
     )
 
     return PositionUpdated(position=pos)
@@ -120,6 +148,3 @@ def _to_direction(side: str) -> Direction:
         return Direction.SHORT
 
     raise ValueError(f"Unknown Bybit position side: {side}")
-
-
-_CURRENCIES: dict[str, Currency] = {c.value: c for c in Currency}

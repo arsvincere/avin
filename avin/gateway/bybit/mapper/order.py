@@ -5,21 +5,10 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from typing import Any
 
 import msgspec
 
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
-from avin.domain.event.order import (
-    FillEvent,
-    OrderCanceled,
-    OrderEvent,
-    OrderFilled,
-    OrderPosted,
-    OrderRejected,
-)
 from avin.core.id import Id
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
@@ -29,6 +18,7 @@ from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
+from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.limit import LimitOrder
 from avin.domain.order.market import MarketOrder
@@ -50,13 +40,12 @@ from avin.gateway.bybit.mapper.time import TimeMapper
 
 class OrderMapper:
     @staticmethod
-    def to_bybit_post_payload(cmd: PostOrder) -> dict[str, Any]:
-        order = cmd.order
+    def to_bybit_post_payload(order: AnyOrder) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "category": InstrumentMapper.to_bybit_category(
                 order.iid.category
             ),
-            "symbol": str(order.iid.ticker),
+            "symbol": order.iid.ticker.value,
             "side": MarketMapper.to_bybit_side(order.side),
             "qty": str(order.qty),
             "orderLinkId": str(order.id),
@@ -69,278 +58,241 @@ class OrderMapper:
             case MarketOrder():
                 payload["orderType"] = "Market"
 
-            case LimitOrder(price=price, tif=tif):
+            case LimitOrder():
                 payload["orderType"] = "Limit"
-                payload["price"] = str(price)
-                payload["timeInForce"] = _to_bybit_tif(tif)
+                payload["price"] = str(order.price)
+                payload["timeInForce"] = _TO_BYBIT_TIF[order.tif]
 
-            case StopOrder(side=side, stop_price=stop_price):
+            case StopOrder():
                 payload["orderType"] = "Market"
-                payload["triggerPrice"] = str(stop_price)
-                payload["triggerDirection"] = _to_bybit_trigger_direction(
-                    side
-                )
+                payload["triggerPrice"] = str(order.stop_price)
+                payload["triggerBy"] = "LastPrice"
+                payload["triggerDirection"] = _TO_BYBIT_DIRECTION[order.side]
 
-            case StopLimitOrder(
-                side=side,
-                stop_price=stop_price,
-                exec_price=exec_price,
-                tif=tif,
-            ):
+            case StopLimitOrder():
                 payload["orderType"] = "Limit"
-                payload["price"] = str(exec_price)
-                payload["triggerPrice"] = str(stop_price)
-                payload["triggerDirection"] = _to_bybit_trigger_direction(
-                    side
-                )
-                payload["timeInForce"] = _to_bybit_tif(tif)
+                payload["price"] = str(order.exec_price)
+                payload["triggerPrice"] = str(order.stop_price)
+                payload["triggerBy"] = "LastPrice"
+                payload["timeInForce"] = _TO_BYBIT_TIF[order.tif]
+                payload["triggerDirection"] = _TO_BYBIT_DIRECTION[order.side]
 
         return payload
 
     @staticmethod
-    def to_bybit_amend_payload(cmd: AmendOrder) -> dict[str, Any]:
-        order = cmd.order
+    def to_bybit_amend_payload(order: AnyOrder) -> dict[str, Any]:
+        if order.ext_id is None:
+            raise ValueError(
+                f"Cannot amend order {order.id} without external id"
+            )
+
         payload: dict[str, Any] = {
             "category": InstrumentMapper.to_bybit_category(
                 order.iid.category
             ),
-            "symbol": str(order.iid.ticker),
-            "orderLinkId": str(order.id),
+            "symbol": order.iid.ticker.value,
+            "orderId": order.ext_id,
+            "qty": str(order.qty),
         }
 
-        if cmd.qty is not None:
-            payload["qty"] = str(cmd.qty)
+        match order:
+            case LimitOrder():
+                payload["price"] = str(order.price)
 
-        if cmd.stop_price is not None:
-            payload["triggerPrice"] = str(cmd.stop_price)
+            case StopOrder():
+                payload["triggerPrice"] = str(order.stop_price)
 
-        if cmd.price is not None:
-            payload["price"] = str(cmd.price)
-        elif cmd.exec_price is not None:
-            payload["price"] = str(cmd.exec_price)
+            case StopLimitOrder():
+                payload["triggerPrice"] = str(order.stop_price)
+                payload["price"] = str(order.exec_price)
+
+            case MarketOrder():
+                raise ValueError("MarketOrder cannot be amended")
 
         return payload
 
     @staticmethod
-    def to_bybit_cancel_payload(cmd: CancelOrder) -> dict[str, Any]:
-        order = cmd.order
+    def to_bybit_cancel_payload(order: AnyOrder) -> dict[str, Any]:
+        if order.ext_id is None:
+            raise ValueError(
+                f"Cannot cancel order {order.id} without external id"
+            )
 
         return {
             "category": InstrumentMapper.to_bybit_category(
                 order.iid.category
             ),
             "symbol": str(order.iid.ticker),
-            "orderLinkId": str(order.id),
+            "orderId": order.ext_id,
         }
 
     @staticmethod
-    def from_bybit_open_orders(
-        category: str,
+    def from_bybit_http_orders(
+        account_id: Id,
+        raw_category: str,
         raw_orders: list[dict[str, Any]],
     ) -> list[AnyOrder]:
         items = msgspec.convert(raw_orders, type=list[OrderItem])
-        cat = InstrumentMapper.from_bybit_category(category)
+        cat = InstrumentMapper.from_bybit_category(raw_category)
 
-        return [_to_domain_order(cat, item) for item in items]
+        return [_from_bybit_order(account_id, cat, item) for item in items]
 
     @staticmethod
-    def from_bybit_ws_orders(raw_msg: dict[str, Any]) -> list[OrderEvent]:
+    def from_bybit_ws_orders(
+        account_id: Id, raw_msg: dict[str, Any]
+    ) -> list[AnyOrder]:
         msg = msgspec.convert(raw_msg, type=OrderMsg)
-        events: list[OrderEvent] = []
+        orders: list[AnyOrder] = []
 
         for item in msg.data:
-            if not item.orderLinkId or item.orderStatus in (
-                "PartiallyFilled",
-                "Triggered",
-            ):
+            # TODO: ордер выставлен не из AVIN а в браузере... потом сделать
+            if not item.orderLinkId:
                 continue
 
-            events.append(_to_order_event(item))
+            # TODO: вот эту логику вообще не врубаюсь - это почему так???
+            if item.orderStatus in ("PartiallyFilled", "Triggered"):
+                continue
 
-        return events
+            category = InstrumentMapper.from_bybit_category(item.category)
+            order = _from_bybit_order(account_id, category, item)
+
+            orders.append(order)
+
+        return orders
 
     @staticmethod
-    def from_bybit_ws_fills(raw_msg: dict[str, Any]) -> list[FillEvent]:
+    def from_bybit_ws_fills(
+        account_id: Id, raw_msg: dict[str, Any]
+    ) -> list[Fill]:
         msg = msgspec.convert(raw_msg, type=FillMsg)
-        events: list[FillEvent] = []
+        fills: list[Fill] = []
 
         for item in msg.data:
-            if item.execType != "Trade" or not item.orderLinkId:
+            # TODO: ордер выставлен не из AVIN а в браузере... потом сделать
+            if not item.orderLinkId:
                 continue
 
-            events.append(_to_fill_event(item))
+            # в одном пакете data: [...] могут прийти одновременно
+            # сделки execType == "Trade",
+            # начисление фандинга execType == "Funding",
+            # автоделеверидж execType == "AdlTrade"...
+            if item.execType != "Trade":
+                continue
 
-        return events
+            fills.append(_from_bybit_fill(account_id, item))
 
-
-def _to_bybit_tif(tif: TimeInForce) -> str:
-    val = _BYBIT_TIF.get(tif)
-    if val is None:
-        raise ValueError(f"Unsupported Bybit TimeInForce: {tif}")
-
-    return val
-
-
-def _from_bybit_tif(tif: str) -> TimeInForce:
-    val = _FROM_BYBIT_TIF.get(tif)
-    if val is None:
-        raise ValueError(f"Unknown Bybit TimeInForce: {tif}")
-
-    return val
+        return fills
 
 
-def _to_bybit_trigger_direction(side: Side) -> int:
-    # 1: срабатывает при росте цены до triggerPrice (стоп-покупка)
-    # 2: срабатывает при падении цены до triggerPrice (стоп-продажа)
-    return 1 if side is Side.BUY else 2
+def _from_bybit_order(
+    account_id: Id,
+    cat: Category,
+    item: OrderItem,
+) -> AnyOrder:
+    order_id = Id.from_str(item.orderLinkId) if item.orderLinkId else Id.new()
+    is_stop = bool(item.triggerPrice and float(item.triggerPrice) > 0)
+
+    if is_stop:
+        if item.orderType == "Market":
+            return StopOrder(
+                venue=Venue.BYBIT,
+                account_id=account_id,
+                id=order_id,
+                iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+                side=MarketMapper.from_bybit_side(item.side),
+                qty=Quantity.from_str(item.qty),
+                stop_price=Price.from_str(item.triggerPrice),
+                reduce_only=item.reduceOnly,
+                fills=(),
+                status=_FROM_BYBIT_STATUS[item.orderStatus],
+                ext_id=item.orderId,
+            )
+        if item.orderType == "Limit":
+            return StopLimitOrder(
+                venue=Venue.BYBIT,
+                account_id=account_id,
+                id=order_id,
+                iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+                side=MarketMapper.from_bybit_side(item.side),
+                qty=Quantity.from_str(item.qty),
+                stop_price=Price.from_str(item.triggerPrice),
+                exec_price=Price.from_str(item.price),
+                reduce_only=item.reduceOnly,
+                tif=_FROM_BYBIT_TIF[item.timeInForce],
+                fills=(),
+                status=_FROM_BYBIT_STATUS[item.orderStatus],
+                ext_id=item.orderId,
+            )
+        raise ValueError(
+            f"Unknown Bybit orderType: {item.orderType} (is_stop={is_stop})"
+        )
+
+    if item.orderType == "Market":
+        return MarketOrder(
+            venue=Venue.BYBIT,
+            account_id=account_id,
+            id=order_id,
+            iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+            side=MarketMapper.from_bybit_side(item.side),
+            qty=Quantity.from_str(item.qty),
+            reduce_only=item.reduceOnly,
+            fills=(),
+            status=_FROM_BYBIT_STATUS[item.orderStatus],
+            ext_id=item.orderId,
+        )
+
+    if item.orderType == "Limit":
+        return LimitOrder(
+            venue=Venue.BYBIT,
+            account_id=account_id,
+            id=order_id,
+            iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+            side=MarketMapper.from_bybit_side(item.side),
+            qty=Quantity.from_str(item.qty),
+            price=Price.from_str(item.price),
+            reduce_only=item.reduceOnly,
+            tif=_FROM_BYBIT_TIF[item.timeInForce],
+            fills=(),
+            status=_FROM_BYBIT_STATUS[item.orderStatus],
+            ext_id=item.orderId,
+        )
+
+    raise ValueError(
+        f"Unknown Bybit orderType: {item.orderType} (is_stop={is_stop})"
+    )
 
 
-def _to_fill_event(item: FillItem) -> FillEvent:
-    order_id = Id.from_str(item.orderLinkId)
-    fill = Fill(
+def _from_bybit_fill(account_id: Id, item: FillItem) -> Fill:
+    exchange = Exchange.BYBIT
+    category = InstrumentMapper.from_bybit_category(item.category)
+    ticker = Ticker(item.symbol)
+
+    return Fill(
+        id=Id.new(),
+        venue=Venue.BYBIT,
+        account_id=account_id,
+        order_id=Id.from_str(item.orderLinkId),
+        iid=InstrumentId(exchange, category, ticker),
         time=TimeMapper.from_bybit_time(item.execTime),
         side=MarketMapper.from_bybit_side(item.side),
-        price=Price(float(item.execPrice)),
-        qty=Quantity(float(item.execQty)),
-        commission=Amount(float(item.execFee)),
-        id=Id.new(),
-        order_id=order_id,
+        price=Price.from_str(item.execPrice),
+        qty=Quantity.from_str(item.execQty),
+        commission=Amount.from_str(item.execFee),
         ext_id=item.execId,
     )
 
-    return FillEvent(order_id=order_id, fill=fill)
 
-
-def _to_order_event(item: OrderItem) -> OrderEvent:
-    order_id = Id.from_str(item.orderLinkId)
-    status = item.orderStatus
-
-    match status:
-        case "New" | "Untriggered":
-            qty = Quantity(float(item.qty)) if item.qty else None
-            price = (
-                Price(float(item.price))
-                if item.price and item.orderType == "Limit"
-                else None
-            )
-            stop_price = (
-                Price(float(item.triggerPrice))
-                if item.triggerPrice and float(item.triggerPrice) > 0
-                else None
-            )
-            return OrderPosted(
-                order_id=order_id,
-                ext_id=item.orderId,
-                qty=qty,
-                price=price,
-                stop_price=stop_price,
-            )
-        case "Filled":
-            return OrderFilled(order_id=order_id)
-        case "Cancelled":
-            reason = (
-                item.rejectReason
-                if item.rejectReason not in _NORMAL_CANCEL_REASONS
-                else None
-            )
-            return OrderCanceled(order_id=order_id, reason=reason)
-        case "Deactivated":
-            reason = item.rejectReason or "Deactivated by exchange"
-            return OrderCanceled(order_id=order_id, reason=reason)
-        case "Rejected":
-            reason = item.rejectReason or "Rejected by exchange"
-            return OrderRejected(order_id=order_id, reason=reason)
-        case _:
-            raise ValueError(f"Unexpected Bybit orderStatus: {status}")
-
-
-def _to_domain_order(cat: Category, item: OrderItem) -> AnyOrder:
-    order_id = Id.from_str(item.orderLinkId) if item.orderLinkId else Id.new()
-    iid = InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol))
-    side = MarketMapper.from_bybit_side(item.side)
-    qty = Quantity(float(item.qty))
-    status = _from_bybit_order_status(item.orderStatus)
-    is_stop = bool(item.triggerPrice and float(item.triggerPrice) > 0)
-
-    match (is_stop, item.orderType):
-        case (True, "Market"):
-            return StopOrder(
-                id=order_id,
-                iid=iid,
-                side=side,
-                qty=qty,
-                stop_price=Price(float(item.triggerPrice)),
-                reduce_only=item.reduceOnly,
-                fills=[],
-                ext_id=item.orderId,
-                status=status,
-            )
-        case (True, "Limit"):
-            return StopLimitOrder(
-                id=order_id,
-                iid=iid,
-                side=side,
-                qty=qty,
-                stop_price=Price(float(item.triggerPrice)),
-                exec_price=Price(float(item.price)),
-                reduce_only=item.reduceOnly,
-                tif=_from_bybit_tif(item.timeInForce),
-                fills=[],
-                ext_id=item.orderId,
-                status=status,
-            )
-        case (False, "Limit"):
-            return LimitOrder(
-                id=order_id,
-                iid=iid,
-                side=side,
-                qty=qty,
-                price=Price(float(item.price)),
-                reduce_only=item.reduceOnly,
-                tif=_from_bybit_tif(item.timeInForce),
-                fills=[],
-                ext_id=item.orderId,
-                status=status,
-            )
-        case (False, "Market"):
-            return MarketOrder(
-                id=order_id,
-                iid=iid,
-                side=side,
-                qty=qty,
-                reduce_only=item.reduceOnly,
-                fills=[],
-                ext_id=item.orderId,
-                status=status,
-            )
-        case _:
-            raise ValueError(
-                f"Unknown Bybit orderType: {item.orderType} "
-                f"(is_stop={is_stop})"
-            )
-
-
-def _from_bybit_order_status(status: str) -> OrderStatus:
-    match status:
-        case "New" | "Untriggered":
-            return OrderStatus.POSTED
-        case "PartiallyFilled":
-            return OrderStatus.PARTIAL
-        case "Filled":
-            return OrderStatus.FILLED
-        case "Cancelled":
-            return OrderStatus.CANCELED
-        case "Rejected":
-            return OrderStatus.REJECTED
-        case _:
-            raise ValueError(f"Unknown Bybit orderStatus: {status}")
-
-
-_BYBIT_TIF: dict[TimeInForce, str] = {
-    TimeInForce.GTC: "GTC",
-    TimeInForce.IOC: "IOC",
-    TimeInForce.FOK: "FOK",
-    TimeInForce.POST_ONLY: "PostOnly",
+_FROM_BYBIT_STATUS: dict[str, OrderStatus] = {
+    "New": OrderStatus.POSTED,
+    "Untriggered": OrderStatus.POSTED,
+    "Triggered": OrderStatus.POSTED,
+    "PartiallyFilled": OrderStatus.PARTIAL,
+    "Filled": OrderStatus.FILLED,
+    "Cancelled": OrderStatus.CANCELED,
+    # Если условный ордер отменён до срабатывания триггера
+    # Bybit присылает Deactivated
+    "Deactivated": OrderStatus.CANCELED,
+    "Rejected": OrderStatus.REJECTED,
 }
 
 _FROM_BYBIT_TIF: dict[str, TimeInForce] = {
@@ -350,9 +302,14 @@ _FROM_BYBIT_TIF: dict[str, TimeInForce] = {
     "PostOnly": TimeInForce.POST_ONLY,
 }
 
-_NORMAL_CANCEL_REASONS = (
-    "",
-    "EC_NoError",
-    "EC_PerCancelRequest",
-    "CancelByUser",
-)
+_TO_BYBIT_TIF: dict[TimeInForce, str] = {
+    TimeInForce.GTC: "GTC",
+    TimeInForce.IOC: "IOC",
+    TimeInForce.FOK: "FOK",
+    TimeInForce.POST_ONLY: "PostOnly",
+}
+
+_TO_BYBIT_DIRECTION: dict[Side, int] = {
+    Side.BUY: 1,  # срабатывает при росте до triggerPrice (стоп-покупка)
+    Side.SELL: 2,  # срабатывает при падении до triggerPrice (стоп-продажа)
+}

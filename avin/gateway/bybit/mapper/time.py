@@ -13,20 +13,8 @@ from avin.domain.time.timeframe import TimeFrame
 
 class TimeMapper:
     @staticmethod
-    def to_bybit_time(time: Time) -> int:
-        return time.ts // MILLI
-
-    @staticmethod
     def from_bybit_time(ms: int | str) -> Time:
         return Time(int(ms) * MILLI)
-
-    @staticmethod
-    def to_bybit_tf(tf: TimeFrame) -> str:
-        interval = _TO_BYBIT_TF.get(tf)
-        if interval is None:
-            raise ValueError(f"Unsupported Bybit timeframe: {tf}")
-
-        return interval
 
     @staticmethod
     def from_bybit_tf(interval: str) -> TimeFrame:
@@ -35,6 +23,18 @@ class TimeMapper:
             raise ValueError(f"Unknown Bybit interval: {interval}")
 
         return tf
+
+    @staticmethod
+    def to_bybit_time(time: Time) -> int:
+        return time.ts // MILLI
+
+    @staticmethod
+    def to_bybit_tf(tf: TimeFrame) -> str:
+        interval = _TO_BYBIT_TF.get(tf)
+        if interval is None:
+            raise ValueError(f"Unsupported Bybit timeframe: {tf}")
+
+        return interval
 
 
 _TO_BYBIT_TF: dict[TimeFrame, str] = {

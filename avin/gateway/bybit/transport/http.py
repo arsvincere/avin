@@ -105,6 +105,9 @@ class BybitHttp:
 
         return await asyncio.to_thread(_decompress_csv, raw)
 
+    async def fetch_account_info(self) -> dict[str, Any]:
+        return await self._get_private("/v5/user/query-api", {})
+
     async def post_order(self, payload: dict[str, Any]) -> dict[str, Any]:
         return await self._post_private("/v5/order/create", payload)
 

@@ -5,8 +5,6 @@
 #  https://avin.info
 # ────────────────────────────────────────────────────────────────────────────
 
-from __future__ import annotations
-
 from avin.gateway.bybit.mapper.account import AccountMapper
 from avin.gateway.bybit.mapper.instrument import InstrumentMapper
 from avin.gateway.bybit.mapper.market import MarketMapper

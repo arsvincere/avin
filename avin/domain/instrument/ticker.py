@@ -11,8 +11,6 @@ import re
 
 import msgspec
 
-_TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._-]*$")
-
 
 class Ticker(msgspec.Struct, frozen=True):
     value: str
@@ -39,3 +37,6 @@ class Ticker(msgspec.Struct, frozen=True):
     @classmethod
     def from_key(cls, key: str) -> Ticker:
         return cls(key)
+
+
+_TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._-]*$")

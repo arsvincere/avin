@@ -6,11 +6,11 @@
 # ────────────────────────────────────────────────────────────────────────────
 
 from collections.abc import Sequence
+from enum import Flag, auto
 from typing import Any
 
 from avin.domain.account.account import Account
 from avin.domain.chart.bar import Bar
-from avin.domain.command.order import AmendOrder, CancelOrder, PostOrder
 from avin.domain.command.stream import (
     SubBars,
     SubTicks,
@@ -24,6 +24,7 @@ from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.venue import Venue
+from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.gate.exec import BybitExec
@@ -31,6 +32,13 @@ from avin.gateway.bybit.gate.history import BybitHistory
 from avin.gateway.bybit.gate.stream import BybitStream
 from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
+
+
+class GateMode(Flag):
+    HISTORY = auto()
+    STREAM = auto()
+    EXEC = auto()
+    FULL = HISTORY | STREAM | EXEC
 
 
 class BybitGateway:
@@ -49,14 +57,25 @@ class BybitGateway:
         )
 
         self._history = BybitHistory(self._http)
-        self._stream: BybitStream | None = (
-            BybitStream(self._ws, sink) if sink is not None else None
-        )
-        self._exec: BybitExec | None = (
-            BybitExec(self._http, self._ws, sink)
-            if sink is not None and api_key and api_secret
-            else None
-        )
+        self._stream: BybitStream | None = None
+        self._exec: BybitExec | None = None
+        self._mode = GateMode.HISTORY
+        self._connected = False
+
+        if sink is not None:
+            self._stream = BybitStream(self._ws, sink)
+            self._mode |= GateMode.STREAM
+            if api_key and api_secret:
+                self._exec = BybitExec(self._http, self._ws, sink)
+                self._mode |= GateMode.EXEC
+
+    @property
+    def mode(self) -> GateMode:
+        return self._mode
+
+    @property
+    def is_connected(self) -> bool:
+        return self._connected
 
     @property
     def venue(self) -> Venue:
@@ -67,12 +86,21 @@ class BybitGateway:
         return Provider.BYBIT
 
     async def connect(self) -> None:
+        if self._connected:
+            return
+
         await self._http.open()
-        if self._exec is not None:
+        if GateMode.EXEC in self._mode:
+            assert self._exec is not None
             await self._exec.start_stream()
+            await self._exec.sync_all_accounts()
+
+        self._connected = True
 
     async def disconnect(self) -> None:
-        if self._exec is not None:
+        self._connected = False
+        if GateMode.EXEC in self._mode:
+            assert self._exec is not None
             self._exec.reset_stream()
 
         await self._ws.close()
@@ -86,12 +114,15 @@ class BybitGateway:
     async def available_range(
         self, iid: InstrumentId, md: MarketData
     ) -> TimeRange | None:
+        self._require_connected()
         return await self._history.available_range(iid, md)
 
     async def fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
+        self._require_connected()
         return await self._history.fetch_info(iid)
 
     async def fetch_instruments(self) -> list[InstrumentInfo]:
+        self._require_connected()
         return await self._history.fetch_instruments()
 
     async def fetch_bars(
@@ -100,62 +131,89 @@ class BybitGateway:
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]:
+        self._require_connected()
         return await self._history.fetch_bars(iid, tf, time_range)
 
     async def fetch_ticks(
         self, iid: InstrumentId, time_range: TimeRange
     ) -> list[Tick]:
+        self._require_connected()
         return await self._history.fetch_ticks(iid, time_range)
 
     # ── StreamGate ──────────────────────────────────────────────────────────
 
-    async def sub_bars(self, subscriptions: Sequence[SubBars]) -> None:
-        await self._require_stream().sub_bars(subscriptions)
+    async def sub_bars(self, subs: Sequence[SubBars]) -> None:
+        await self._require_stream().sub_bars(subs)
 
-    async def unsub_bars(self, subscriptions: Sequence[UnsubBars]) -> None:
-        await self._require_stream().unsub_bars(subscriptions)
+    async def unsub_bars(self, subs: Sequence[UnsubBars]) -> None:
+        await self._require_stream().unsub_bars(subs)
 
-    async def sub_ticks(self, subscriptions: Sequence[SubTicks]) -> None:
-        await self._require_stream().sub_ticks(subscriptions)
+    async def sub_ticks(self, subs: Sequence[SubTicks]) -> None:
+        await self._require_stream().sub_ticks(subs)
 
-    async def unsub_ticks(self, subscriptions: Sequence[UnsubTicks]) -> None:
-        await self._require_stream().unsub_ticks(subscriptions)
+    async def unsub_ticks(self, subs: Sequence[UnsubTicks]) -> None:
+        await self._require_stream().unsub_ticks(subs)
 
     # ── ExecGate ────────────────────────────────────────────────────────────
 
-    async def sync_all_accounts(self) -> tuple[Account, ...]: ...  # TODO: me
+    @property
+    def accounts(self) -> tuple[Account, ...]:
+        return self._require_exec().accounts
 
-    async def sync_account(self, account_id) -> Account: ...  # TODO: me
+    def account(self, name: str) -> Account | None:
+        return self._require_exec().account(name)
 
-    async def post_order(self, cmd: PostOrder) -> None:
-        await self._require_exec().post_order(cmd)
+    async def sync_all_accounts(self) -> tuple[Account, ...]:
+        return await self._require_exec().sync_all_accounts()
 
-    async def amend_order(self, cmd: AmendOrder) -> None:
-        await self._require_exec().amend_order(cmd)
+    async def sync_account(self, account: Account) -> Account:
+        return await self._require_exec().sync_account(account)
 
-    async def cancel_order(self, cmd: CancelOrder) -> None:
-        await self._require_exec().cancel_order(cmd)
+    async def post_order(self, order: AnyOrder) -> None:
+        await self._require_exec().post_order(order)
+
+    async def amend_order(self, order: AnyOrder) -> None:
+        await self._require_exec().amend_order(order)
+
+    async def cancel_order(self, order: AnyOrder) -> None:
+        await self._require_exec().cancel_order(order)
 
     # ── Internal ────────────────────────────────────────────────────────────
 
-    def _require_stream(self) -> BybitStream:
-        if self._stream is None:
-            raise RuntimeError("StreamGate requires EventSink")
+    def _require_connected(self) -> None:
+        if not self._connected:
+            raise RuntimeError("BybitGateway is not connected")
 
+    def _require_stream(self) -> BybitStream:
+        if GateMode.STREAM not in self._mode:
+            raise RuntimeError("StreamGate is not enabled")
+
+        self._require_connected()
+        assert self._stream is not None
         return self._stream
 
     def _require_exec(self) -> BybitExec:
-        if self._exec is None:
-            raise RuntimeError(
-                "ExecGate requires EventSink and Bybit API credentials"
-            )
+        if GateMode.EXEC not in self._mode:
+            raise RuntimeError("ExecGate is not enabled")
 
+        self._require_connected()
+        assert self._exec is not None
         return self._exec
 
     def _on_public_msg(self, category: str, msg: dict[str, Any]) -> None:
-        if self._stream is not None:
-            self._stream.on_message(category, msg)
+        if GateMode.STREAM not in self._mode:
+            raise RuntimeError(
+                "Received Bybit public WS message without StreamGate"
+            )
+
+        assert self._stream is not None
+        self._stream.on_message(category, msg)
 
     def _on_private_msg(self, tag: str, msg: dict[str, Any]) -> None:
-        if self._exec is not None:
-            self._exec.on_message(tag, msg)
+        if GateMode.EXEC not in self._mode:
+            raise RuntimeError(
+                "Received Bybit private WS message without ExecGate"
+            )
+
+        assert self._exec is not None
+        self._exec.on_message(tag, msg)
