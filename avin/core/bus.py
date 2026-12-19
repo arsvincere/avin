@@ -1,16 +1,16 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import enum
+import logging
 from collections import defaultdict, deque
 from collections.abc import Callable
-from enum import IntEnum, auto
 from typing import Any, Protocol
 
 from avin.core.id import Id
+
+log = logging.getLogger(__name__)
 
 
 class Request(Protocol):
@@ -105,6 +105,7 @@ class Bus:
         self._enqueue(_Kind.SEND, msg)
 
     def publish(self, msg: object) -> None:
+        log.debug(f"Bus publish: {msg}")
         self._enqueue(_Kind.PUBLISH, msg)
 
     def request[T: Response](
@@ -184,11 +185,11 @@ class Bus:
                 callback(item)
 
 
-class _Kind(IntEnum):
-    SEND = auto()
-    PUBLISH = auto()
-    REQUEST = auto()
-    RESPONSE = auto()
+class _Kind(enum.IntEnum):
+    SEND = enum.auto()
+    PUBLISH = enum.auto()
+    REQUEST = enum.auto()
+    RESPONSE = enum.auto()
 
 
 type _Handlers = dict[type[Any], Callable[[Any], None]]

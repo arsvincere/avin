@@ -1,23 +1,20 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-import PySide6  # noqa: F401 # isort: skip
-from __feature__ import snake_case  # type: ignore # noqa: F401 # isort: skip
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import logging
 
+import PySide6QtAds as QtAds
 from PySide6.QtCore import QCoreApplication, Qt, Signal
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
-    QDockWidget,
     QLabel,
     QMainWindow,
     QWidget,
 )
 
+from avin.app.live.layout import WindowLayout
+from avin.app.live.toolbar import LiveToolBar
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
 from avin.app.widget.watchlist.widget import WatchlistWidget
@@ -38,89 +35,148 @@ class LiveMainWindow(QMainWindow):
     ) -> None:
         super().__init__(parent)
 
+        self._dir = ctx.wsp.dirs.live
         self._host = LiveHost(ctx)
-        self._ui = UiContext(
-            ctx=ctx,
-            bus=Bus(),
-            sink=self._host.inbox,
-        )
-
-        self._setup_window()
-        self._setup_dock_options()
-        self._setup_central_widget()
-        self._setup_watchlist_dock()
-        self._setup_account_dock()
-        self._setup_right_dock()
-        self._connect_signals()
-
         self._host.start(self._wakeup.emit)
+        self._ui = UiContext(ctx=ctx, bus=Bus(), sink=self._host.inbox)
+        self._wakeup.connect(self._on_wakeup)  # need connect before widgets
+
+        try:
+            self._setup_window()
+            self._setup_toolbar()
+            self._setup_dock_manager()
+            self._setup_central_widget()
+            self._setup_watchlist_dock()
+            self._setup_account_dock()
+            self._setup_right_dock()
+            self._connect_signals()
+            self._restore_layout()
+        except Exception:
+            self._host.stop()
+            raise
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        WindowLayout.save(self._dir, self, self._dock_manager)
+        super().closeEvent(event)
 
     def _setup_window(self) -> None:
-        self.set_window_title("AVIN Terminal")
-        self.resize(1280, 720)
+        self.setWindowTitle("AVIN Live")
 
-    def _setup_dock_options(self) -> None:
-        options = (
-            QMainWindow.DockOption.AllowNestedDocks
-            | QMainWindow.DockOption.AllowTabbedDocks
-            | QMainWindow.DockOption.AnimatedDocks
-        )
-        self.set_dock_options(options)
+    def _setup_toolbar(self) -> None:
+        self._toolbar = LiveToolBar(self)
+        self.addToolBar(Qt.ToolBarArea.RightToolBarArea, self._toolbar)
+        self._toolbar.shutdown.triggered.connect(self.close)
 
-        self.set_corner(
-            Qt.Corner.TopLeftCorner,
-            Qt.DockWidgetArea.LeftDockWidgetArea,
+    def _setup_dock_manager(self) -> None:
+        # Включает живую перерисовку виджетов прямо во время перетаскивания
+        # сплиттера между панелями
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.OpaqueSplitterResize, True
         )
-        self.set_corner(
-            Qt.Corner.BottomLeftCorner,
-            Qt.DockWidgetArea.LeftDockWidgetArea,
+        # Отслеживает, в какой именно док-панели сейчас находится фокус ввода
+        # QApplication.focusWidget(), и помечает её активной
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.FocusHighlighting, True
         )
-        self.set_corner(
-            Qt.Corner.TopRightCorner,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+        # Убирает кнопку закрытия [X] с активной вкладки
+        # (закрытие остаётся доступным через контекстное меню вкладки)
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.ActiveTabHasCloseButton, False
         )
-        self.set_corner(
-            Qt.Corner.BottomRightCorner,
-            Qt.DockWidgetArea.RightDockWidgetArea,
+        # Убирает кнопку закрытия области [X] из заголовка дока
+        # (закрытие остаётся доступным через контекстное меню вкладки)
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.DockAreaHasCloseButton, False
         )
+        # Убирает кнопку открепления (undock) из заголовка дока
+        # (открепить панель можно перетаскиванием или через контекстное меню)
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.DockAreaHasUndockButton, False
+        )
+        # Убирает выпадающую стрелку списка вкладок (▼) из заголовка дока
+        QtAds.CDockManager.setConfigFlag(
+            QtAds.CDockManager.eConfigFlag.DockAreaHasTabsMenuButton, False
+        )
+        # Включает механизм автоскрытия панелей (pin/unpin к краям окна,
+        # как в IDE/VS Code), но без добавления кнопки-булавки в заголовок
+        QtAds.CDockManager.setAutoHideConfigFlags(
+            QtAds.CDockManager.eAutoHideFlag.AutoHideFeatureEnabled
+        )
+
+        self._dock_manager = QtAds.CDockManager(self)
+        self._dock_manager.setStyleSheet("")
 
     def _setup_central_widget(self) -> None:
         label = QLabel("Hello, AVIN!", parent=self)
-        label.set_alignment(Qt.AlignmentFlag.AlignCenter)
-        self.set_central_widget(label)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        dock = QtAds.CDockWidget("Chart", self)
+        dock.setObjectName("ChartDock")
+        dock.setWidget(label)
+        self._dock_manager.setCentralWidget(dock)
 
     def _setup_watchlist_dock(self) -> None:
         widget = WatchlistWidget(self._ui, parent=self)
-        dock = QDockWidget("Watchlist", parent=self)
-        dock.set_object_name("WatchlistDock")
-        dock.set_widget(widget)
-        self.add_dock_widget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+        # dock = QtAds.CDockWidget("Watchlist", self)
+        # dock.setObjectName("WatchlistDock")
+        # dock.setWidget(widget)
+        # self._dock_manager.addDockWidget(
+        #     QtAds.DockWidgetArea.LeftDockWidgetArea, dock
+        # )
+        dock = self._create_dock("Watchlist", "WatchlistDock", widget)
+        self._dock_manager.addDockWidget(
+            QtAds.DockWidgetArea.LeftDockWidgetArea, dock
+        )
 
     def _setup_account_dock(self) -> None:
         widget = AccountWidget(self._ui, parent=self)
-        dock = QDockWidget("Account", parent=self)
-        dock.set_object_name("AccountDock")
-        dock.set_widget(widget)
-        self.add_dock_widget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
+        dock = QtAds.CDockWidget("Account", self)
+        dock.setObjectName("AccountDock")
+        dock.setWidget(widget)
+        self._dock_manager.addDockWidget(
+            QtAds.DockWidgetArea.BottomDockWidgetArea, dock
+        )
 
     def _setup_right_dock(self) -> None:
         label = QLabel("Right Panel", parent=self)
-        label.set_alignment(Qt.AlignmentFlag.AlignCenter)
-        label.set_fixed_width(200)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        dock = QDockWidget("Order Book", parent=self)
-        dock.set_object_name("RightDock")
-        dock.set_widget(label)
-        self.add_dock_widget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+        dock = QtAds.CDockWidget("Order Book", self)
+        dock.setObjectName("RightDock")
+        dock.setWidget(label)
+        self._dock_manager.addDockWidget(
+            QtAds.DockWidgetArea.RightDockWidgetArea, dock
+        )
+
+    def _create_dock(
+        self,
+        title: str,
+        object_name: str,
+        widget: QWidget,
+        closable: bool = False,
+    ) -> QtAds.CDockWidget:
+        dock = QtAds.CDockWidget(title, self)
+        dock.setObjectName(object_name)
+        dock.setWidget(widget)
+        if closable:
+            dock.setFeature(_DELETE_ON_CLOSE, True)
+
+        return dock
 
     def _connect_signals(self) -> None:
         app = QCoreApplication.instance()
         assert app is not None
         app.aboutToQuit.connect(self._host.stop)
 
-        self._wakeup.connect(self._on_wakeup)
+    def _restore_layout(self) -> None:
+        restored = WindowLayout.restore(self._dir, self, self._dock_manager)
+        if not restored:
+            self.showMaximized()
 
     def _on_wakeup(self) -> None:
         for event in self._host.outbox.drain_events():
-            log.info(event)
+            log.debug(f"LiveMainWindow: {event}")
             self._ui.bus.publish(event)
+
+
+_DELETE_ON_CLOSE = QtAds.CDockWidget.DockWidgetFeature.DockWidgetDeleteOnClose

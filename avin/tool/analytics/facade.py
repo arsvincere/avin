@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.runtime.context import Context
 from avin.tool.analytics.bar.profiler import BarProfiler

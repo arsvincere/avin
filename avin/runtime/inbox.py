@@ -1,14 +1,14 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import asyncio
+import logging
 
 from avin.domain.command.any import AnyCommand
 from avin.domain.command.protocol import CommandSink
+
+log = logging.getLogger(__name__)
 
 
 class Inbox:
@@ -35,6 +35,7 @@ class Inbox:
         self._active = False
 
     def send_command(self, cmd: AnyCommand) -> None:
+        log.debug(f"Inbox: {cmd}")
         if not self._active:
             raise RuntimeError("Inbox is closed")
 

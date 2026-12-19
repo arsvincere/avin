@@ -1,29 +1,32 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import re
 from pathlib import Path
-from string import Template
 
 import msgspec
-
-import PySide6  # noqa: F401 # isort: skip
-from __feature__ import snake_case  # type: ignore # noqa: F401 # isort: skip
-
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 from avin.app.style.theme import Theme
 
 _QSS_DIR = Path(__file__).resolve().parent / "qss"
+_VAR_RE = re.compile(r"var\(--([a-z0-9-]+)\)")
+_QSS_FILES: tuple[str, ...] = (
+    "base.qss",
+    "view.qss",
+    "control.qss",
+    "tab.qss",
+    "dock.qss",
+    "avin.qss",
+)
 
 
-class StyleManager:
+class ThemeManager:
     def __init__(self, theme: Theme) -> None:
         self._theme = theme
+        self._tokens = _build_tokens(theme)
 
     @property
     def theme(self) -> Theme:
@@ -32,36 +35,45 @@ class StyleManager:
     def apply(self, app: QApplication) -> None:
         self._apply_palette(app)
         qss = self._compile_qss()
-        app.set_style_sheet(qss)
+        app.setStyleSheet(qss)
 
     def _compile_qss(self) -> str:
-        tokens = msgspec.structs.asdict(self._theme)
         parts: list[str] = []
 
-        for path in sorted(_QSS_DIR.glob("*.qss")):
+        for name in _QSS_FILES:
+            path = _QSS_DIR / name
+            if not path.is_file():
+                raise FileNotFoundError(f"QSS file not found: {path}")
             raw = path.read_text(encoding="utf-8")
-            parts.append(Template(raw).substitute(tokens))
+            parts.append(_VAR_RE.sub(self._replace_var, raw))
 
-        return "\n".join(parts)
+        return "\n\n".join(parts)
+
+    def _replace_var(self, match: re.Match[str]) -> str:
+        key = match.group(1)
+        if key not in self._tokens:
+            raise KeyError(f"Unknown theme token: --{key}")
+        return self._tokens[key]
 
     def _apply_palette(self, app: QApplication) -> None:
         t = self._theme
-        palette = QPalette()
+        p = QPalette()
 
-        palette.set_color(QPalette.ColorRole.Window, QColor(t.bg_base))
-        palette.set_color(
-            QPalette.ColorRole.WindowText, QColor(t.text_primary)
-        )
-        palette.set_color(QPalette.ColorRole.Base, QColor(t.bg_panel))
-        palette.set_color(QPalette.ColorRole.AlternateBase, QColor(t.bg_base))
-        palette.set_color(QPalette.ColorRole.Text, QColor(t.text_primary))
-        palette.set_color(QPalette.ColorRole.Button, QColor(t.bg_elevated))
-        palette.set_color(
-            QPalette.ColorRole.ButtonText, QColor(t.text_primary)
-        )
-        palette.set_color(QPalette.ColorRole.Highlight, QColor(t.accent))
-        palette.set_color(
-            QPalette.ColorRole.HighlightedText, QColor(t.text_primary)
-        )
+        p.setColor(QPalette.ColorRole.Window, QColor(t.bg_base))
+        p.setColor(QPalette.ColorRole.WindowText, QColor(t.fg_primary))
+        p.setColor(QPalette.ColorRole.Base, QColor(t.bg_lighter))
+        p.setColor(QPalette.ColorRole.AlternateBase, QColor(t.bg_base))
+        p.setColor(QPalette.ColorRole.Text, QColor(t.fg_primary))
+        p.setColor(QPalette.ColorRole.Button, QColor(t.bg_lightest))
+        p.setColor(QPalette.ColorRole.ButtonText, QColor(t.fg_primary))
+        p.setColor(QPalette.ColorRole.Highlight, QColor(t.accent))
+        p.setColor(QPalette.ColorRole.HighlightedText, QColor(t.fg_primary))
 
-        app.set_palette(palette)
+        app.setPalette(p)
+
+
+def _build_tokens(theme: Theme) -> dict[str, str]:
+    return {
+        key.replace("_", "-"): str(val)
+        for key, val in msgspec.structs.asdict(theme).items()
+    }

@@ -1,162 +1,18 @@
 /* Base & Windows ***********************************************************/
 QMainWindow::separator {
-    background-color: ${border_subtle};
-    width: 2px;
-    height: 2px;
+    background-color: var(--bg-lighter);
+    width: var(--border-bold-size);
+    height: var(--border-bold-size);
 }
 
 QMainWindow::separator:hover {
-    background-color: ${accent};
+    background-color: var(--accent);
 }
 
 QWidget {
-    background-color: ${bg_base};
-    color: ${text_primary};
-    font-family: ${font_ui};
-    font-size: ${font_size}px;
+    background-color: var(--bg-base);
+    color: var(--fg-primary);
+    font-family: var(--font-base);
+    font-size: var(--font-base-size);
 }
 
-/* Dock Widgets *************************************************************/
-QDockWidget {
-    titlebar-close-icon: none;
-    titlebar-normal-icon: none;
-}
-
-QDockWidget::title {
-    background-color: ${bg_elevated};
-    color: ${text_secondary};
-    padding: 5px 8px;
-    border-bottom: 1px solid ${border_subtle};
-    font-weight: bold;
-}
-
-/* Tabs *********************************************************************/
-QTabBar::tab {
-    background-color: ${bg_panel};
-    color: ${text_secondary};
-    padding: 5px 12px;
-    border: 1px solid ${border_subtle};
-    border-bottom: none;
-}
-
-QTabBar::tab:selected {
-    background-color: ${bg_elevated};
-    color: ${text_primary};
-    border-top: 2px solid ${accent};
-}
-
-/* Tab Widget & Account Corner */
-QTabWidget::pane {
-    border: 1px solid ${border_subtle};
-    background-color: ${bg_panel};
-}
-
-QLabel#AccountCornerBalance {
-    color: ${text_primary};
-    font-family: ${font_mono};
-    font-weight: bold;
-    padding: 0 10px;
-}
-
-/* Tree & Tables ************************************************************/
-QTableView,
-QTreeWidget,
-QTreeView {
-    background-color: ${bg_panel};
-    alternate-background-color: ${bg_base};
-    border: 1px solid ${border_subtle};
-    outline: 0;
-}
-
-QTreeWidget::item,
-QTreeView::item {
-    padding: 3px 6px;
-}
-
-QTreeWidget::item:hover,
-QTreeView::item:hover {
-    background-color: ${bg_hover};
-}
-
-QTreeWidget::item:selected,
-QTreeView::item:selected {
-    background-color: ${bg_selected};
-    color: ${text_primary};
-}
-
-QHeaderView::section {
-    background-color: ${bg_elevated};
-    color: ${text_secondary};
-    padding: 4px 6px;
-    border: none;
-    border-right: 1px solid ${border_subtle};
-    border-bottom: 1px solid ${border_subtle};
-}
-
-/* Scrollbars ***************************************************************/
-QScrollBar:vertical {
-    background-color: ${bg_base};
-    width: 8px;
-    margin: 0;
-}
-
-QScrollBar::handle:vertical {
-    background-color: ${border_strong};
-    border-radius: ${radius}px;
-    min-height: 24px;
-}
-
-QScrollBar::handle:vertical:hover {
-    background-color: ${text_muted};
-}
-
-QScrollBar::add-line:vertical,
-QScrollBar::sub-line:vertical {
-    height: 0;
-}
-
-/* Toolbars, Buttons & Menus ************************************************/
-QToolBar {
-    background-color: ${bg_panel};
-    border: none;
-    border-bottom: 1px solid ${border_subtle};
-    padding: 2px 4px;
-    spacing: 4px;
-}
-
-QToolButton {
-    background-color: transparent;
-    color: ${text_primary};
-    border: 1px solid transparent;
-    border-radius: ${radius}px;
-    padding: 4px 8px;
-}
-
-QToolButton:hover {
-    background-color: ${bg_hover};
-    border-color: ${border_subtle};
-}
-
-QToolButton:pressed,
-QToolButton:open {
-    background-color: ${bg_selected};
-}
-
-QToolButton::menu-indicator {
-    image: none;
-}
-
-QMenu {
-    background-color: ${bg_elevated};
-    color: ${text_primary};
-    border: 1px solid ${border_strong};
-    padding: 4px 0;
-}
-
-QMenu::item {
-    padding: 5px 24px 5px 12px;
-}
-
-QMenu::item:selected {
-    background-color: ${bg_selected};
-}

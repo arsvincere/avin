@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
 
@@ -12,54 +9,104 @@ class Theme(msgspec.Struct, frozen=True):
     name: str
 
     # Backgrounds
+    bg_darkest: str
+    bg_darker: str
+    bg_dark: str
     bg_base: str
-    bg_panel: str
-    bg_elevated: str
+    bg_light: str
+    bg_lighter: str
+    bg_lightest: str
     bg_hover: str
     bg_selected: str
 
-    # Borders
-    border_subtle: str
-    border_strong: str
-
     # Text
-    text_primary: str
-    text_secondary: str
-    text_muted: str
+    fg_title: str
+    fg_primary: str
+    fg_secondary: str
+    fg_muted: str
 
-    # Accents & Trading
+    # Borders
+    border_high: str
+    border_base: str
+    border_dim: str
+
+    # Accents
     accent: str
     accent_hover: str
+
+    # Trading
     bid: str
     ask: str
+    buy: str
+    sell: str
+    bear: str
+    bull: str
+
+    # Levels
+    error: str
     warning: str
+    info: str
+    debug: str
 
-    # Typography & Metrics
-    font_ui: str
+    # Typography
+    font_title: str
+    font_base: str
     font_mono: str
-    font_size: int
-    radius: int
+    font_title_size: str
+    font_base_size: str
+    font_mono_size: str
+
+    # Metrics
+    radius: str
+    border_size: str
+    border_bold_size: str
 
 
-DARK_THEME = Theme(
-    name="Dark",
-    bg_base="#121417",
-    bg_panel="#181b20",
-    bg_elevated="#20242b",
-    bg_hover="#282d36",
-    bg_selected="#2d3542",
-    border_subtle="#252932",
-    border_strong="#363c48",
-    text_primary="#e6e9ef",
-    text_secondary="#9aa3b2",
-    text_muted="#636c7e",
-    accent="#3b82f6",
-    accent_hover="#2563eb",
-    bid="#22c55e",
-    ask="#ef4444",
-    warning="#f59e0b",
-    font_ui="Inter, Segoe UI, Sans-Serif",
-    font_mono="JetBrains Mono, Monospace",
-    font_size=13,
-    radius=4,
+KANAGAWA = Theme(
+    name="Kanagawa",
+    # Backgrounds
+    bg_darkest="#16161D",
+    bg_darker="#181820",
+    bg_dark="#1a1a22",
+    bg_base="#1F1F28",
+    bg_light="#2A2A37",
+    bg_lighter="#363646",
+    bg_lightest="#54546D",
+    bg_hover="#2D4F67",
+    bg_selected="#658594",
+    # Text
+    fg_title="#F2ECBC",
+    fg_primary="#DCD7BA",
+    fg_secondary="#C8C093",
+    fg_muted="#727169",
+    # Borders
+    border_high="#c5c9c5",
+    border_base="#a6a69c",
+    border_dim="#727169",
+    # Accents
+    accent="#7FB4CA",
+    accent_hover="#A3D4D5",
+    # Trading
+    bid="#87a987",
+    ask="#c4746e",
+    buy="#98BB6C",
+    sell="#FF5D62",
+    bull="#76946A",
+    bear="#C34043",
+    # Levels
+    error="#C34043",
+    warning="#DCA561",
+    info="#76946A",
+    debug="#727169",
+    # Typography
+    font_title="Montserrat",
+    font_base="Sans-Serif",
+    font_mono="Source Code Pro, Monospace",
+    font_title_size="16px",
+    font_base_size="11px",
+    font_mono_size="11px",
+    # Metrics
+    radius="2px",
+    border_size="1px",
+    border_bold_size="2px",
 )

@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import asyncio
 import contextlib
@@ -56,6 +53,8 @@ class LiveHost:
         return self._outbox
 
     def start(self, notify_cb: Callable[[], None]) -> None:
+        log.debug("called LiveHost.start()")
+
         if self._thread is not None:
             raise RuntimeError("LiveHost has already been started")
 
@@ -75,6 +74,8 @@ class LiveHost:
             raise exc
 
     def stop(self) -> None:
+        log.debug("called LiveHost.stop()")
+
         if not self._startup.done():
             raise RuntimeError("LiveHost has not started")
         if self._startup.exception() is not None:
@@ -99,8 +100,11 @@ class LiveHost:
 
         session_data = self._shutdown.result(timeout=0)
         self._ctx.svc.terminal.save(session_data)
+        log.debug("LiveHost stop ok")
 
     def _run_thread(self, notify_cb: Callable[[], None]) -> None:
+        log.debug("called LiveHost._run_thread(...)")
+
         try:
             session_data = uvloop.run(self._run_loop(notify_cb))
             if not self._startup.done():
@@ -120,6 +124,8 @@ class LiveHost:
         self,
         notify_cb: Callable[[], None],
     ) -> TerminalSessionData:
+        log.debug("called LiveHost._run_loop(...)")
+
         self._loop = asyncio.get_running_loop()
 
         async with contextlib.AsyncExitStack() as stack:
@@ -136,4 +142,5 @@ class LiveHost:
                 on_step_callback=self._outbox.flush,
             )
 
+        log.debug("LiveHost loop exit")
         return TerminalSessionData.default()  # TODO: заглушка...

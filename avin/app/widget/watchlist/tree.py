@@ -1,12 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-import PySide6  # noqa: F401 # isort: skip
-from __feature__ import snake_case  # type: ignore # noqa: F401 # isort: skip
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -20,7 +14,9 @@ from PySide6.QtWidgets import (
 from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.item import WatchlistItem
 from avin.domain.command.instrument import LoadAsset
+from avin.domain.event.venue import VenueConnected
 from avin.domain.instrument.watchlist import Watchlist
+from avin.domain.market.venue import Venue
 
 
 class WatchlistTree(QTreeWidget):
@@ -32,34 +28,43 @@ class WatchlistTree(QTreeWidget):
         super().__init__(parent)
         self._ui = ui
         self._watchlist: Watchlist | None = None
+        self._venue: Venue | None = None
+
         self._setup_ui()
+        self._subscribe_events()
         self._connect_signals()
 
-    def set(self, watchlist: Watchlist) -> None:
-        self.block_signals(True)
+    def set_watchlist(self, watchlist: Watchlist) -> None:
+        self.blockSignals(True)
         try:
             self.clear()
             self._watchlist = watchlist
             items = [WatchlistItem(iid) for iid in watchlist]
-            self.add_top_level_items(items)
+            self.addTopLevelItems(items)
         finally:
-            self.block_signals(False)
+            self.blockSignals(False)
 
     def _setup_ui(self) -> None:
-        self.set_header_labels(["Ticker"])
-        self.set_root_is_decorated(False)
-        self.set_sorting_enabled(True)
-        self.sort_by_column(0, Qt.SortOrder.AscendingOrder)
-        self.set_selection_mode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
-        self.set_selection_behavior(
+        self.setHeaderLabels(["Ticker"])
+        header = self.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+
+        self.setRootIsDecorated(False)
+
+        self.setSortingEnabled(True)
+        self.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows
         )
 
-        header = self.header()
-        header.set_stretch_last_section(False)
-        header.set_section_resize_mode(0, QHeaderView.ResizeMode.Stretch)
+    def _subscribe_events(self) -> None:
+        self._ui.bus.subscribe(VenueConnected, self._on_venue_connected)
+
+    def _on_venue_connected(self, event: VenueConnected) -> None:
+        self._venue = event.venue
 
     def _connect_signals(self) -> None:
         self.currentItemChanged.connect(self._on_current_item_changed)
@@ -73,4 +78,5 @@ class WatchlistTree(QTreeWidget):
             return
 
         assert isinstance(current, WatchlistItem)
-        self._ui.sink.send_command(LoadAsset(current.iid))
+        if self._venue is not None:
+            self._ui.sink.send_command(LoadAsset(self._venue, current.iid))

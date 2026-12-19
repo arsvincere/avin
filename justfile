@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 set shell := ["bash", "-uc"]
 python_version := "3.14"
@@ -17,23 +14,14 @@ default:
 
 # ── Prepare ─────────────────────────────────────────────────────────────────
 
-# Create local cache dir
-[group('Prepare')]
-cache:
-    mkdir -p .cache
 
 # Create python venv if missing (.venv)
 [group('Prepare')]
 venv:
+    mkdir -p .cache
     @if [ ! -d "{{venv}}" ]; then \
         uv venv --python {{python_version}} {{venv}}; \
     fi
-
-# Install git hooks
-[group('Prepare')]
-hooks:
-    chmod +x script/hooks/commit-msg
-    git config core.hooksPath script/hooks
 
 # Install T-Bank SDK from custom registry
 [group('Prepare')]
@@ -43,10 +31,29 @@ tbank: venv
         --extra-index-url \
         https://opensource.tbank.ru/api/v4/projects/238/packages/pypi/simple
 
-# Regenerate PySide6 stubs with snake_case support
+# Regenerate PySide6 and PySide6QtAds stubs
 [group('Prepare')]
-gen-stubs: venv
-    uv run pyside6-genpyi QtCore QtGui QtWidgets --feature snake_case
+stubs: venv
+    uv run pyside6-genpyi QtCore QtGui QtWidgets QtSvg
+    uv run python -c "import builtins, importlib.util, logging, PySide6; \
+        from pathlib import Path; \
+        from types import SimpleNamespace; \
+        from PySide6.support.signature.lib.pyi_generator import generate_pyi; \
+        builtins.PySide6 = PySide6; \
+        spec = importlib.util.find_spec('PySide6QtAds.PySide6QtAds'); \
+        assert spec and spec.origin; \
+        p = Path(spec.origin); \
+        opts = SimpleNamespace(logger=logging.getLogger('generate_pyi'), \
+        is_ci=False, _pyside_call=False, quiet=False); \
+        generate_pyi(str(p), p.parent, opts); \
+        (p.parent / '__init__.pyi').write_text( \
+        (p.parent / '__init__.py').read_text())"
+
+# Install git hooks
+[group('Prepare')]
+hooks:
+    chmod +x script/hooks/commit-msg
+    git config core.hooksPath script/hooks
 
 # Check development environment
 [group('Prepare')]
@@ -55,11 +62,10 @@ doctor:
 
 # Install AVIN with dev dependencies
 [group('Prepare')]
-install-dev: venv cache
-    mkdir -p .cache
+install-dev: venv
     uv sync --group dev --inexact
     just tbank
-    just gen-stubs
+    just stubs
     just doctor
 
 # ── Code ────────────────────────────────────────────────────────────────────
@@ -128,7 +134,7 @@ bench-footprint:
 
 # ── Project ─────────────────────────────────────────────────────────────────
 
-# Fix imports, format, lint, typecheck and test
+# Fix imports, format, lint, spell, typecheck and tests
 [group('Project')]
 pre-commit:
     just imports

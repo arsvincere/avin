@@ -1,14 +1,10 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
 
 from avin.core.id import Id
-from avin.core.math import FLOAT_TOLERANCE, is_zero
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
@@ -101,10 +97,10 @@ class Trade(msgspec.Struct, frozen=True):
         entry_price = _avg_price(entry_fills)
         exit_price = _avg_price(exit_fills)
 
-        commission = Amount(sum(f.commission.value for f in sorted_fills))
-        diff = (exit_price.value - entry_price.value) * dir
-        gross_pnl = Amount(diff * traded_qty)
-        net_pnl = Amount(gross_pnl.value - commission.value)
+        commission = sum((f.commission for f in sorted_fills), Amount.ZERO)
+        diff = (exit_price - entry_price) * dir
+        gross_pnl = diff * traded_qty
+        net_pnl = gross_pnl - commission
 
         return cls(
             iid=iid,
@@ -112,8 +108,8 @@ class Trade(msgspec.Struct, frozen=True):
             dir=dir,
             open_time=sorted_fills[0].time,
             close_time=sorted_fills[-1].time,
-            peak_qty=Quantity(peak_qty),
-            traded_qty=Quantity(traded_qty),
+            peak_qty=peak_qty,
+            traded_qty=traded_qty,
             avg_entry_price=entry_price,
             avg_exit_price=exit_price,
             commission=commission,
@@ -129,23 +125,22 @@ class Trade(msgspec.Struct, frozen=True):
 def _peak_and_traded_qty(
     fills: list[Fill],
     entry_side: Side,
-) -> tuple[float, float]:
-    running = 0.0
-    peak = 0.0
-    traded = 0.0
+) -> tuple[Quantity, Quantity]:
+    running = Quantity.ZERO
+    peak = Quantity.ZERO
+    traded = Quantity.ZERO
     for f in fills:
-        qty = f.qty.value
         if f.side is entry_side:
-            running += qty
-            traded += qty
+            running += f.qty
+            traded += f.qty
             if running > peak:
                 peak = running
         else:
-            running -= qty
-            if running < -FLOAT_TOLERANCE:
+            if f.qty > running:
                 raise ValueError("Position quantity cannot become negative")
+            running -= f.qty
 
-    if not is_zero(running):
+    if not running.is_zero:
         raise ValueError(
             f"Trade is not closed, remaining quantity: {running}"
         )
@@ -154,10 +149,9 @@ def _peak_and_traded_qty(
 
 
 def _avg_price(fills: list[Fill]) -> Price:
-    total_qty = sum(f.qty.value for f in fills)
-    if is_zero(total_qty):
+    total_qty = sum((f.qty for f in fills), Quantity.ZERO)
+    if total_qty.is_zero:
         raise ValueError("Total trade fill quantity cannot be zero")
 
-    total_val = sum(f.amount.value for f in fills)
-
-    return Price(total_val / total_qty)
+    total_val = sum((f.amount for f in fills), Amount.ZERO)
+    return total_val / total_qty

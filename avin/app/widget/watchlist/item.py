@@ -1,12 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
-
-import PySide6  # noqa: F401 # isort: skip
-from __feature__ import snake_case  # type: ignore # noqa: F401 # isort: skip
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from PySide6.QtWidgets import (
     QTreeWidgetItem,

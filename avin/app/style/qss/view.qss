@@ -1,0 +1,77 @@
+/* Tree & Tables ************************************************************/
+QTableView,
+QTreeWidget,
+QTreeView {
+    background-color: var(--bg-dark);
+    alternate-background-color: var(--bg-base);
+    border: var(--border-size) solid var(--bg-lighter);
+    outline: 0;
+}
+
+QTreeWidget::item,
+QTreeView::item {
+    padding: 2px 6px;
+}
+
+QTreeWidget::item:hover,
+QTreeView::item:hover {
+    background-color: var(--bg-hover);
+}
+
+QTreeWidget::item:selected,
+QTreeView::item:selected {
+    background-color: var(--bg-selected);
+    color: var(--fg-title);
+}
+
+QHeaderView::section {
+    background-color: var(--bg-light);
+    color: var(--fg-secondary);
+    padding: 3px 6px;
+    border: none;
+    border-right: var(--border-size) solid var(--bg-lighter);
+    border-bottom: var(--border-size) solid var(--bg-lighter);
+}
+
+/* Scrollbars ***************************************************************/
+QScrollBar:vertical {
+    background-color: var(--bg-base);
+    width: 6px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background-color: var(--bg-lighter);
+    border-radius: var(--radius);
+    min-height: 24px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background-color: var(--fg-muted);
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar:horizontal {
+    background-color: var(--bg-base);
+    height: 6px;
+    margin: 0;
+}
+
+QScrollBar::handle:horizontal {
+    background-color: var(--bg-lighter);
+    border-radius: var(--radius);
+    min-width: 24px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background-color: var(--fg-muted);
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0;
+}

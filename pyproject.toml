@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 [project]
 name = "avin"
@@ -21,7 +18,8 @@ dependencies = [
     "numpy>=2.5.5,<3",
     "polars[rtcompat]>=1.0,<2",
     "pybit>=5.17,<6",
-    "pyside6>=6.12.1,<6.13",
+    "pyside6==6.12.0",
+    "pyside6-qtads>=5.1.1,<6",
     "uvloop>=0.23.0,<0.24",
     "websockets>=17,<18",
 ]
@@ -108,6 +106,9 @@ filterwarnings = [
 [tool.setuptools.packages.find]
 include = ["avin", "avin.*"]
 exclude = ["tests", "tests.*", "res"]
+
+[tool.setuptools.package-data]
+"avin.app.style" = ["qss/*.qss", "icon/**/*.svg"]
 
 [tool.distutils.egg_info]
 egg_base = ".cache"

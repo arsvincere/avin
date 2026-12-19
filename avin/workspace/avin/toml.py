@@ -1,9 +1,6 @@
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import tomllib
 from pathlib import Path
@@ -69,6 +66,14 @@ class AvinToml:
     def test(self) -> Path:
         return self._dirs["test"]
 
+    @property
+    def live(self) -> Path:
+        return self._dirs["live"]
+
+    @property
+    def lab(self) -> Path:
+        return self._dirs["lab"]
+
     def _parse_dirs(self, data: dict[str, object]) -> dict[str, Path]:
         dirs_section = data.get("dirs")
         if not isinstance(dirs_section, dict):
@@ -106,4 +111,6 @@ _REQUIRED_DIRS = (
     "terminal",
     "test",
     "watchlist",
+    "live",
+    "lab",
 )
