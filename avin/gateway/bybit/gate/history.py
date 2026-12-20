@@ -21,6 +21,12 @@ from avin.gateway.bybit.transport.http import BybitHttp
 log = logging.getLogger(__name__)
 
 
+# TODO: тут надо тоже делать локальный кеш инструментов а то 5 минут
+# идет построение SyncPlan в дата сервисе... Или перестать вообще
+# для этого дергать бабит... но никто кроме бабита не знает
+# структуру raw_info... так что видимо все таки делать тут кеш
+# и в реал тайме понадобится.
+# Потом решить...
 class BybitHistory:
     def __init__(self, http: BybitHttp) -> None:
         self._http = http
@@ -29,7 +35,8 @@ class BybitHistory:
     def provider(self) -> Provider:
         return Provider.BYBIT
 
-    async def available_data(self) -> set[MarketData]:
+    @property
+    def available_data(self) -> set[MarketData]:
         return set(_AVAILABLE_DATA)
 
     async def available_range(
@@ -133,7 +140,7 @@ class BybitHistory:
 
         while day_begin < time_range.end:
             url = _ticks_day_url(iid, day_begin)
-            raw_csv = await self._http.fetch_ticks_csv(url)
+            raw_csv = await self._http.fetch_raw_ticks_csv(url)
             if raw_csv is not None:
                 day_ticks = _parse_day_ticks(iid.category, raw_csv)
                 for tick in day_ticks:

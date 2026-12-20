@@ -42,7 +42,7 @@ class DataUpdater:
         effective_prefix = DataKey(provider) if prefix is None else prefix
         file_keys = self._storage.keys(effective_prefix)
         md_keys = _collect_md_keys(file_keys)
-        avail_data = await self._gate.available_data()
+        avail_data = self._gate.available_data
         items: list[DataUpdateItem] = []
 
         for md_key in md_keys:

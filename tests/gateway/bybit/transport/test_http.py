@@ -150,13 +150,13 @@ async def test_public_endpoints_and_ticks_csv() -> None:
 
     base_url = "https://bybit.com"
     assert (
-        await http.fetch_ticks_csv(base_url + "found.csv.gz")
+        await http.fetch_raw_ticks_csv(base_url + "found.csv.gz")
         == "col1,col2\n1,2\n"
     )
-    assert await http.fetch_ticks_csv(base_url + "missing.csv.gz") is None
+    assert await http.fetch_raw_ticks_csv(base_url + "missing.csv.gz") is None
 
     with pytest.raises(BybitHttpError) as exc_info:
-        await http.fetch_ticks_csv(base_url + "error.csv.gz")
+        await http.fetch_raw_ticks_csv(base_url + "error.csv.gz")
     assert exc_info.value.code == 500
 
 
@@ -164,7 +164,7 @@ async def test_private_endpoints_signing_and_missing_credentials() -> None:
     no_creds = BybitHttp(None, None)
     no_creds._session = _FakeClientSession(lambda *_: _json_resp({}))  # type: ignore[assignment]
     with pytest.raises(RuntimeError, match="API key and secret are required"):
-        await no_creds.fetch_wallet_balance("UNIFIED")
+        await no_creds.fetch_raw_balances("UNIFIED")
 
     http = BybitHttp("my_key", "my_secret")
     session = _FakeClientSession(
@@ -183,11 +183,11 @@ async def test_private_endpoints_signing_and_missing_credentials() -> None:
 
     await http.amend_order({"symbol": "BTCUSDT"})
     await http.cancel_order({"symbol": "BTCUSDT"})
-    assert await http.fetch_wallet_balance("UNIFIED") == [{"ok": True}]
-    assert await http.fetch_open_orders(
+    assert await http.fetch_raw_balances("UNIFIED") == [{"ok": True}]
+    assert await http.fetch_raw_open_orders(
         "linear", symbol="BTCUSDT", settle_coin="USDT"
     ) == [{"ok": True}]
-    assert await http.fetch_positions(
+    assert await http.fetch_raw_positions(
         "linear", symbol="BTCUSDT", settle_coin="USDT"
     ) == [{"ok": True}]
 

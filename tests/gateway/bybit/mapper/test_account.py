@@ -44,7 +44,7 @@ def test_from_bybit_balances_filters_unknown_coins() -> None:
         }
     ]
 
-    balances = AccountMapper.from_bybit_balances(raw)
+    balances = AccountMapper.from_bybit_http_balances(raw)
     assert balances == [
         Money(Amount(1250.5), Currency.USDT),
         Money(Amount(0.25), Currency.BTC),
@@ -68,7 +68,7 @@ def test_from_bybit_positions_skips_empty_and_maps_directions() -> None:
         {"symbol": "SOLUSDT", "side": "", "size": "0", "avgPrice": "0"},
     ]
 
-    positions = AccountMapper.from_bybit_positions("linear", raw)
+    positions = AccountMapper.from_bybit_http_positions("linear", raw)
     assert len(positions) == 2
 
     assert positions[0].iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
@@ -80,7 +80,7 @@ def test_from_bybit_positions_skips_empty_and_maps_directions() -> None:
     assert positions[1].dir is Direction.SHORT
 
     with pytest.raises(ValueError, match="Unknown Bybit position side"):
-        AccountMapper.from_bybit_positions(
+        AccountMapper.from_bybit_http_positions(
             "linear",
             [
                 {

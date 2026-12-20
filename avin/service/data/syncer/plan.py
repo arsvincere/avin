@@ -100,7 +100,7 @@ async def _plan_provider(
     current_year: Year,
     force: bool,
 ) -> ProviderPlan:
-    available = await gate.available_data()
+    available = gate.available_data
     for md in cfg.download:
         if md not in available:
             raise ValueError(

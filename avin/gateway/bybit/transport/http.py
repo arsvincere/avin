@@ -37,7 +37,8 @@ class BybitHttp:
         if self._session is not None and not self._session.closed:
             return
 
-        self._session = aiohttp.ClientSession()
+        timeout = aiohttp.ClientTimeout(total=_REQUEST_TIMEOUT_SEC)
+        self._session = aiohttp.ClientSession(timeout=timeout)
 
     async def close(self) -> None:
         if self._session is not None and not self._session.closed:
@@ -84,7 +85,7 @@ class BybitHttp:
 
         return result["list"]
 
-    async def fetch_ticks_csv(self, url: str) -> str | None:
+    async def fetch_raw_ticks_csv(self, url: str) -> str | None:
         session = self._require_session()
         await self._ip_limiter.acquire()
 
@@ -100,19 +101,10 @@ class BybitHttp:
 
         return await asyncio.to_thread(_decompress_csv, raw)
 
-    async def fetch_account_info(self) -> dict[str, Any]:
+    async def fetch_raw_account_info(self) -> dict[str, Any]:
         return await self._get_private("/v5/user/query-api", {})
 
-    async def post_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/create", payload)
-
-    async def amend_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/amend", payload)
-
-    async def cancel_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/cancel", payload)
-
-    async def fetch_wallet_balance(
+    async def fetch_raw_balances(
         self, account_type: str
     ) -> list[dict[str, Any]]:
         params = {"accountType": account_type}
@@ -120,7 +112,7 @@ class BybitHttp:
 
         return result["list"]
 
-    async def fetch_open_orders(
+    async def fetch_raw_open_orders(
         self,
         category: str,
         symbol: str | None = None,
@@ -136,7 +128,64 @@ class BybitHttp:
 
         return result["list"]
 
-    async def fetch_positions(
+    async def fetch_raw_order_history(
+        self,
+        category: str,
+        from_time: int,
+        till_time: int,
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        cursor = ""
+
+        while True:
+            params: dict[str, str] = {
+                "category": category,
+                "startTime": str(from_time),
+                "endTime": str(till_time),
+                "limit": "50",
+            }
+            if cursor:
+                params["cursor"] = cursor
+
+            result = await self._get_private("/v5/order/history", params)
+            items.extend(result["list"])
+            cursor = str(result.get("nextPageCursor", ""))
+            if not cursor:
+                break
+
+        return items
+
+    async def fetch_raw_fill_history(
+        self,
+        category: str,
+        from_time: int,
+        till_time: int,
+        order_link_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        cursor = ""
+
+        while True:
+            params: dict[str, str] = {
+                "category": category,
+                "startTime": str(from_time),
+                "endTime": str(till_time),
+                "limit": "100",
+            }
+            if order_link_id is not None:
+                params["orderLinkId"] = order_link_id
+            if cursor:
+                params["cursor"] = cursor
+
+            result = await self._get_private("/v5/execution/list", params)
+            items.extend(result["list"])
+            cursor = str(result.get("nextPageCursor", ""))
+            if not cursor:
+                break
+
+        return items
+
+    async def fetch_raw_positions(
         self,
         category: str,
         symbol: str | None = None,
@@ -151,6 +200,17 @@ class BybitHttp:
         result = await self._get_private("/v5/position/list", params)
 
         return result["list"]
+
+    async def post_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._post_private("/v5/order/create", payload)
+
+    async def amend_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._post_private("/v5/order/amend", payload)
+
+    async def cancel_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return await self._post_private("/v5/order/cancel", payload)
+
+    # ── Internal ────────────────────────────────────────────────────────────
 
     async def _get_public(
         self,
@@ -355,6 +415,7 @@ def _decompress_csv(raw: bytes) -> str:
 
 
 _BASE_URL = "https://api.bybit.com"
+_REQUEST_TIMEOUT_SEC = 10
 _RECV_WINDOW = 5000
 _IP_MAX_REQUESTS = 500
 _IP_WINDOW_SEC = 5.0

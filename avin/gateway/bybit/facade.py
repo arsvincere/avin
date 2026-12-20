@@ -6,7 +6,9 @@ import enum
 from collections.abc import Sequence
 from typing import Any
 
+from avin.core.id import Id
 from avin.domain.account.account import Account
+from avin.domain.account.position import Position
 from avin.domain.chart.bar import Bar
 from avin.domain.command.stream import (
     SubBars,
@@ -20,7 +22,9 @@ from avin.domain.event.protocol import EventSink
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.market.money import Money
 from avin.domain.market.venue import Venue
+from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
@@ -29,6 +33,7 @@ from avin.gateway.bybit.gate.history import BybitHistory
 from avin.gateway.bybit.gate.stream import BybitStream
 from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
+from avin.gateway.registry import GateRegistry
 
 
 class GateMode(enum.Flag):
@@ -51,6 +56,7 @@ class BybitGateway:
             on_public=self._on_public_msg,
             on_private=self._on_private_msg,
         )
+        self._registry = GateRegistry(Venue.BYBIT)
 
         self._history = BybitHistory(self._http)
         self._stream: BybitStream | None = None
@@ -61,9 +67,10 @@ class BybitGateway:
         if sink is not None:
             self._stream = BybitStream(self._ws, sink)
             self._mode |= GateMode.STREAM
-            if api_key and api_secret:
-                self._exec = BybitExec(self._http, self._ws, sink)
-                self._mode |= GateMode.EXEC
+
+        if sink is not None and api_key and api_secret:
+            self._exec = BybitExec(self._http, self._ws, self._registry, sink)
+            self._mode |= GateMode.EXEC
 
     @property
     def mode(self) -> GateMode:
@@ -89,23 +96,23 @@ class BybitGateway:
         if GateMode.EXEC in self._mode:
             assert self._exec is not None
             await self._exec.start_stream()
-            await self._exec.sync_all_accounts()
 
         self._connected = True
 
     async def disconnect(self) -> None:
-        self._connected = False
-        if GateMode.EXEC in self._mode:
-            assert self._exec is not None
-            self._exec.reset_stream()
+        if not self._connected:
+            return
 
+        self._connected = False
         await self._ws.close()
         await self._http.close()
+        self._registry.clear()
 
     # ── HistoryGate ─────────────────────────────────────────────────────────
 
-    async def available_data(self) -> set[MarketData]:
-        return await self._history.available_data()
+    @property
+    def available_data(self) -> set[MarketData]:
+        return self._history.available_data
 
     async def available_range(
         self, iid: InstrumentId, md: MarketData
@@ -152,18 +159,17 @@ class BybitGateway:
 
     # ── ExecGate ────────────────────────────────────────────────────────────
 
-    @property
-    def accounts(self) -> tuple[Account, ...]:
-        return self._require_exec().accounts
+    async def fetch_accounts(self) -> list[Account]:
+        return await self._require_exec().fetch_accounts()
 
-    def account(self, name: str) -> Account | None:
-        return self._require_exec().account(name)
+    async def fetch_balances(self, account_id: Id) -> list[Money]:
+        return await self._require_exec().fetch_balances(account_id)
 
-    async def sync_all_accounts(self) -> tuple[Account, ...]:
-        return await self._require_exec().sync_all_accounts()
+    async def fetch_orders(self, account_id: Id) -> list[AnyOrder]:
+        return await self._require_exec().fetch_orders(account_id)
 
-    async def sync_account(self, account: Account) -> Account:
-        return await self._require_exec().sync_account(account)
+    async def fetch_positions(self, account_id: Id) -> list[Position]:
+        return await self._require_exec().fetch_positions(account_id)
 
     async def post_order(self, order: AnyOrder) -> None:
         await self._require_exec().post_order(order)
@@ -173,6 +179,28 @@ class BybitGateway:
 
     async def cancel_order(self, order: AnyOrder) -> None:
         await self._require_exec().cancel_order(order)
+
+    async def fetch_orders_for(
+        self,
+        account_id: Id,
+        time_range: TimeRange,
+    ) -> list[AnyOrder]:
+        return await self._require_exec().fetch_orders_for(
+            account_id,
+            time_range,
+        )
+
+    async def fetch_fills_for(
+        self,
+        account_id: Id,
+        time_range: TimeRange,
+        filter_order_id: Id | None = None,
+    ) -> list[Fill]:
+        return await self._require_exec().fetch_fills_for(
+            account_id,
+            time_range,
+            filter_order_id,
+        )
 
     # ── Internal ────────────────────────────────────────────────────────────
 

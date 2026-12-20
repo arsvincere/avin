@@ -15,10 +15,10 @@ from avin.domain.time.time import Time
 
 
 class Fill(msgspec.Struct, frozen=True):
-    id: Id
     venue: Venue
     account_id: Id
     order_id: Id
+    id: Id
     iid: InstrumentId
     time: Time
     side: Side

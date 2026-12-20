@@ -2,12 +2,13 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import logging
+from collections import defaultdict
 from typing import Any
 
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker
@@ -33,6 +34,8 @@ from avin.gateway.bybit.mapper.schema import (
     OrderMsg,
 )
 from avin.gateway.bybit.mapper.time import TimeMapper
+
+log = logging.getLogger(__name__)
 
 
 class OrderMapper:
@@ -124,40 +127,6 @@ class OrderMapper:
         }
 
     @staticmethod
-    def from_bybit_http_orders(
-        account_id: Id,
-        raw_category: str,
-        raw_orders: list[dict[str, Any]],
-    ) -> list[AnyOrder]:
-        items = msgspec.convert(raw_orders, type=list[OrderItem])
-        cat = InstrumentMapper.from_bybit_category(raw_category)
-
-        return [_from_bybit_order(account_id, cat, item) for item in items]
-
-    @staticmethod
-    def from_bybit_ws_orders(
-        account_id: Id, raw_msg: dict[str, Any]
-    ) -> list[AnyOrder]:
-        msg = msgspec.convert(raw_msg, type=OrderMsg)
-        orders: list[AnyOrder] = []
-
-        for item in msg.data:
-            # TODO: ордер выставлен не из AVIN а в браузере... потом сделать
-            if not item.orderLinkId:
-                continue
-
-            # TODO: вот эту логику вообще не врубаюсь - это почему так???
-            if item.orderStatus in ("PartiallyFilled", "Triggered"):
-                continue
-
-            category = InstrumentMapper.from_bybit_category(item.category)
-            order = _from_bybit_order(account_id, category, item)
-
-            orders.append(order)
-
-        return orders
-
-    @staticmethod
     def from_bybit_ws_fills(
         account_id: Id, raw_msg: dict[str, Any]
     ) -> list[Fill]:
@@ -165,11 +134,11 @@ class OrderMapper:
         fills: list[Fill] = []
 
         for item in msg.data:
-            # TODO: ордер выставлен не из AVIN а в браузере... потом сделать
+            # ордер выставлен не из AVIN а в браузере... игнорим в AVIN
             if not item.orderLinkId:
+                log.warning(f"Unlinked fill msg: {item}")
                 continue
 
-            # в одном пакете data: [...] могут прийти одновременно
             # сделки execType == "Trade",
             # начисление фандинга execType == "Funding",
             # автоделеверидж execType == "AdlTrade"...
@@ -180,22 +149,136 @@ class OrderMapper:
 
         return fills
 
+    @staticmethod
+    def from_bybit_ws_orders(
+        account_id: Id, raw_msg: dict[str, Any]
+    ) -> list[AnyOrder]:
+        msg = msgspec.convert(raw_msg, type=OrderMsg)
+        orders: list[AnyOrder] = []
 
-def _from_bybit_order(
-    account_id: Id,
-    cat: Category,
-    item: OrderItem,
-) -> AnyOrder:
-    order_id = Id.from_str(item.orderLinkId) if item.orderLinkId else Id.new()
-    is_stop = bool(item.triggerPrice and float(item.triggerPrice) > 0)
+        for item in msg.data:
+            # ордер выставлен не из AVIN а в браузере...
+            if not item.orderLinkId:
+                log.warning(f"Unlinked order msg: {item}")
+                continue
 
+            # В Bybit V5 WS-топик order не содержит списка отдельных сделок
+            # там приходят только агрегированные поля самого ордера
+            # (cumExecQty, avgPrice, cumExecFee, leavesQty). Все отдельные
+            # сделки с ценой, объёмом, комиссией и execId приходят только в
+            # топике execution.
+            # Создать валидный ордер со статусом PARTIAL и fills=() нельзя.
+            # --
+            # Но адаптер сам создаст эвент частичного исполнения по FillEvent
+            # в вебсокете
+            if item.orderStatus == "PartiallyFilled":
+                continue
+            # аналогично... На практике из сокета бабита достаются нормально
+            # только Posted / Canceled / Rejected / Triggered... остальное
+            # собирает движок по филам, а в случае рассинхрона вызывается
+            # хттп запрос филов и ордеров и из них клеятся полные AnyOrder
+            if item.orderStatus == "Filled":
+                continue
+
+            order = _from_bybit_order(account_id, item)
+            orders.append(order)
+
+        return orders
+
+    @staticmethod
+    def from_bybit_http_fills(
+        account_id: Id,
+        raw_category: str,
+        raw_fills: list[dict[str, Any]],
+    ) -> list[Fill]:
+        items = msgspec.convert(raw_fills, type=list[FillItem])
+        fills: list[Fill] = []
+
+        for item in items:
+            # ордер выставлен не из AVIN а в браузере... игнорим в AVIN
+            if not item.orderLinkId:
+                log.warning(f"Unlinked fill msg: {item}")
+                continue
+
+            # сделки execType == "Trade",
+            # начисление фандинга execType == "Funding",
+            # автоделеверидж execType == "AdlTrade"...
+            if item.execType != "Trade":
+                continue
+
+            # в http ответе бабит не пишет каторию, прокидываем ее сверху
+            enriched = msgspec.structs.replace(item, category=raw_category)
+            fills.append(_from_bybit_fill(account_id, enriched))
+
+        return fills
+
+    @staticmethod
+    def from_bybit_http_orders(
+        account_id: Id,
+        raw_category: str,
+        raw_orders: list[dict[str, Any]],
+        raw_fills: list[dict[str, Any]],
+    ) -> list[AnyOrder]:
+        fills = OrderMapper.from_bybit_http_fills(
+            account_id, raw_category, raw_fills
+        )
+        fills_by_order: dict[Id, list[Fill]] = defaultdict(list)
+        for fill in fills:
+            fills_by_order[fill.order_id].append(fill)
+
+        items = msgspec.convert(raw_orders, type=list[OrderItem])
+        orders: list[AnyOrder] = []
+
+        for item in items:
+            # ордер выставлен не из AVIN а в браузере...
+            if not item.orderLinkId:
+                log.warning(f"Unlinked order msg: {item}")
+                continue
+
+            enriched = msgspec.structs.replace(item, category=raw_category)
+            order_id = Id.from_str(item.orderLinkId)
+            order_fills = sorted(
+                fills_by_order.get(order_id, []), key=lambda f: f.time
+            )
+            order = _assemble_http_order(account_id, enriched, order_fills)
+            orders.append(order)
+
+        return orders
+
+
+def _from_bybit_fill(account_id: Id, item: FillItem) -> Fill:
+    exchange = Exchange.BYBIT
+    category = InstrumentMapper.from_bybit_category(item.category)
+    ticker = Ticker(item.symbol)
+
+    return Fill(
+        venue=Venue.BYBIT,
+        account_id=account_id,
+        order_id=Id.from_str(item.orderLinkId),
+        id=Id.new(),
+        iid=InstrumentId(exchange, category, ticker),
+        time=TimeMapper.from_bybit_time(item.execTime),
+        side=MarketMapper.from_bybit_side(item.side),
+        price=Price.from_str(item.execPrice),
+        qty=Quantity.from_str(item.execQty),
+        commission=Amount.from_str(item.execFee),
+        ext_id=item.execId,
+    )
+
+
+def _from_bybit_order(account_id: Id, item: OrderItem) -> AnyOrder:
+    exchange = Exchange.BYBIT
+    category = InstrumentMapper.from_bybit_category(item.category)
+    ticker = Ticker(item.symbol)
+
+    is_stop = bool(item.stopOrderType)
     if is_stop:
         if item.orderType == "Market":
             return StopOrder(
                 venue=Venue.BYBIT,
                 account_id=account_id,
-                id=order_id,
-                iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+                id=Id.from_str(item.orderLinkId),
+                iid=InstrumentId(exchange, category, ticker),
                 side=MarketMapper.from_bybit_side(item.side),
                 qty=Quantity.from_str(item.qty),
                 stop_price=Price.from_str(item.triggerPrice),
@@ -208,8 +291,8 @@ def _from_bybit_order(
             return StopLimitOrder(
                 venue=Venue.BYBIT,
                 account_id=account_id,
-                id=order_id,
-                iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+                id=Id.from_str(item.orderLinkId),
+                iid=InstrumentId(exchange, category, ticker),
                 side=MarketMapper.from_bybit_side(item.side),
                 qty=Quantity.from_str(item.qty),
                 stop_price=Price.from_str(item.triggerPrice),
@@ -228,8 +311,8 @@ def _from_bybit_order(
         return MarketOrder(
             venue=Venue.BYBIT,
             account_id=account_id,
-            id=order_id,
-            iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+            id=Id.from_str(item.orderLinkId),
+            iid=InstrumentId(exchange, category, ticker),
             side=MarketMapper.from_bybit_side(item.side),
             qty=Quantity.from_str(item.qty),
             reduce_only=item.reduceOnly,
@@ -242,8 +325,8 @@ def _from_bybit_order(
         return LimitOrder(
             venue=Venue.BYBIT,
             account_id=account_id,
-            id=order_id,
-            iid=InstrumentId(Exchange.BYBIT, cat, Ticker(item.symbol)),
+            id=Id.from_str(item.orderLinkId),
+            iid=InstrumentId(exchange, category, ticker),
             side=MarketMapper.from_bybit_side(item.side),
             qty=Quantity.from_str(item.qty),
             price=Price.from_str(item.price),
@@ -259,35 +342,43 @@ def _from_bybit_order(
     )
 
 
-def _from_bybit_fill(account_id: Id, item: FillItem) -> Fill:
-    exchange = Exchange.BYBIT
-    category = InstrumentMapper.from_bybit_category(item.category)
-    ticker = Ticker(item.symbol)
-
-    return Fill(
-        id=Id.new(),
-        venue=Venue.BYBIT,
-        account_id=account_id,
-        order_id=Id.from_str(item.orderLinkId),
-        iid=InstrumentId(exchange, category, ticker),
-        time=TimeMapper.from_bybit_time(item.execTime),
-        side=MarketMapper.from_bybit_side(item.side),
-        price=Price.from_str(item.execPrice),
-        qty=Quantity.from_str(item.execQty),
-        commission=Amount.from_str(item.execFee),
-        ext_id=item.execId,
+def _assemble_http_order(
+    account_id: Id,
+    item: OrderItem,
+    fills: list[Fill],
+) -> AnyOrder:
+    end_status = _FROM_BYBIT_STATUS[item.orderStatus]
+    begin_status = (
+        OrderStatus.REJECTED
+        if end_status is OrderStatus.REJECTED
+        else OrderStatus.POSTED
     )
+    begin_item = msgspec.structs.replace(
+        item,
+        orderStatus="Rejected"
+        if begin_status is OrderStatus.REJECTED
+        else "New",
+    )
+    order = _from_bybit_order(account_id, begin_item)
+
+    for fill in fills:
+        if order.is_open:
+            order = order.apply_fill(fill)
+
+    if end_status is OrderStatus.CANCELED and order.is_open:
+        order = order.cancel()
+
+    return order
 
 
 _FROM_BYBIT_STATUS: dict[str, OrderStatus] = {
     "New": OrderStatus.POSTED,
     "Untriggered": OrderStatus.POSTED,
-    "Triggered": OrderStatus.POSTED,
+    "Triggered": OrderStatus.TRIGGERED,
     "PartiallyFilled": OrderStatus.PARTIAL,
     "Filled": OrderStatus.FILLED,
     "Cancelled": OrderStatus.CANCELED,
-    # Если условный ордер отменён до срабатывания триггера
-    # Bybit присылает Deactivated
+    # Если условный ордер отменён до триггера, Bybit присылает Deactivated
     "Deactivated": OrderStatus.CANCELED,
     "Rejected": OrderStatus.REJECTED,
 }

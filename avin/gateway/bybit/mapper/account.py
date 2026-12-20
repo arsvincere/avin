@@ -34,14 +34,18 @@ from avin.gateway.bybit.mapper.schema import (
 
 class AccountMapper:
     @staticmethod
-    def from_bybit_balances(
-        raw_accounts: list[dict[str, Any]],
+    def from_bybit_http_balances(
+        raw_wallets: list[dict[str, Any]],
     ) -> list[Money]:
-        accounts = msgspec.convert(raw_accounts, type=list[BalanceMsg])
+        # Bybit V5 возвращает список кошельков (для UNIFIED — один элемент),
+        # внутри каждого лежит список монет coin: [...]
+        wallets = msgspec.convert(raw_wallets, type=list[BalanceMsg])
         balances: list[Money] = []
 
-        for acc in accounts:
-            for item in acc.coin:
+        for wallet in wallets:
+            for item in wallet.coin:
+                # TODO: спотовые активы (монеты вне Currency) пока скипаются,
+                # позже их нужно маппить в Position(Category.SPOT)
                 currency = Currency.from_str(item.coin)
                 if currency is None:
                     continue
@@ -58,10 +62,26 @@ class AccountMapper:
     def from_bybit_ws_balances(
         raw_msg: dict[str, Any],
     ) -> list[Money]:
-        return AccountMapper.from_bybit_balances(raw_msg["data"])
+        # Bybit V5 WS wallet шлёт дельту только по изменившимся монетам
+        # (включая нулевой остаток, когда баланс монеты обнулился)
+        wallets = msgspec.convert(raw_msg["data"], type=list[BalanceMsg])
+        balances: list[Money] = []
+
+        for wallet in wallets:
+            for item in wallet.coin:
+                # TODO: спотовые активы (монеты вне Currency) пока скипаются,
+                # позже их нужно маппить в Position(Category.SPOT)
+                currency = Currency.from_str(item.coin)
+                if currency is None:
+                    continue
+
+                amount = Amount.from_str(item.walletBalance)
+                balances.append(Money(amount, currency))
+
+        return balances
 
     @staticmethod
-    def from_bybit_positions(
+    def from_bybit_http_positions(
         account_id: Id,
         category: str,
         raw_positions: list[dict[str, Any]],

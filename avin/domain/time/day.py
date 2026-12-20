@@ -59,3 +59,7 @@ class Day(msgspec.Struct, frozen=True, order=True):
             raise ValueError(f"Day cannot be before 1970-01-01, got {time}")
 
         return cls(Time((time.ts // DAY) * DAY))
+
+    @classmethod
+    def today(cls) -> Day:
+        return cls.from_time(Time.now())

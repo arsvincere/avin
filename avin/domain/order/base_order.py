@@ -68,6 +68,14 @@ class BaseOrder(msgspec.Struct, frozen=True):
     def amount(self) -> Amount:
         return sum((f.amount for f in self.fills), Amount.ZERO)
 
+    def submit(self) -> Self:
+        self._check_transition(OrderStatus.SUBMITTED)
+
+        return msgspec.structs.replace(
+            self,
+            status=OrderStatus.SUBMITTED,
+        )
+
     def post(self, ext_id: str) -> Self:
         if not ext_id.strip():
             raise ValueError("External ID cannot be empty")
@@ -111,17 +119,17 @@ class BaseOrder(msgspec.Struct, frozen=True):
                 f"{self.qty}"
             )
 
-        target = (
-            OrderStatus.FILLED
-            if new_filled == self.qty
-            else OrderStatus.PARTIAL
-        )
-        self._check_transition(target)
+        if new_filled == self.qty:
+            new_status = OrderStatus.FILLED
+        else:
+            new_status = OrderStatus.PARTIAL
+
+        self._check_transition(new_status)
 
         return msgspec.structs.replace(
             self,
             fills=(*self.fills, fill),
-            status=target,
+            status=new_status,
         )
 
     def cancel(self) -> Self:

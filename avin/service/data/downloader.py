@@ -36,7 +36,7 @@ class DataDownloader:
         year: Year | None = None,
     ) -> DataDownloadResult:
         provider = self._gate.provider
-        avail_data = await self._gate.available_data()
+        avail_data = self._gate.available_data
         if md not in avail_data:
             raise ValueError(f"{provider} does not support {md}")
 

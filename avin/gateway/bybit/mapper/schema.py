@@ -57,6 +57,7 @@ class OrderItem(msgspec.Struct, frozen=True):
     reduceOnly: bool  # флаг только сокращения позиции
     createdTime: str = ""  # время создания ордера (мс)
     updatedTime: str = ""  # время последнего обновления ордера (мс)
+    # по ws категория приходит, в http нет, надо брать из запроса
     category: str = ""  # категория рынка ("linear", "spot", "inverse")
 
 
@@ -66,7 +67,6 @@ class OrderMsg(msgspec.Struct, frozen=True):
 
 
 class FillItem(msgspec.Struct, frozen=True):
-    category: str  # категория рынка ("linear", "spot", "inverse")
     symbol: str  # тикер инструмента
     orderId: str  # биржевой ID родительского ордера
     orderLinkId: str  # наш доменный ID родительского ордера
@@ -77,6 +77,8 @@ class FillItem(msgspec.Struct, frozen=True):
     execQty: str  # исполненный объём в базовой валюте
     execFee: str  # комиссия (отрицательная при рибейте мейкера)
     execTime: str  # время исполнения сделки (мс в виде строки)
+    # по ws категория приходит, в http нет, надо брать из запроса
+    category: str = ""  # категория рынка ("linear", "spot", "inverse")
 
 
 class FillMsg(msgspec.Struct, frozen=True):
@@ -102,6 +104,7 @@ class PositionItem(msgspec.Struct, frozen=True):
     side: str  # направление ("Buy", "Sell" или "" при нулевой позиции)
     size: str  # объём позиции в базовой валюте
     avgPrice: str  # средняя цена входа
+    # по ws категория приходит, в http нет, надо брать из запроса
     category: str = ""  # категория рынка ("linear", "inverse")
 
 

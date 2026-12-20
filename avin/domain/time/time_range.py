@@ -146,3 +146,7 @@ class TimeRange(msgspec.Struct, frozen=True):
             raise ValueError(f"Begin year > end year [{begin}, {end}]")
 
         return cls(begin.begin, end.end)
+
+    @classmethod
+    def today(cls) -> TimeRange:
+        return cls.from_day(Day.today())

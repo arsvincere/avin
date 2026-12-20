@@ -9,13 +9,13 @@ tool        - autonomous headless trading tools: terminal, trader, tester, scann
 runtime     - stateful execution layout: kernel, state, engines
 service     - stateless internal operations and storage orchestration
 
-gateway     - historical market data, stateful adapters
+gateway     - historical market data, stateful broker/exchange adapters
 storage     - persistence backends, storage layout and data access
 workspace   - workspace dirs, configuration, secrets and logging
 
 indicator   - custom technical & quantitative indicators
 domain      - pure market and trading models, commands and events
-core        - foundational primitives: message bus, data structures, math, formatting
+core        - foundational primitives: message bus, data structures, math
 ```
 
 # Dependency rules

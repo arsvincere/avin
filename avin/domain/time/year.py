@@ -2,18 +2,17 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime as DateTime
 
+import msgspec
 from avin.domain.time.time import Time
 
 _MIN_YEAR = 1970
 _MAX_YEAR = 9998
 
 
-@dataclass(frozen=True, slots=True, order=True)
-class Year:
+class Year(msgspec.Struct, frozen=True, order=True):
     value: int
 
     def __post_init__(self) -> None:
