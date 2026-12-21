@@ -10,30 +10,31 @@ authors = [{name = "Alex Avin", email = "mr.alexavin@gmail.com"}]
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
-requires-python = ">=3.14,<4"
+requires-python = ">=3.14"
 dependencies = [
     "aiohttp>=3.14,<4",
     "click>=8.1,<9",
     "msgspec>=0.23,<1",
-    "numpy>=2.5.5,<3",
     "polars[rtcompat]>=1.0,<2",
-    "pybit>=5.17,<6",
     "pyside6==6.12.0",
     "pyside6-qtads>=5.1.1,<6",
-    "uvloop>=0.23.0,<0.24",
+    "textual>=8.2.8,<9",
+    "uvloop>=0.23.0,<1",
     "websockets>=17,<18",
 ]
 
 [project.urls]
 Homepage = "http://avin.info"
-Repository = "https://github.com/arsvincere/avin-py"
+Repository = "https://github.com/arsvincere/avin"
 
 [project.scripts]
-avin = "avin.app.cli.main:main"
+avin = "avin.app.main:main"
 
 [dependency-groups]
 dev = [
     "basedpyright",
+    "deptry",
+    "import-linter[ui]",
     "plotly",
     "pytest",
     "pytest-asyncio",
@@ -103,6 +104,44 @@ filterwarnings = [
     "ignore:.*figi is deprecated:DeprecationWarning",
 ]
 
+[tool.importlinter]
+root_package = "avin"
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "avin.app",
+    "avin.tool",
+    "avin.runtime",
+    "avin.service",
+    "avin.gateway",
+    "avin.storage",
+    "avin.workspace",
+    "avin.indicator",
+    "avin.domain",
+    "avin.core",
+]
+[[tool.importlinter.contracts]]
+name = "storage, gateway, workspace stay independent"
+type = "independence"
+modules = [
+    "avin.storage",
+    "avin.gateway",
+    "avin.workspace",
+]
+
+[tool.deptry]
+extend_exclude = [
+  ".venv/",
+  ".cache/",
+  "bench/",
+]
+
+[tool.deptry.package_module_name_map]
+pyside6-qtads = ["PySide6QtAds"]
+
 [tool.setuptools.packages.find]
 include = ["avin", "avin.*"]
 exclude = ["tests", "tests.*", "res"]
@@ -111,4 +150,4 @@ exclude = ["tests", "tests.*", "res"]
 "avin.app.style" = ["qss/*.qss", "icon/**/*.svg"]
 
 [tool.distutils.egg_info]
-egg_base = ".cache"
+Egg_base = ".cache"

@@ -9,7 +9,6 @@ import hmac
 import logging
 import time
 from collections.abc import Callable, Sequence
-from typing import Any
 
 import msgspec
 import websockets
@@ -27,7 +26,7 @@ class BybitChannel:
         name: str,
         tag: str,
         url: str,
-        on_message: Callable[[str, dict[str, Any]], None],
+        on_message: Callable[[str, str, str | bytes], None],
         api_key: str | None,
         api_secret: str | None,
         batch_size: int = 100,
@@ -147,9 +146,9 @@ class BybitChannel:
         await ws.send(msgspec.json.encode(payload).decode("utf-8"))
 
         raw_resp = await ws.recv()
-        resp = _MSG_DECODER.decode(raw_resp)
-        if resp.get("op") != "auth" or resp.get("success") is not True:
-            ret_msg = str(resp.get("ret_msg", "Authentication failed"))
+        resp = _ENVELOPE_DECODER.decode(raw_resp)
+        if resp.op != "auth" or resp.success is not True:
+            ret_msg = resp.ret_msg or "Authentication failed"
             raise BybitWsError(f"Auth failed: {ret_msg}", self._name)
 
     async def _ping_loop(self, ws: ClientConnection) -> None:
@@ -171,24 +170,32 @@ class BybitChannel:
                 await asyncio.sleep(_BATCH_DELAY)
 
     def _handle_raw(self, raw: str | bytes) -> None:
-        msg = _MSG_DECODER.decode(raw)
+        env = _ENVELOPE_DECODER.decode(raw)
 
-        op = msg.get("op")
-        if op in ("pong", "ping"):
+        if env.op in ("pong", "ping"):
             return
 
-        if op in ("auth", "subscribe", "unsubscribe"):
-            if msg.get("success") is False:
-                ret_msg = str(msg.get("ret_msg", "Operation failed"))
-                log.error(f"Bybit WS [{self._name}] {op} failed: {ret_msg}")
+        if env.op in ("auth", "subscribe", "unsubscribe"):
+            if env.success is False:
+                ret_msg = env.ret_msg or "Operation failed"
+                log.error(
+                    f"Bybit WS [{self._name}] {env.op} failed: {ret_msg}"
+                )
             return
 
-        if "topic" in msg and "data" in msg:
-            self._on_message(self._tag, msg)
+        if env.topic is not None:
+            self._on_message(self._tag, env.topic, raw)
+
+
+class _WsEnvelope(msgspec.Struct, frozen=True):
+    op: str | None = None
+    topic: str | None = None
+    success: bool | None = None
+    ret_msg: str | None = None
 
 
 _PING_INTERVAL = 20.0
 _BATCH_DELAY = 0.05
 _RECONNECT_DELAY = 2.0
 _AUTH_EXPIRES_MS = 10_000
-_MSG_DECODER = msgspec.json.Decoder(dict[str, Any])
+_ENVELOPE_DECODER = msgspec.json.Decoder(_WsEnvelope)

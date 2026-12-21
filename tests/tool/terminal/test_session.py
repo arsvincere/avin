@@ -12,7 +12,7 @@ from avin.domain.command.chart import SelectTimeFrame
 from avin.domain.command.instrument import LoadAsset, LoadWatchlist
 from avin.domain.event.account import AccountChanged
 from avin.domain.event.chart import ChartChanged
-from avin.domain.event.instrument import AssetLoaded, WatchlistLoaded
+from avin.domain.event.asset import AssetLoaded, WatchlistLoaded
 from avin.domain.event.venue import VenueChanged
 from avin.domain.market.venue import Venue
 from avin.domain.time.time import HOUR, Time

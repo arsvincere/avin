@@ -12,13 +12,9 @@ from avin.domain.market.venue import Venue
 from avin.domain.order.order import AnyOrder
 
 
-class AllAccountsSynced(msgspec.Struct, frozen=True):
+class AccountsSynced(msgspec.Struct, frozen=True):
     venue: Venue
     accounts: tuple[Account, ...]
-
-
-class AccountSynced(msgspec.Struct, frozen=True):
-    account: Account
 
 
 class BalancesSynced(msgspec.Struct, frozen=True):
@@ -42,8 +38,7 @@ class PositionsSynced(msgspec.Struct, frozen=True):
 
 
 type AccountEvent = (
-    AllAccountsSynced
-    | AccountSynced
+    AccountsSynced
     | BalancesSynced
     | BalanceUpdated
     | OrdersSynced

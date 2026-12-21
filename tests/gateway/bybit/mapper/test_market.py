@@ -14,7 +14,7 @@ from avin.domain.footprint.tick import Tick
 from avin.domain.market.side import Side
 from avin.domain.time.time import MILLI, SECOND, Time
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.mapper.market import MarketMapper
+from avin.gateway.bybit.bak.mapper.market import MarketMapper
 from tests._factories.instrument import make_iid
 
 

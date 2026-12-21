@@ -20,4 +20,4 @@ class AssetLoaded(msgspec.Struct, frozen=True):
     asset: AnyAsset
 
 
-type InstrumentEvent = UserWatchlistsLoaded | WatchlistLoaded | AssetLoaded
+type AssetEvent = UserWatchlistsLoaded | WatchlistLoaded | AssetLoaded

@@ -14,14 +14,14 @@ from avin.domain.instrument.ticker import Ticker
 from avin.domain.time.time import MILLI, SECOND, Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.gate.history import (
+from avin.gateway.bybit.bak.gate.history import (
     _BYBIT_LAUNCH_TIME,
     _BYBIT_SPOT_LAUNCH_TIME,
     BybitHistory,
     _parse_day_ticks,
     _ticks_day_url,
 )
-from avin.gateway.bybit.transport.http import BybitHttp
+from avin.gateway.bybit.bak.transport.http import BybitHttp
 from tests._factories.instrument import make_iid
 from tests._factories.time import make_range
 

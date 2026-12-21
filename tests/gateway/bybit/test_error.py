@@ -2,7 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from avin.gateway.bybit.error import BybitHttpError, BybitWsError
+from avin.gateway.bybit.bak.error import BybitHttpError, BybitWsError
 
 
 def test_bybit_errors_attributes_and_str() -> None:

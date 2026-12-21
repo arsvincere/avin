@@ -8,13 +8,8 @@ from avin.domain.account.account import Account
 from avin.domain.market.venue import Venue
 
 
-class SyncAllAccounts(msgspec.Struct, frozen=True):
+class SyncAccounts(msgspec.Struct, frozen=True):
     venue: Venue
-
-
-class SyncAccount(msgspec.Struct, frozen=True):
-    venue: Venue
-    account: Account
 
 
 class SyncBalances(msgspec.Struct, frozen=True):
@@ -32,6 +27,4 @@ class SyncPositions(msgspec.Struct, frozen=True):
     account: Account
 
 
-type AccountCommand = (
-    SyncAllAccounts | SyncAccount | SyncBalances | SyncOrders | SyncPositions
-)
+type AccountCommand = SyncAccounts | SyncBalances | SyncOrders | SyncPositions

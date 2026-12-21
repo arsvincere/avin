@@ -4,7 +4,7 @@
 
 import pytest
 from avin.domain.asset.perpetual import Perpetual
-from avin.domain.event.instrument import AssetLoaded, WatchlistLoaded
+from avin.domain.event.asset import AssetLoaded, WatchlistLoaded
 from tests._factories.instrument import make_perp_info, make_watchlist
 
 

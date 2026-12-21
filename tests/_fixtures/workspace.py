@@ -21,6 +21,8 @@ analytics = "analytics"
 search = "search"
 terminal = "terminal"
 test = "test"
+live = "live"
+lab = "lab"
 """
 
 DEFAULT_CONFIG_TOML = """\

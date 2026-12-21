@@ -17,7 +17,7 @@ from avin.domain.data.provider import Provider
 from avin.domain.market.price import Price
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.facade import BybitGateway
+from avin.gateway.bybit.bak.facade import BybitGateway
 from tests._factories.instrument import make_iid
 from tests._factories.order import make_limit_order, make_market_order
 from tests._factories.time import make_range

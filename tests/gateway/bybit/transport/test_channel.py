@@ -8,8 +8,8 @@ from typing import Any, Self
 
 import msgspec
 import pytest
-from avin.gateway.bybit.error import BybitWsError
-from avin.gateway.bybit.transport.channel import BybitChannel
+from avin.gateway.bybit.bak.bak.transport.channel import BybitChannel
+from avin.gateway.bybit.bak.error import BybitWsError
 
 
 class _FakeSocket:
@@ -110,7 +110,7 @@ async def test_channel_lifecycle_batch_subscribe_and_unsubscribe(
     )
 
     monkeypatch.setattr(
-        "avin.gateway.bybit.transport.channel.websockets.connect",
+        "avin.gateway.bybit.bak.transport.channel.websockets.connect",
         lambda url: sock,
     )
 

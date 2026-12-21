@@ -15,8 +15,8 @@ from avin.domain.data.provider import Provider
 from avin.domain.event.stream import BarEvent, TickEvent
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.gate.stream import BybitStream
-from avin.gateway.bybit.transport.ws import BybitWs
+from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
+from avin.gateway.bybit.bak.gate.stream import BybitStream
 from tests._factories.instrument import make_iid
 from tests._fixtures.gateway import FakeEventSink
 

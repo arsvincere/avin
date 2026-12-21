@@ -2,9 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import enum
 from collections.abc import Sequence
-from typing import Any
 
 from avin.core.id import Id
 from avin.domain.account.account import Account
@@ -33,21 +31,18 @@ from avin.gateway.bybit.gate.history import BybitHistory
 from avin.gateway.bybit.gate.stream import BybitStream
 from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
+from avin.gateway.mode import GateMode
 from avin.gateway.registry import GateRegistry
-
-
-class GateMode(enum.Flag):
-    HISTORY = enum.auto()
-    STREAM = enum.auto()
-    EXEC = enum.auto()
 
 
 class BybitGateway:
     def __init__(
         self,
+        # cache_path: Path,
         api_key: str | None,
         api_secret: str | None,
         sink: EventSink | None,
+        # adapter: Adapter: | None,
     ) -> None:
         self._http = BybitHttp(api_key, api_secret)
         self._ws = BybitWs(
@@ -224,20 +219,30 @@ class BybitGateway:
         assert self._exec is not None
         return self._exec
 
-    def _on_public_msg(self, category: str, msg: dict[str, Any]) -> None:
+    def _on_public_msg(
+        self,
+        category: str,
+        topic: str,
+        raw: str | bytes,
+    ) -> None:
         if GateMode.STREAM not in self._mode:
             raise RuntimeError(
                 "Received Bybit public WS message without StreamGate"
             )
 
         assert self._stream is not None
-        self._stream.on_message(category, msg)
+        self._stream.on_message(category, topic, raw)
 
-    def _on_private_msg(self, tag: str, msg: dict[str, Any]) -> None:
+    def _on_private_msg(
+        self,
+        tag: str,
+        topic: str,
+        raw: str | bytes,
+    ) -> None:
         if GateMode.EXEC not in self._mode:
             raise RuntimeError(
                 "Received Bybit private WS message without ExecGate"
             )
 
         assert self._exec is not None
-        self._exec.on_message(tag, msg)
+        self._exec.on_message(tag, topic, raw)

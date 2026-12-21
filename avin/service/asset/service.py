@@ -56,7 +56,7 @@ class AssetService:
 
         return Perpetual(info, self._make_loader(info))
 
-    def load_df_last_rows(
+    def load_df(
         self,
         asset: AnyAsset,
         md: MarketData,
@@ -69,7 +69,7 @@ class AssetService:
 
         return df
 
-    def load_df_last_days(
+    def load_df_days(
         self,
         asset: AnyAsset,
         md: MarketData,
@@ -101,7 +101,7 @@ class AssetService:
         tf: TimeFrame,
         bars: int,
     ) -> list[Bar]:
-        df = self.load_df_last_rows(asset, MarketData.from_tf(tf), bars)
+        df = self.load_df(asset, MarketData.from_tf(tf), bars)
 
         return DfMapper.to_bars(df)
 
@@ -111,7 +111,7 @@ class AssetService:
         tf: TimeFrame,
         days: int,
     ) -> list[Bar]:
-        df = self.load_df_last_days(asset, MarketData.from_tf(tf), days)
+        df = self.load_df_days(asset, MarketData.from_tf(tf), days)
 
         return DfMapper.to_bars(df)
 
@@ -130,7 +130,7 @@ class AssetService:
         asset: AnyAsset,
         ticks: int,
     ) -> list[Tick]:
-        df = self.load_df_last_rows(asset, MarketData.TICK, ticks)
+        df = self.load_df(asset, MarketData.TICK, ticks)
 
         return DfMapper.to_ticks(df)
 
@@ -139,7 +139,7 @@ class AssetService:
         asset: AnyAsset,
         days: int,
     ) -> list[Tick]:
-        df = self.load_df_last_days(asset, MarketData.TICK, days)
+        df = self.load_df_days(asset, MarketData.TICK, days)
 
         return DfMapper.to_ticks(df)
 

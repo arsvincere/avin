@@ -3,7 +3,6 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from collections.abc import Callable, Sequence
-from typing import Any
 
 from avin.gateway.bybit.error import BybitWsError
 from avin.gateway.bybit.transport.channel import BybitChannel
@@ -21,8 +20,8 @@ class BybitWs:
         self,
         api_key: str | None,
         api_secret: str | None,
-        on_public: Callable[[str, dict[str, Any]], None],
-        on_private: Callable[[str, dict[str, Any]], None],
+        on_public: Callable[[str, str, str | bytes], None],
+        on_private: Callable[[str, str, str | bytes], None],
     ) -> None:
         self._api_key = api_key
         self._api_secret = api_secret

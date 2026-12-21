@@ -5,7 +5,7 @@
 import pytest
 from avin.domain.time.time import MILLI, Time
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.mapper.time import TimeMapper
+from avin.gateway.bybit.bak.mapper.time import TimeMapper
 
 
 def test_bybit_time_roundtrip() -> None:

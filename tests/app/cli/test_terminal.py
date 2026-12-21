@@ -5,9 +5,9 @@
 from unittest.mock import MagicMock
 
 import avin.app.cli.live as terminal_mod
-import avin.app.cli.main as main_mod
+import avin.app.main as main_mod
 import pytest
-from avin.app.cli.main import cli
+from avin.app.main import cli
 from click.testing import CliRunner
 
 

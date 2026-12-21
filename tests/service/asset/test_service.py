@@ -80,9 +80,9 @@ def test_asset_service_factories_and_data_loading(
     # Ошибки при отсутствии исторических данных
     tr = make_range("2026-01-01 00:00:00", "2026-01-01 02:00:00")
     with pytest.raises(LookupError, match="No data found"):
-        svc.load_df_last_rows(perp, MarketData.BAR_1H, 5)
+        svc.load_df(perp, MarketData.BAR_1H, 5)
     with pytest.raises(LookupError, match="No data found"):
-        svc.load_df_last_days(perp, MarketData.BAR_1H, 1)
+        svc.load_df_days(perp, MarketData.BAR_1H, 1)
     with pytest.raises(LookupError, match="No data found"):
         svc.load_df_range(perp, MarketData.BAR_1H, tr)
 

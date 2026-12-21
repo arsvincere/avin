@@ -18,9 +18,9 @@ from avin.domain.order.order_status import OrderStatus
 
 
 class BaseOrder(msgspec.Struct, frozen=True):
-    id: Id
     venue: Venue
     account_id: Id
+    id: Id
     iid: InstrumentId
     side: Side
     qty: Quantity

@@ -15,10 +15,10 @@ from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
 from avin.domain.market.price import Price
 from avin.domain.market.venue import Venue
-from avin.gateway.bybit.error import BybitHttpError
-from avin.gateway.bybit.gate.exec import BybitExec
-from avin.gateway.bybit.transport.http import BybitHttp
-from avin.gateway.bybit.transport.ws import BybitWs
+from avin.gateway.bybit.bak.bak.gate.exec import BybitExec
+from avin.gateway.bybit.bak.bak.transport.http import BybitHttp
+from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
+from avin.gateway.bybit.bak.error import BybitHttpError
 from tests._factories.instrument import make_iid
 from tests._factories.order import make_limit_order, make_market_order
 from tests._fixtures.gateway import FakeEventSink

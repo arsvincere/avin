@@ -1,5 +1,6 @@
 # CLI commands
 
+## instruments
 ```bash
 avin instruments cache
 avin instruments cache -p tbank
@@ -17,11 +18,12 @@ avin instruments info -p tbank
 avin instruments list -p tbank -e moex -c share
 
 avin instruments search ...
-
-
 ```
 
+## data
 ```bash
+avin data
+
 avin data info
 avin data info -p bybit
 

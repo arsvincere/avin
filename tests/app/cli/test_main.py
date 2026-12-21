@@ -2,7 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import avin.app.cli.main as main_mod
+import avin.app.main as main_mod
 import click
 import pytest
 from click.testing import CliRunner

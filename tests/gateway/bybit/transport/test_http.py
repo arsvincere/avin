@@ -10,8 +10,11 @@ from typing import Any, Self
 import aiohttp
 import msgspec
 import pytest
-from avin.gateway.bybit.error import BybitHttpError
-from avin.gateway.bybit.transport.http import BybitHttp, _IpRateLimiter
+from avin.gateway.bybit.bak.bak.transport.http import (
+    BybitHttp,
+    _IpRateLimiter,
+)
+from avin.gateway.bybit.bak.error import BybitHttpError
 
 
 class _FakeResponse:

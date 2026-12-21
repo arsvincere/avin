@@ -110,9 +110,9 @@ def main() -> int:
     checks = [
         directory_check(".cache", CACHE),
         directory_check(".venv", VENV),
+        pyproject_check(),
         command_check("system python", ["python3", "--version"]),
         command_check("venv python", [str(VENV_PYTHON), "--version"]),
-        pyproject_check(),
         command_check("uv", ["uv", "--version"]),
         command_check("just", ["just", "--version"]),
         command_check("git", ["git", "--version"]),
@@ -123,7 +123,6 @@ def main() -> int:
         venv_import_check("avin"),
         venv_import_check("polars"),
         venv_import_check("t_tech"),
-        venv_import_check("pybit"),
         venv_import_check("PySide6"),
     ]
 

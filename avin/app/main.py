@@ -29,7 +29,7 @@ def cli(click_ctx: click.Context) -> None:
     click_ctx.obj = ctx
 
 
-cli.add_command(instruments)  # TODO: убрать под капот в data на автомат?
+cli.add_command(instruments)
 cli.add_command(data)
 cli.add_command(live)
 

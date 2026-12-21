@@ -23,7 +23,7 @@ from avin.domain.order.order_status import OrderStatus
 from avin.domain.order.stop import StopOrder
 from avin.domain.order.stop_limit import StopLimitOrder
 from avin.domain.order.time_in_force import TimeInForce
-from avin.gateway.bybit.mapper.order import (
+from avin.gateway.bybit.bak.mapper.order import (
     OrderMapper,
     _from_bybit_order_status,
     _from_bybit_tif,

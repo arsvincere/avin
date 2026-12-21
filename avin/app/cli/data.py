@@ -9,6 +9,7 @@ import time
 import click
 
 from avin.app.cli.types import INSTRUMENT_ID, MARKET_DATA, PROVIDER, YEAR
+from avin.app.data.tui import MarketDataTui
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import InstrumentId
@@ -18,9 +19,17 @@ from avin.runtime.context import Context
 log = logging.getLogger(__name__)
 
 
-@click.group()
-def data() -> None:
+@click.group(invoke_without_command=True)
+@click.pass_context
+def data(click_ctx: click.Context) -> None:
     """Manage market data."""
+
+    if click_ctx.invoked_subcommand is not None:
+        return
+
+    # ctx: Context = click_ctx.obj
+    _silence_console_logging_for_tui()
+    MarketDataTui().run()
 
 
 @data.command("info")
@@ -300,3 +309,13 @@ def prune(ctx: Context) -> None:
 
 _ATTEMPTS = range(1, 11)
 _DELAY = 60
+
+
+def _silence_console_logging_for_tui() -> None:
+    logger = logging.getLogger("avin")
+    for handler in list(logger.handlers):
+        if isinstance(handler, logging.StreamHandler) and not isinstance(
+            handler, logging.FileHandler
+        ):
+            logger.removeHandler(handler)
+            handler.close()

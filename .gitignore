@@ -28,6 +28,7 @@ htmlcov/
 
 # Project-local temporary folders
 /tmp/
+/wsp/
 
 # Project-local temporary files
 *.bak
@@ -41,4 +42,3 @@ htmlcov/
 /cov.txt
 /prompt.md
 /tmp.*
-/wsp

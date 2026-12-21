@@ -33,7 +33,7 @@ class BybitHttpError(Exception):
         self.code = code
         self.message = message
         self.endpoint = endpoint
-        super().__init__(f"Bybit API error [{code}] at {endpoint}: {message}")
+        super().__init__(f"Bybit HTTP error {code} at {endpoint}: {message}")
 
 
 class BybitWsError(Exception):

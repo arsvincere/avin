@@ -49,11 +49,6 @@ def main() -> None:
     for old_md in OUT_DIR.glob("*.md"):
         old_md.unlink()
 
-    root_init = SRC_DIR / "__init__.py"
-    if root_init.is_file() and root_init.stat().st_size > 0:
-        content = render_markdown([root_init])
-        (OUT_DIR / "avin.md").write_text(content, encoding="utf-8")
-
     for entry in sorted(SRC_DIR.iterdir()):
         if not entry.is_dir() or entry.name.startswith("__"):
             continue

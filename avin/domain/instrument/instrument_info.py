@@ -19,7 +19,7 @@ class InstrumentInfo(msgspec.Struct, frozen=True):
     provider: Provider
     iid: InstrumentId
     name: str
-    currency: str
+    currency: str  # TODO: use domain.market.currency.Currency
     price_step: Price
     qty_step: Quantity
     raw_info: dict[str, Any] = msgspec.field(default_factory=dict)

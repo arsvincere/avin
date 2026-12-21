@@ -5,7 +5,7 @@
 from avin.domain.instrument.category import Category
 from avin.domain.market.side import Side
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.mapper.facade import Mapper
+from avin.gateway.bybit.bak.mapper.facade import Mapper
 
 
 def test_mapper_facade_exposes_all_submappers() -> None:

@@ -8,7 +8,7 @@ from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.toolbar import WatchlistToolBar
 from avin.app.widget.watchlist.tree import WatchlistTree
 from avin.domain.command.instrument import LoadUserWatchlists, LoadWatchlist
-from avin.domain.event.instrument import UserWatchlistsLoaded, WatchlistLoaded
+from avin.domain.event.asset import UserWatchlistsLoaded, WatchlistLoaded
 
 
 class WatchlistWidget(QWidget):

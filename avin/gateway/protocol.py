@@ -26,6 +26,7 @@ from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
+from avin.gateway import GateDto
 
 
 class BaseGate(Protocol):
@@ -46,26 +47,28 @@ class HistoryGate(BaseGate, Protocol):
         md: MarketData,
     ) -> TimeRange | None: ...
 
+    async def fetch_instruments(self) -> list[InstrumentInfo]: ...
+
     async def fetch_info(
         self,
         iid: InstrumentId,
     ) -> InstrumentInfo | None: ...
 
-    async def fetch_instruments(self) -> list[InstrumentInfo]: ...
-
     async def fetch_bars(
-        self, iid: InstrumentId, tf: TimeFrame, time_range: TimeRange
+        self,
+        iid: InstrumentId,
+        tf: TimeFrame,
+        time_range: TimeRange,
     ) -> list[Bar]: ...
 
     async def fetch_ticks(
-        self, iid: InstrumentId, time_range: TimeRange
+        self,
+        iid: InstrumentId,
+        time_range: TimeRange,
     ) -> list[Tick]: ...
 
 
 class StreamGate(BaseGate, Protocol):
-    @property
-    def venue(self) -> Venue: ...
-
     @property
     def provider(self) -> Provider: ...
 
@@ -103,6 +106,10 @@ class ExecGate(BaseGate, Protocol):
         time_range: TimeRange,
         filter_order_id: Id | None = None,
     ) -> list[Fill]: ...
+
+
+class Adapter(Protocol):
+    def process(self, dto: GateDto) -> None: ...
 
 
 class Gateway(HistoryGate, StreamGate, ExecGate, Protocol): ...

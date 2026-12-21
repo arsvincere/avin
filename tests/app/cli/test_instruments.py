@@ -4,9 +4,9 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-import avin.app.cli.main as main_mod
+import avin.app.main as main_mod
 import pytest
-from avin.app.cli.main import cli
+from avin.app.main import cli
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange

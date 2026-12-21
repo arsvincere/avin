@@ -7,13 +7,13 @@ python_version := "3.14"
 venv := ".venv"
 
 # List of all commands
+[private]
 default:
     @just --list --unsorted \
-        --list-heading $'\033[1mAVIN DEV COMMANDS\033[0m\n\n' \
-        --list-prefix '  → '
+        --list-heading $'{{BOLD+RED}}AVIN Dev commands{{NORMAL}}\n\n' \
+        --list-prefix '  󰜴 '
 
 # ── Prepare ─────────────────────────────────────────────────────────────────
-
 
 # Create python venv if missing (.venv)
 [group('Prepare')]
@@ -85,6 +85,16 @@ fmt:
 lint:
     uv run ruff check avin tests
 
+# Check layers contracts
+[group('Code')]
+layers:
+    uv run lint-imports --show-timings
+
+# Check dependencies
+[group('Code')]
+deps:
+    uv run deptry .
+
 # Check spelling
 [group('Code')]
 spell:
@@ -112,16 +122,14 @@ test-slow:
 test-all:
     uv run pytest tests
 
-# ── Coverage ────────────────────────────────────────────────────────────────
-
 # Run test coverage for a specific submodule (e.g. just cov domain)
-[group('Coverage')]
+[group('Tests')]
 cov module:
     uv run pytest "tests/{{module}}" --cov="avin.{{module}}" \
         --cov-report=term-missing
 
 # Run full test coverage
-[group('Coverage')]
+[group('Tests')]
 cov-all:
     uv run pytest --cov=avin --cov-report=term-missing
 
@@ -134,29 +142,31 @@ bench-footprint:
 
 # ── Project ─────────────────────────────────────────────────────────────────
 
-# Fix imports, format, lint, spell, typecheck and tests
+# Check all code quality
 [group('Project')]
 pre-commit:
     just imports
     just fmt
     just lint
+    just layers
+    just deps
     just spell
     just type
     just test
 
+# Imports graph
+[group('Project')]
+import-graph:
+    uv run import-linter explore avin
+
 # Remove caches
 [group('Project')]
 clean:
-    rm -rf *.egg-info
     rm -rf .cache
-    rm -rf .coverage
-    rm -rf .mypy_cache
+    rm -rf .grimp_cache
+    rm -rf .import_linter_cache
     rm -rf .pytest_cache
     rm -rf .ruff_cache
-    rm -rf build
-    rm -rf coverage.xml
-    rm -rf dist
-    rm -rf htmlcov
     rm -rf tmp/avin.zip
     rm -rf tmp/cov.txt
     rm -rf tmp/pre.txt

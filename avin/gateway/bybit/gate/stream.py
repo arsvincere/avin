@@ -4,7 +4,8 @@
 
 from collections import defaultdict
 from collections.abc import Sequence
-from typing import Any
+
+import msgspec
 
 from avin.domain.command.stream import (
     SubBars,
@@ -12,11 +13,15 @@ from avin.domain.command.stream import (
     UnsubBars,
     UnsubTicks,
 )
-from avin.domain.data.provider import Provider
 from avin.domain.event.protocol import EventSink
-from avin.domain.market.venue import Venue
-from avin.gateway.bybit.mapper.facade import Mapper
+from avin.gateway.bybit.inbound.bar import BybitWsBarMsg
+from avin.gateway.bybit.inbound.tick import BybitWsTickMsg
+from avin.gateway.bybit.outbound._mapper import OutMapper
+from avin.gateway.bybit.outbound.subscription import BybitSubscriptionRequest
 from avin.gateway.bybit.transport.ws import BybitWs
+
+_BAR_DECODER = msgspec.json.Decoder(BybitWsBarMsg)
+_TICK_DECODER = msgspec.json.Decoder(BybitWsTickMsg)
 
 
 class BybitStream:
@@ -24,19 +29,11 @@ class BybitStream:
         self._ws = ws
         self._sink = sink
 
-    @property
-    def venue(self) -> Venue:
-        return Venue.BYBIT
-
-    @property
-    def provider(self) -> Provider:
-        return Provider.BYBIT
-
     async def sub_bars(self, subscriptions: Sequence[SubBars]) -> None:
         grouped: dict[str, list[str]] = defaultdict(list)
         for sub in subscriptions:
-            category = Mapper.to_bybit_category(sub.iid.category)
-            topic = Mapper.to_bybit_bar_topic(sub)
+            category = OutMapper.category(sub.iid.category)
+            topic = BybitSubscriptionRequest.bar(sub)
             grouped[category].append(topic)
 
         for category, topics in grouped.items():
@@ -45,8 +42,8 @@ class BybitStream:
     async def unsub_bars(self, subscriptions: Sequence[UnsubBars]) -> None:
         grouped: dict[str, list[str]] = defaultdict(list)
         for sub in subscriptions:
-            category = Mapper.to_bybit_category(sub.iid.category)
-            topic = Mapper.to_bybit_bar_topic(sub)
+            category = OutMapper.category(sub.iid.category)
+            topic = BybitSubscriptionRequest.bar(sub)
             grouped[category].append(topic)
 
         for category, topics in grouped.items():
@@ -55,8 +52,8 @@ class BybitStream:
     async def sub_ticks(self, subscriptions: Sequence[SubTicks]) -> None:
         grouped: dict[str, list[str]] = defaultdict(list)
         for sub in subscriptions:
-            category = Mapper.to_bybit_category(sub.iid.category)
-            topic = Mapper.to_bybit_tick_topic(sub)
+            category = OutMapper.category(sub.iid.category)
+            topic = BybitSubscriptionRequest.tick(sub)
             grouped[category].append(topic)
 
         for category, topics in grouped.items():
@@ -65,18 +62,24 @@ class BybitStream:
     async def unsub_ticks(self, subscriptions: Sequence[UnsubTicks]) -> None:
         grouped: dict[str, list[str]] = defaultdict(list)
         for sub in subscriptions:
-            category = Mapper.to_bybit_category(sub.iid.category)
-            topic = Mapper.to_bybit_tick_topic(sub)
+            category = OutMapper.category(sub.iid.category)
+            topic = BybitSubscriptionRequest.tick(sub)
             grouped[category].append(topic)
 
         for category, topics in grouped.items():
             await self._ws.unsubscribe_public(category, topics)
 
-    def on_message(self, category: str, msg: dict[str, Any]) -> None:
-        topic = str(msg.get("topic", ""))
+    def on_message(
+        self,
+        category: str,
+        topic: str,
+        raw: str | bytes,
+    ) -> None:
         if topic.startswith("kline."):
-            for event in Mapper.from_bybit_ws_bars(category, msg):
+            msg = _BAR_DECODER.decode(raw)
+            for event in msg.to_bar_events(category):
                 self._sink.send_event(event)
         elif topic.startswith("publicTrade."):
-            for event in Mapper.from_bybit_ws_ticks(category, msg):
+            msg = _TICK_DECODER.decode(raw)
+            for event in msg.to_tick_events(category):
                 self._sink.send_event(event)

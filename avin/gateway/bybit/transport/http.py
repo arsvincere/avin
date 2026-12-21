@@ -8,8 +8,6 @@ import hashlib
 import hmac
 import logging
 import time
-from collections import deque
-from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlencode
 
@@ -17,6 +15,20 @@ import aiohttp
 import msgspec
 
 from avin.gateway.bybit.error import BybitHttpError
+from avin.gateway.bybit.inbound.account import BybitHttpAccountResponse
+from avin.gateway.bybit.inbound.balance import BybitHttpBalanceResponse
+from avin.gateway.bybit.inbound.bar import BybitHttpBarResponse
+from avin.gateway.bybit.inbound.fill import (
+    BybitFillItem,
+    BybitHttpFillResponse,
+)
+from avin.gateway.bybit.inbound.instrument import BybitHttpInstrumentResponse
+from avin.gateway.bybit.inbound.order import (
+    BybitHttpOrderResponse,
+    BybitOrderItem,
+)
+from avin.gateway.bybit.inbound.position import BybitHttpPositionResponse
+from avin.gateway.bybit.transport.limiter import BybitRateLimiter
 
 log = logging.getLogger(__name__)
 
@@ -30,8 +42,7 @@ class BybitHttp:
         self._api_key = api_key
         self._api_secret = api_secret
         self._session: aiohttp.ClientSession | None = None
-        self._ip_limiter = _IpRateLimiter(_IP_MAX_REQUESTS, _IP_WINDOW_SEC)
-        self._endpoint_reset_ms: dict[str, int] = {}
+        self._limiter = BybitRateLimiter()
 
     async def open(self) -> None:
         if self._session is not None and not self._session.closed:
@@ -46,13 +57,13 @@ class BybitHttp:
 
         self._session = None
 
-    async def fetch_raw_instruments(
+    async def fetch_instruments(
         self,
         category: str,
         symbol: str | None = None,
         cursor: str | None = None,
         limit: int = 1000,
-    ) -> dict[str, Any]:
+    ) -> BybitHttpInstrumentResponse:
         params: dict[str, str] = {
             "category": category,
             "limit": str(limit),
@@ -62,9 +73,13 @@ class BybitHttp:
         if cursor:
             params["cursor"] = cursor
 
-        return await self._get_public("/v5/market/instruments-info", params)
+        return await self._get_public(
+            "/v5/market/instruments-info",
+            params,
+            BybitHttpInstrumentResponse,
+        )
 
-    async def fetch_raw_bars(
+    async def fetch_bars(
         self,
         category: str,
         symbol: str,
@@ -72,7 +87,7 @@ class BybitHttp:
         start: int,
         end: int,
         limit: int,
-    ) -> list[list[str]]:
+    ) -> BybitHttpBarResponse:
         params = {
             "category": category,
             "symbol": symbol,
@@ -81,19 +96,21 @@ class BybitHttp:
             "end": str(end),
             "limit": str(limit),
         }
-        result = await self._get_public("/v5/market/kline", params)
+        return await self._get_public(
+            "/v5/market/kline",
+            params,
+            BybitHttpBarResponse,
+        )
 
-        return result["list"]
-
-    async def fetch_raw_ticks_csv(self, url: str) -> str | None:
+    async def fetch_ticks_csv(self, url: str) -> str | None:
         session = self._require_session()
-        await self._ip_limiter.acquire()
+        await self._limiter.acquire()
 
-        async with session.get(url) as resp:
-            if resp.status == 404:
+        async with session.get(url, auto_decompress=False) as resp:
+            if resp.status == _HTTP_NOT_FOUND:
                 return None
 
-            if resp.status != 200:
+            if resp.status != _HTTP_OK:
                 msg = resp.reason or "HTTP error"
                 raise BybitHttpError(resp.status, msg, url)
 
@@ -101,40 +118,49 @@ class BybitHttp:
 
         return await asyncio.to_thread(_decompress_csv, raw)
 
-    async def fetch_raw_account_info(self) -> dict[str, Any]:
-        return await self._get_private("/v5/user/query-api", {})
+    async def fetch_account_info(self) -> BybitHttpAccountResponse:
+        return await self._get_private(
+            "/v5/user/query-api",
+            {},
+            BybitHttpAccountResponse,
+        )
 
-    async def fetch_raw_balances(
-        self, account_type: str
-    ) -> list[dict[str, Any]]:
+    async def fetch_balances(
+        self,
+        account_type: str,
+    ) -> BybitHttpBalanceResponse:
         params = {"accountType": account_type}
-        result = await self._get_private("/v5/account/wallet-balance", params)
+        return await self._get_private(
+            "/v5/account/wallet-balance",
+            params,
+            BybitHttpBalanceResponse,
+        )
 
-        return result["list"]
-
-    async def fetch_raw_open_orders(
+    async def fetch_open_orders(
         self,
         category: str,
         symbol: str | None = None,
         settle_coin: str | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> BybitHttpOrderResponse:
         params: dict[str, str] = {"category": category}
         if symbol is not None:
             params["symbol"] = symbol
         if settle_coin is not None:
             params["settleCoin"] = settle_coin
 
-        result = await self._get_private("/v5/order/realtime", params)
+        return await self._get_private(
+            "/v5/order/realtime",
+            params,
+            BybitHttpOrderResponse,
+        )
 
-        return result["list"]
-
-    async def fetch_raw_order_history(
+    async def fetch_order_history(
         self,
         category: str,
         from_time: int,
         till_time: int,
-    ) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
+    ) -> BybitHttpOrderResponse:
+        items: list[BybitOrderItem] = []
         cursor = ""
 
         while True:
@@ -147,22 +173,26 @@ class BybitHttp:
             if cursor:
                 params["cursor"] = cursor
 
-            result = await self._get_private("/v5/order/history", params)
-            items.extend(result["list"])
-            cursor = str(result.get("nextPageCursor", ""))
+            resp = await self._get_private(
+                "/v5/order/history",
+                params,
+                BybitHttpOrderResponse,
+            )
+            items.extend(resp.list)
+            cursor = resp.next_page_cursor
             if not cursor:
                 break
 
-        return items
+        return BybitHttpOrderResponse(category=category, list=items)
 
-    async def fetch_raw_fill_history(
+    async def fetch_fill_history(
         self,
         category: str,
         from_time: int,
         till_time: int,
         order_link_id: str | None = None,
-    ) -> list[dict[str, Any]]:
-        items: list[dict[str, Any]] = []
+    ) -> BybitHttpFillResponse:
+        items: list[BybitFillItem] = []
         cursor = ""
 
         while True:
@@ -177,46 +207,53 @@ class BybitHttp:
             if cursor:
                 params["cursor"] = cursor
 
-            result = await self._get_private("/v5/execution/list", params)
-            items.extend(result["list"])
-            cursor = str(result.get("nextPageCursor", ""))
+            resp = await self._get_private(
+                "/v5/execution/list",
+                params,
+                BybitHttpFillResponse,
+            )
+            items.extend(resp.list)
+            cursor = resp.next_page_cursor
             if not cursor:
                 break
 
-        return items
+        return BybitHttpFillResponse(category=category, list=items)
 
-    async def fetch_raw_positions(
+    async def fetch_positions(
         self,
         category: str,
         symbol: str | None = None,
         settle_coin: str | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> BybitHttpPositionResponse:
         params: dict[str, str] = {"category": category}
         if symbol is not None:
             params["symbol"] = symbol
         if settle_coin is not None:
             params["settleCoin"] = settle_coin
 
-        result = await self._get_private("/v5/position/list", params)
+        return await self._get_private(
+            "/v5/position/list",
+            params,
+            BybitHttpPositionResponse,
+        )
 
-        return result["list"]
+    async def post_order(self, payload: dict[str, Any]) -> None:
+        await self._post_private("/v5/order/create", payload)
 
-    async def post_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/create", payload)
+    async def amend_order(self, payload: dict[str, Any]) -> None:
+        await self._post_private("/v5/order/amend", payload)
 
-    async def amend_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/amend", payload)
-
-    async def cancel_order(self, payload: dict[str, Any]) -> dict[str, Any]:
-        return await self._post_private("/v5/order/cancel", payload)
+    async def cancel_order(self, payload: dict[str, Any]) -> None:
+        await self._post_private("/v5/order/cancel", payload)
 
     # ── Internal ────────────────────────────────────────────────────────────
 
-    async def _get_public(
+    async def _get_public[T](
         self,
         endpoint: str,
         params: dict[str, str],
-    ) -> dict[str, Any]:
+        result_type: type[T],
+    ) -> T:
         query = urlencode(params)
         url = f"{_BASE_URL}{endpoint}"
         if query:
@@ -229,13 +266,15 @@ class BybitHttp:
             sign_payload="",
             body=None,
             is_private=False,
+            result_type=result_type,
         )
 
-    async def _get_private(
+    async def _get_private[T](
         self,
         endpoint: str,
         params: dict[str, str],
-    ) -> dict[str, Any]:
+        result_type: type[T],
+    ) -> T:
         query = urlencode(params)
         url = f"{_BASE_URL}{endpoint}"
         if query:
@@ -248,26 +287,28 @@ class BybitHttp:
             sign_payload=query,
             body=None,
             is_private=True,
+            result_type=result_type,
         )
 
     async def _post_private(
         self,
         endpoint: str,
         payload: dict[str, Any],
-    ) -> dict[str, Any]:
+    ) -> None:
         body = msgspec.json.encode(payload).decode("utf-8")
         url = f"{_BASE_URL}{endpoint}"
 
-        return await self._request(
+        await self._request(
             method="POST",
             endpoint=endpoint,
             url=url,
             sign_payload=body,
             body=body,
             is_private=True,
+            result_type=_EmptyResult,
         )
 
-    async def _request(
+    async def _request[T](
         self,
         method: str,
         endpoint: str,
@@ -275,12 +316,13 @@ class BybitHttp:
         sign_payload: str,
         body: str | None,
         is_private: bool,
-    ) -> dict[str, Any]:
+        result_type: type[T],
+    ) -> T:
         session = self._require_session()
+        envelope_type = _HttpEnvelope[result_type]  # type: ignore[valid-type]
 
         for attempt in range(_MAX_RATE_LIMIT_RETRIES):
-            await self._wait_endpoint_limit(endpoint)
-            await self._ip_limiter.acquire()
+            await self._limiter.acquire(endpoint)
 
             headers: dict[str, str] | None = None
             if is_private:
@@ -289,77 +331,39 @@ class BybitHttp:
                     headers["Content-Type"] = "application/json"
 
             async with session.request(
-                method, url, data=body, headers=headers
+                method,
+                url,
+                data=body,
+                headers=headers,
             ) as resp:
-                self._update_endpoint_limit(endpoint, resp.headers)
-
-                if resp.status == 429:
-                    wait_sec = self._retry_wait_sec(endpoint, attempt)
-                    log.warning(
-                        f"Bybit HTTP 429 on {endpoint}, "
-                        f"retry in {wait_sec:.2f}s"
+                self._limiter.on_headers(endpoint, resp.headers)
+                if resp.status == _HTTP_TOO_MANY_REQUESTS:
+                    await self._limiter.wait_retry(
+                        endpoint, attempt, "HTTP too many requests"
                     )
-                    await asyncio.sleep(wait_sec)
                     continue
 
                 raw = await resp.read()
 
-            data = _MSG_DECODER.decode(raw)
-            code = int(data["retCode"])
-            if code == _ERR_TOO_MANY_VISITS:
-                wait_sec = self._retry_wait_sec(endpoint, attempt)
-                log.warning(
-                    f"Bybit rate limit (10006) on {endpoint}, "
-                    f"retry in {wait_sec:.2f}s"
+            env = msgspec.json.decode(raw, type=envelope_type)
+            if env.ret_code == _ERR_TOO_MANY_VISITS:
+                await self._limiter.wait_retry(
+                    endpoint, attempt, "HTTP error to many visits"
                 )
-                await asyncio.sleep(wait_sec)
                 continue
 
-            if code != 0:
-                msg = str(data.get("retMsg", "Unknown error"))
-                raise BybitHttpError(code, msg, endpoint)
+            if env.ret_code != 0:
+                msg = env.ret_msg or "Unknown error"
+                raise BybitHttpError(env.ret_code, msg, endpoint)
 
-            return data["result"]
+            assert env.result is not None
+            return env.result
 
         raise BybitHttpError(
             _ERR_TOO_MANY_VISITS,
             "Rate limit retries exhausted",
             endpoint,
         )
-
-    async def _wait_endpoint_limit(self, endpoint: str) -> None:
-        reset_ms = self._endpoint_reset_ms.get(endpoint)
-        if reset_ms is None:
-            return
-
-        now_ms = int(time.time() * 1000)
-        if reset_ms > now_ms:
-            await asyncio.sleep((reset_ms - now_ms) / 1000.0)
-
-        self._endpoint_reset_ms.pop(endpoint, None)
-
-    def _update_endpoint_limit(
-        self,
-        endpoint: str,
-        headers: Mapping[str, str],
-    ) -> None:
-        status_raw = headers.get("X-Bapi-Limit-Status")
-        reset_raw = headers.get("X-Bapi-Limit-Reset-Timestamp")
-        if status_raw is None or reset_raw is None:
-            return
-
-        remaining = int(status_raw)
-        if remaining <= 1:
-            self._endpoint_reset_ms[endpoint] = int(reset_raw)
-
-    def _retry_wait_sec(self, endpoint: str, attempt: int) -> float:
-        reset_ms = self._endpoint_reset_ms.pop(endpoint, None)
-        if reset_ms is not None:
-            now_ms = int(time.time() * 1000)
-            if reset_ms > now_ms:
-                return (reset_ms - now_ms) / 1000.0 + 0.05
-
-        return _RETRY_BASE_DELAY * (2**attempt)
 
     def _auth_headers(self, payload: str) -> dict[str, str]:
         if not self._api_key or not self._api_secret:
@@ -388,26 +392,14 @@ class BybitHttp:
         return self._session
 
 
-class _IpRateLimiter:
-    def __init__(self, max_requests: int, window_sec: float) -> None:
-        self._max_requests = max_requests
-        self._window_sec = window_sec
-        self._timestamps: deque[float] = deque()
+class _HttpEnvelope[T](msgspec.Struct, frozen=True):
+    ret_code: int = msgspec.field(name="retCode")
+    ret_msg: str = msgspec.field(name="retMsg", default="")
+    result: T | None = None
 
-    async def acquire(self) -> None:
-        while True:
-            now = time.monotonic()
-            cutoff = now - self._window_sec
-            while self._timestamps and self._timestamps[0] <= cutoff:
-                self._timestamps.popleft()
 
-            if len(self._timestamps) < self._max_requests:
-                self._timestamps.append(now)
-                return
-
-            sleep_for = self._timestamps[0] + self._window_sec - now
-            if sleep_for > 0:
-                await asyncio.sleep(sleep_for)
+class _EmptyResult(msgspec.Struct, frozen=True):
+    pass
 
 
 def _decompress_csv(raw: bytes) -> str:
@@ -417,9 +409,8 @@ def _decompress_csv(raw: bytes) -> str:
 _BASE_URL = "https://api.bybit.com"
 _REQUEST_TIMEOUT_SEC = 10
 _RECV_WINDOW = 5000
-_IP_MAX_REQUESTS = 500
-_IP_WINDOW_SEC = 5.0
 _MAX_RATE_LIMIT_RETRIES = 3
-_RETRY_BASE_DELAY = 0.5
+_HTTP_OK = 200
+_HTTP_NOT_FOUND = 404
+_HTTP_TOO_MANY_REQUESTS = 429
 _ERR_TOO_MANY_VISITS = 10006
-_MSG_DECODER = msgspec.json.Decoder(dict[str, Any])

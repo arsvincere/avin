@@ -5,9 +5,9 @@
 from collections.abc import Sequence
 
 import pytest
-from avin.gateway.bybit.error import BybitWsError
-from avin.gateway.bybit.transport.channel import BybitChannel
-from avin.gateway.bybit.transport.ws import BybitWs
+from avin.gateway.bybit.bak.bak.transport.channel import BybitChannel
+from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
+from avin.gateway.bybit.bak.error import BybitWsError
 
 
 class _FakeChannel:
@@ -51,7 +51,7 @@ async def test_bybit_ws_public_and_private_routing(
         return ch  # type: ignore[return-value]
 
     monkeypatch.setattr(
-        "avin.gateway.bybit.transport.ws.BybitChannel", _channel_factory
+        "avin.gateway.bybit.bak.transport.ws.BybitChannel", _channel_factory
     )
 
     ws = BybitWs(

@@ -4,14 +4,13 @@
 
 import asyncio
 import logging
-from typing import Any
+
+import msgspec
 
 from avin.core.id import Id
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
-from avin.domain.event.account import BalanceUpdated
 from avin.domain.event.order import (
-    FillEvent,
     OrderAmended,
     OrderCanceled,
     OrderPosted,
@@ -20,7 +19,6 @@ from avin.domain.event.order import (
 )
 from avin.domain.event.protocol import EventSink
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.limit import LimitOrder
 from avin.domain.order.order import AnyOrder
@@ -29,7 +27,15 @@ from avin.domain.order.stop import StopOrder
 from avin.domain.order.stop_limit import StopLimitOrder
 from avin.domain.time.time_range import TimeRange
 from avin.gateway.bybit.error import BybitHttpError
-from avin.gateway.bybit.mapper.facade import Mapper
+from avin.gateway.bybit.inbound.balance import BybitWsBalanceMsg
+from avin.gateway.bybit.inbound.fill import BybitWsFillMsg
+from avin.gateway.bybit.inbound.order import (
+    BybitOrderDto,
+    BybitWsOrderMsg,
+)
+from avin.gateway.bybit.inbound.position import BybitWsPositionMsg
+from avin.gateway.bybit.outbound._mapper import OutMapper
+from avin.gateway.bybit.outbound.order import BybitOrderRequest
 from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
 from avin.gateway.registry import GateRegistry
@@ -37,15 +43,10 @@ from avin.gateway.registry import GateRegistry
 log = logging.getLogger(__name__)
 
 _PRIVATE_TOPICS = ("order", "execution", "position", "wallet")
-
-NEW = OrderStatus.NEW
-SUBMITTED = OrderStatus.SUBMITTED
-POSTED = OrderStatus.POSTED
-TRIGGERED = OrderStatus.TRIGGERED
-PARTIAL = OrderStatus.PARTIAL
-FILLED = OrderStatus.FILLED
-CANCELED = OrderStatus.CANCELED
-REJECTED = OrderStatus.REJECTED
+_ORDER_DECODER = msgspec.json.Decoder(BybitWsOrderMsg)
+_FILL_DECODER = msgspec.json.Decoder(BybitWsFillMsg)
+_POSITION_DECODER = msgspec.json.Decoder(BybitWsPositionMsg)
+_BALANCE_DECODER = msgspec.json.Decoder(BybitWsBalanceMsg)
 
 
 class BybitExec:
@@ -61,10 +62,6 @@ class BybitExec:
         self._registry = registry
         self._sink = sink
 
-    @property
-    def venue(self) -> Venue:
-        return Venue.BYBIT
-
     async def start_stream(self) -> None:
         await self._ws.subscribe_private(_PRIVATE_TOPICS)
 
@@ -72,62 +69,61 @@ class BybitExec:
 
     async def fetch_accounts(self) -> list[Account]:
         # TODO: спотовые активы они у бабита приходят как балансы и пока
-        # скипаются в Mapper.from_bybit_http_balances позже их нужно
+        # скипаются в BybitBalanceItem.to_money позже их нужно
         # маппить в Position(Category.SPOT)
 
         today = TimeRange.today()
-        from_ms = Mapper.to_bybit_time(today.begin)
-        till_ms = Mapper.to_bybit_time(today.end) - 1
+        from_ms = OutMapper.time(today.begin)
+        till_ms = OutMapper.time(today.end) - 1
 
-        api_info, raw_balances, raw_linear_positions = await asyncio.gather(
-            self._http.fetch_raw_account_info(),
-            self._http.fetch_raw_balances("UNIFIED"),
-            self._http.fetch_raw_positions("linear", settle_coin="USDT"),
+        account_resp, balances_resp, positions_resp = await asyncio.gather(
+            self._http.fetch_account_info(),
+            self._http.fetch_balances("UNIFIED"),
+            self._http.fetch_positions("linear", settle_coin="USDT"),
         )
 
         (
-            raw_spot_orders,
-            raw_linear_orders,
-            raw_spot_fills,
-            raw_linear_fills,
+            spot_orders_resp,
+            linear_orders_resp,
+            spot_fills_resp,
+            linear_fills_resp,
         ) = await asyncio.gather(
-            self._http.fetch_raw_open_orders("spot"),
-            self._http.fetch_raw_open_orders("linear"),
-            self._http.fetch_raw_fill_history("spot", from_ms, till_ms),
-            self._http.fetch_raw_fill_history("linear", from_ms, till_ms),
+            self._http.fetch_open_orders("spot"),
+            self._http.fetch_open_orders("linear"),
+            self._http.fetch_fill_history("spot", from_ms, till_ms),
+            self._http.fetch_fill_history("linear", from_ms, till_ms),
         )
 
-        account_ext_id = str(api_info["userID"]).strip()
-        if not account_ext_id:
-            raise ValueError("Bybit query-api returned empty userID")
+        ext_id = str(account_resp.user_id).strip()
+        if not ext_id or account_resp.user_id <= 0:
+            raise ValueError("Bybit query-api returned invalid userID")
 
         # тут проверка чтобы не затирать имеющийся аккаунт Id при
         # повторных запросах fetch_accounts, а при первом запросе создаем Id
-        if account_ext_id in self._registry.account_ext_ids:
-            account_id = self._registry.account_id(account_ext_id)
+        if ext_id in self._registry.account_ext_ids:
+            account_id = self._registry.account_id(ext_id)
         else:
             account_id = Id.new()
 
-        balances = Mapper.from_bybit_http_balances(raw_balances)
-        spot_orders = Mapper.from_bybit_http_orders(
-            account_id, "spot", raw_spot_orders, raw_spot_fills
-        )
-        linear_orders = Mapper.from_bybit_http_orders(
-            account_id, "linear", raw_linear_orders, raw_linear_fills
-        )
-        positions = Mapper.from_bybit_http_positions(
-            account_id, "linear", raw_linear_positions
-        )
+        balances = balances_resp.to_balances()
+        spot_fills = spot_fills_resp.to_fills(account_id)
+        linear_fills = linear_fills_resp.to_fills(account_id)
+        spot_orders = [
+            dto.to_order(spot_fills)
+            for dto in spot_orders_resp.to_dtos(account_id)
+        ]
+        linear_orders = [
+            dto.to_order(linear_fills)
+            for dto in linear_orders_resp.to_dtos(account_id)
+        ]
+        positions = positions_resp.to_positions(account_id)
 
         orders = [*spot_orders, *linear_orders]
-        account = Account(
-            id=account_id,
-            venue=Venue.BYBIT,
-            name="Unified",
-            ext_id=account_ext_id,
-            balances=tuple(balances),
-            orders=tuple(orders),
-            positions=tuple(positions),
+        account = account_resp.to_account(
+            account_id=account_id,
+            balances=balances,
+            orders=orders,
+            positions=positions,
         )
 
         self._registry.register_accounts([account])
@@ -138,32 +134,36 @@ class BybitExec:
 
     async def fetch_balances(self, account_id: Id) -> list[Money]:
         self._registry.validate_account(account_id)
-        raw_balances = await self._http.fetch_raw_balances("UNIFIED")
-        return Mapper.from_bybit_http_balances(raw_balances)
+        resp = await self._http.fetch_balances("UNIFIED")
+        return resp.to_balances()
 
     async def fetch_orders(self, account_id: Id) -> list[AnyOrder]:
         self._registry.validate_account(account_id)
         today = TimeRange.today()
-        from_ms = Mapper.to_bybit_time(today.begin)
-        till_ms = Mapper.to_bybit_time(today.end) - 1
+        from_ms = OutMapper.time(today.begin)
+        till_ms = OutMapper.time(today.end) - 1
 
         (
-            raw_spot_orders,
-            raw_linear_orders,
-            raw_spot_fills,
-            raw_linear_fills,
+            spot_orders_resp,
+            linear_orders_resp,
+            spot_fills_resp,
+            linear_fills_resp,
         ) = await asyncio.gather(
-            self._http.fetch_raw_open_orders("spot"),
-            self._http.fetch_raw_open_orders("linear"),
-            self._http.fetch_raw_fill_history("spot", from_ms, till_ms),
-            self._http.fetch_raw_fill_history("linear", from_ms, till_ms),
+            self._http.fetch_open_orders("spot"),
+            self._http.fetch_open_orders("linear"),
+            self._http.fetch_fill_history("spot", from_ms, till_ms),
+            self._http.fetch_fill_history("linear", from_ms, till_ms),
         )
-        spot_orders = Mapper.from_bybit_http_orders(
-            account_id, "spot", raw_spot_orders, raw_spot_fills
-        )
-        linear_orders = Mapper.from_bybit_http_orders(
-            account_id, "linear", raw_linear_orders, raw_linear_fills
-        )
+        spot_fills = spot_fills_resp.to_fills(account_id)
+        linear_fills = linear_fills_resp.to_fills(account_id)
+        spot_orders = [
+            dto.to_order(spot_fills)
+            for dto in spot_orders_resp.to_dtos(account_id)
+        ]
+        linear_orders = [
+            dto.to_order(linear_fills)
+            for dto in linear_orders_resp.to_dtos(account_id)
+        ]
 
         orders = [*spot_orders, *linear_orders]
         for order in orders:
@@ -173,12 +173,8 @@ class BybitExec:
 
     async def fetch_positions(self, account_id: Id) -> list[Position]:
         self._registry.validate_account(account_id)
-        raw_positions = await self._http.fetch_raw_positions(
-            "linear", settle_coin="USDT"
-        )
-        return Mapper.from_bybit_http_positions(
-            account_id, "linear", raw_positions
-        )
+        resp = await self._http.fetch_positions("linear", settle_coin="USDT")
+        return resp.to_positions(account_id)
 
     # ── Execution ───────────────────────────────────────────────────────────
 
@@ -186,7 +182,7 @@ class BybitExec:
         self._registry.validate_account(order.account_id)
         self._registry.register_order(order)
 
-        payload = Mapper.to_bybit_post_payload(order)
+        payload = BybitOrderRequest.post_request(order)
         try:
             await self._http.post_order(payload)
         # TODO: привести Bybit*Error к единому GatewayError доменному
@@ -211,14 +207,14 @@ class BybitExec:
         # TODO: переводить BybitHttpError в доменный GatewayOrderError
 
         self._registry.validate_account(order.account_id)
-        payload = Mapper.to_bybit_amend_payload(order)
+        payload = BybitOrderRequest.amend_request(order)
         await self._http.amend_order(payload)
 
     async def cancel_order(self, order: AnyOrder) -> None:
         # TODO: переводить BybitHttpError в доменный GatewayOrderError
 
         self._registry.validate_account(order.account_id)
-        payload = Mapper.to_bybit_cancel_payload(order)
+        payload = BybitOrderRequest.cancel_request(order)
         await self._http.cancel_order(payload)
 
     # ── History ─────────────────────────────────────────────────────────────
@@ -234,26 +230,30 @@ class BybitExec:
         if time_range.is_empty:
             raise ValueError("Cannot fetch orders for empty time range")
 
-        from_ms = Mapper.to_bybit_time(time_range.begin)
-        till_ms = Mapper.to_bybit_time(time_range.end) - 1
+        from_ms = OutMapper.time(time_range.begin)
+        till_ms = OutMapper.time(time_range.end) - 1
 
         (
-            raw_spot_orders,
-            raw_linear_orders,
-            raw_spot_fills,
-            raw_linear_fills,
+            spot_orders_resp,
+            linear_orders_resp,
+            spot_fills_resp,
+            linear_fills_resp,
         ) = await asyncio.gather(
-            self._http.fetch_raw_order_history("spot", from_ms, till_ms),
-            self._http.fetch_raw_order_history("linear", from_ms, till_ms),
-            self._http.fetch_raw_fill_history("spot", from_ms, till_ms),
-            self._http.fetch_raw_fill_history("linear", from_ms, till_ms),
+            self._http.fetch_order_history("spot", from_ms, till_ms),
+            self._http.fetch_order_history("linear", from_ms, till_ms),
+            self._http.fetch_fill_history("spot", from_ms, till_ms),
+            self._http.fetch_fill_history("linear", from_ms, till_ms),
         )
-        spot_orders = Mapper.from_bybit_http_orders(
-            account_id, "spot", raw_spot_orders, raw_spot_fills
-        )
-        linear_orders = Mapper.from_bybit_http_orders(
-            account_id, "linear", raw_linear_orders, raw_linear_fills
-        )
+        spot_fills = spot_fills_resp.to_fills(account_id)
+        linear_fills = linear_fills_resp.to_fills(account_id)
+        spot_orders = [
+            dto.to_order(spot_fills)
+            for dto in spot_orders_resp.to_dtos(account_id)
+        ]
+        linear_orders = [
+            dto.to_order(linear_fills)
+            for dto in linear_orders_resp.to_dtos(account_id)
+        ]
 
         orders = [*spot_orders, *linear_orders]
         for order in orders:
@@ -273,55 +273,55 @@ class BybitExec:
         if time_range.is_empty:
             raise ValueError("Cannot fetch fills for empty time range")
 
-        from_ms = Mapper.to_bybit_time(time_range.begin)
-        till_ms = Mapper.to_bybit_time(time_range.end) - 1
+        from_ms = OutMapper.time(time_range.begin)
+        till_ms = OutMapper.time(time_range.end) - 1
         link_id = (
             str(filter_order_id) if filter_order_id is not None else None
         )
 
-        raw_spot, raw_linear = await asyncio.gather(
-            self._http.fetch_raw_fill_history(
-                "spot", from_ms, till_ms, link_id
-            ),
-            self._http.fetch_raw_fill_history(
+        spot_resp, linear_resp = await asyncio.gather(
+            self._http.fetch_fill_history("spot", from_ms, till_ms, link_id),
+            self._http.fetch_fill_history(
                 "linear", from_ms, till_ms, link_id
             ),
         )
-        spot_fills = Mapper.from_bybit_http_fills(
-            account_id, "spot", raw_spot
-        )
-        linear_fills = Mapper.from_bybit_http_fills(
-            account_id, "linear", raw_linear
-        )
+        spot_fills = spot_resp.to_fills(account_id)
+        linear_fills = linear_resp.to_fills(account_id)
 
         return [*spot_fills, *linear_fills]
 
     # ── Stream Handlers ─────────────────────────────────────────────────────
 
-    def on_message(self, tag: str, msg: dict[str, Any]) -> None:
+    def on_message(
+        self,
+        tag: str,
+        topic: str,
+        raw: str | bytes,
+    ) -> None:
         account_ids = self._registry.account_ids
         if not account_ids:
             log.warning(
-                f"BybitExec received WS '{tag}' before accounts registered"
+                f"BybitExec received WS '{topic}' before accounts registered"
             )
             return
 
         account_id = account_ids[0]
-        match tag:
+        match topic:
             case "execution":
-                self._on_fill(account_id, msg)
+                self._on_fill(account_id, raw)
             case "order":
-                self._on_order(account_id, msg)
+                self._on_order(account_id, raw)
             case "position":
-                self._on_position(account_id, msg)
+                self._on_position(account_id, raw)
             case "wallet":
-                self._on_wallet(account_id, msg)
+                self._on_wallet(account_id, raw)
             case _:
-                log.debug(f"Unhandled Bybit private topic: {tag}")
+                log.debug(f"Unhandled Bybit private topic: {topic}")
 
-    def _on_fill(self, account_id: Id, msg: dict[str, Any]) -> None:
-        fills = Mapper.from_bybit_ws_fills(account_id, msg)
-        for fill in fills:
+    def _on_fill(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _FILL_DECODER.decode(raw)
+        for event in msg.to_fill_events(account_id):
+            fill = event.fill
             local = self._registry.order(fill.order_id)
             assert local is not None, f"unknown order id={fill.order_id}"
 
@@ -335,17 +335,20 @@ class BybitExec:
                 updated = local.apply_fill(fill)
                 self._registry.register_order(updated)
 
-            self._sink.send_event(FillEvent(fill))
+            self._sink.send_event(event)
 
-    def _on_order(self, account_id: Id, msg: dict[str, Any]) -> None:
-        incoming_orders = Mapper.from_bybit_ws_orders(account_id, msg)
-        for incoming in incoming_orders:
+    def _on_order(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _ORDER_DECODER.decode(raw)
+        for incoming in msg.to_dtos(account_id):
             local = self._registry.order(incoming.id)
             assert local is not None, f"unknown order id={incoming.id}"
 
             match incoming.status:
                 case OrderStatus.POSTED:
-                    if local.status in (NEW, SUBMITTED):
+                    if local.status in (
+                        OrderStatus.NEW,
+                        OrderStatus.SUBMITTED,
+                    ):
                         assert incoming.ext_id is not None
                         posted = local.post(incoming.ext_id)
                         self._registry.register_order(posted)
@@ -386,25 +389,25 @@ class BybitExec:
                 case _:
                     raise AssertionError(f"Unreachable: {incoming.status}")
 
-    def _on_position(self, account_id: Id, msg: dict[str, Any]) -> None:
-        events = Mapper.from_bybit_ws_positions(account_id, msg)
-        for event in events:
+    def _on_position(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _POSITION_DECODER.decode(raw)
+        for event in msg.to_position_events(account_id):
             self._sink.send_event(event)
 
-    def _on_wallet(self, account_id: Id, msg: dict[str, Any]) -> None:
-        balances = Mapper.from_bybit_ws_balances(msg)
-        for balance in balances:
-            self._sink.send_event(BalanceUpdated(account_id, balance))
+    def _on_wallet(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _BALANCE_DECODER.decode(raw)
+        for event in msg.to_balance_events(account_id):
+            self._sink.send_event(event)
 
     def _amend_order(
         self,
         local: AnyOrder,
-        incoming: AnyOrder,
+        incoming: BybitOrderDto,
     ) -> AnyOrder | None:
         qty_arg = incoming.qty if incoming.qty != local.qty else None
 
         match (local, incoming):
-            case (LimitOrder(), LimitOrder()):
+            case (LimitOrder(), _):
                 price_arg = (
                     incoming.price if incoming.price != local.price else None
                 )
@@ -413,7 +416,7 @@ class BybitExec:
 
                 return local.amend(qty=qty_arg, price=price_arg)
 
-            case (StopOrder(), StopOrder()):
+            case (StopOrder(), _):
                 stop_arg = (
                     incoming.stop_price
                     if incoming.stop_price != local.stop_price
@@ -424,15 +427,15 @@ class BybitExec:
 
                 return local.amend(qty=qty_arg, stop_price=stop_arg)
 
-            case (StopLimitOrder(), StopLimitOrder()):
+            case (StopLimitOrder(), _):
                 stop_arg = (
                     incoming.stop_price
                     if incoming.stop_price != local.stop_price
                     else None
                 )
                 exec_arg = (
-                    incoming.exec_price
-                    if incoming.exec_price != local.exec_price
+                    incoming.price
+                    if incoming.price != local.exec_price
                     else None
                 )
                 if qty_arg is None and stop_arg is None and exec_arg is None:

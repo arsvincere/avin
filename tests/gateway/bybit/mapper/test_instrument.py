@@ -10,7 +10,7 @@ from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.gateway.bybit.mapper.instrument import InstrumentMapper
+from avin.gateway.bybit.bak.mapper.instrument import InstrumentMapper
 
 
 def test_category_roundtrip_and_errors() -> None:

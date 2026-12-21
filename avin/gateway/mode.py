@@ -2,18 +2,10 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from avin.gateway.bybit.mapper.account import AccountMapper
-from avin.gateway.bybit.mapper.instrument import InstrumentMapper
-from avin.gateway.bybit.mapper.market import MarketMapper
-from avin.gateway.bybit.mapper.order import OrderMapper
-from avin.gateway.bybit.mapper.time import TimeMapper
+import enum
 
 
-class Mapper(
-    TimeMapper,
-    InstrumentMapper,
-    MarketMapper,
-    OrderMapper,
-    AccountMapper,
-):
-    pass
+class GateMode(enum.Flag):
+    HISTORY = enum.auto()
+    STREAM = enum.auto()
+    EXEC = enum.auto()
