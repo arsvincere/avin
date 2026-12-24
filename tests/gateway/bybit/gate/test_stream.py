@@ -12,7 +12,7 @@ from avin.domain.command.stream import (
     UnsubTicks,
 )
 from avin.domain.data.provider import Provider
-from avin.domain.event.stream import BarEvent, TickEvent
+from avin.domain.event.dto import BarDto, TickDto
 from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
@@ -141,5 +141,5 @@ def test_on_message_routes_kline_and_public_trade() -> None:
     stream.on_message("linear", {"topic": "orderbook.1.BTCUSDT", "data": {}})
 
     assert len(sink.events) == 2
-    assert isinstance(sink.events[0], BarEvent)
-    assert isinstance(sink.events[1], TickEvent)
+    assert isinstance(sink.events[0], BarDto)
+    assert isinstance(sink.events[1], TickDto)

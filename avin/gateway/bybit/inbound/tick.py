@@ -41,7 +41,7 @@ import io
 
 import msgspec
 
-from avin.domain.event.stream import TickEvent
+from avin.domain.event.dto import TickDto
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
@@ -98,7 +98,7 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
     # Список обезличенных сделок в хронологическом порядке
     data: list[BybitWsTickItem]
 
-    def to_tick_events(self, raw_category: str) -> list[TickEvent]:
+    def to_tick_events(self, raw_category: str) -> list[TickDto]:
         parts = self.topic.split(".")
         if len(parts) != 2 or parts[0] != "publicTrade":
             raise ValueError(f"Unexpected Bybit trade topic: {self.topic}")
@@ -110,7 +110,7 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
         )
 
         return [
-            TickEvent(
+            TickDto(
                 venue=Venue.BYBIT,
                 iid=iid,
                 tick=item.to_tick(),

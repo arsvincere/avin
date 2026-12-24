@@ -17,7 +17,7 @@ from avin.domain.event.chart import (
     ChartNewBar,
     ChartUpdBar,
 )
-from avin.domain.event.stream import BarEvent
+from avin.domain.event.dto import BarDto
 from avin.domain.time.time import HOUR, Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
@@ -245,7 +245,7 @@ async def test_data_engine_backfill_and_bar_events() -> None:
     assert [b.t for b in chart.bars] == [t0, t1, t2]
 
     # BarEvent для неподписанного графика -> авто-отписка
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, make_bar(t3)))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, make_bar(t3)))
     await _drain(tasks)
     assert len(gw.unsub_bars_calls) == 1
 
@@ -254,19 +254,19 @@ async def test_data_engine_backfill_and_bar_events() -> None:
     b3_new = make_bar(t3, c=105.0)
     b3_upd = make_bar(t3, c=108.0)
 
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, b3_new))
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, b3_upd))
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, make_bar(t1)))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, b3_new))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, b3_upd))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, make_bar(t1)))
     assert len(new_events) == 1
     assert len(upd_events) == 1
 
     # BarEvent, когда подписка есть, но график
     # пропал из state -> drop subscription
     state.clear()
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, make_bar(t3)))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, make_bar(t3)))
     await _drain(tasks)
     assert (perp_info.iid, TimeFrame.H1) not in engine._subscriptions
 
     # BarEvent при gw=None игнорируется
     engine.set_gateway(None)
-    bus.send(BarEvent(perp_info.iid, TimeFrame.H1, make_bar(t3)))
+    bus.send(BarDto(perp_info.iid, TimeFrame.H1, make_bar(t3)))

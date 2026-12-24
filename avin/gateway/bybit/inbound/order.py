@@ -40,131 +40,20 @@ Raw JSON example (WS):
 """
 
 import logging
-from collections.abc import Sequence
 
 import msgspec
 
 from avin.core.id import Id
+from avin.domain.event.dto import OrderDto
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker
-from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
 from avin.domain.market.venue import Venue
-from avin.domain.order.fill import Fill
-from avin.domain.order.limit import LimitOrder
-from avin.domain.order.market import MarketOrder
-from avin.domain.order.order import AnyOrder
-from avin.domain.order.order_kind import OrderKind
-from avin.domain.order.order_status import OrderStatus
-from avin.domain.order.stop import StopOrder
-from avin.domain.order.stop_limit import StopLimitOrder
-from avin.domain.order.time_in_force import TimeInForce
-from avin.domain.time.time import Time
 from avin.gateway.bybit.inbound._mapper import InMapper
 
 log = logging.getLogger(__name__)
-
-
-class BybitOrderDto(msgspec.Struct, frozen=True):
-    id: Id
-    venue: Venue
-    account_id: Id
-    iid: InstrumentId
-    kind: OrderKind
-    status: OrderStatus
-    side: Side
-    qty: Quantity
-    leaves_qty: Quantity
-    filled_qty: Quantity
-    price: Price | None
-    stop_price: Price | None
-    avg_price: Price | None
-    tif: TimeInForce
-    reduce_only: bool
-    ext_id: str
-    reject_reason: str | None
-    created_time: Time
-    updated_time: Time
-
-    def to_order(self, fills: Sequence[Fill] = ()) -> AnyOrder:
-        matched_fills = tuple(
-            sorted(
-                (f for f in fills if f.order_id == self.id),
-                key=lambda f: f.time,
-            )
-        )
-
-        match self.kind:
-            case OrderKind.MARKET:
-                return MarketOrder(
-                    id=self.id,
-                    venue=self.venue,
-                    account_id=self.account_id,
-                    iid=self.iid,
-                    side=self.side,
-                    qty=self.qty,
-                    reduce_only=self.reduce_only,
-                    fills=matched_fills,
-                    status=self.status,
-                    ext_id=self.ext_id,
-                )
-
-            case OrderKind.LIMIT:
-                assert self.price is not None
-                return LimitOrder(
-                    id=self.id,
-                    venue=self.venue,
-                    account_id=self.account_id,
-                    iid=self.iid,
-                    side=self.side,
-                    qty=self.qty,
-                    price=self.price,
-                    reduce_only=self.reduce_only,
-                    tif=self.tif,
-                    fills=matched_fills,
-                    status=self.status,
-                    ext_id=self.ext_id,
-                )
-
-            case OrderKind.STOP:
-                assert self.stop_price is not None
-                return StopOrder(
-                    id=self.id,
-                    venue=self.venue,
-                    account_id=self.account_id,
-                    iid=self.iid,
-                    side=self.side,
-                    qty=self.qty,
-                    stop_price=self.stop_price,
-                    reduce_only=self.reduce_only,
-                    fills=matched_fills,
-                    status=self.status,
-                    ext_id=self.ext_id,
-                )
-
-            case OrderKind.STOP_LIMIT:
-                assert self.stop_price is not None
-                assert self.price is not None
-                return StopLimitOrder(
-                    id=self.id,
-                    venue=self.venue,
-                    account_id=self.account_id,
-                    iid=self.iid,
-                    side=self.side,
-                    qty=self.qty,
-                    stop_price=self.stop_price,
-                    exec_price=self.price,
-                    reduce_only=self.reduce_only,
-                    tif=self.tif,
-                    fills=matched_fills,
-                    status=self.status,
-                    ext_id=self.ext_id,
-                )
-
-
-# ── Internal ────────────────────────────────────────────────────────────────
 
 
 class BybitOrderItem(msgspec.Struct, frozen=True):
@@ -216,7 +105,7 @@ class BybitOrderItem(msgspec.Struct, frozen=True):
         self,
         account_id: Id,
         raw_category: str | None = None,
-    ) -> BybitOrderDto:
+    ) -> OrderDto:
         cat = raw_category if raw_category is not None else self.category
         iid = InstrumentId(
             Exchange.BYBIT,
@@ -234,7 +123,7 @@ class BybitOrderItem(msgspec.Struct, frozen=True):
             else None
         )
 
-        return BybitOrderDto(
+        return OrderDto(
             id=Id.from_str(self.order_link_id),
             venue=Venue.BYBIT,
             account_id=account_id,
@@ -267,7 +156,7 @@ class BybitWsOrderMsg(msgspec.Struct, frozen=True):
     # Список обновлений по ордерам
     data: list[BybitOrderItem]
 
-    def to_dtos(self, account_id: Id) -> list[BybitOrderDto]:
+    def to_dtos(self, account_id: Id) -> list[OrderDto]:
         return _to_dtos(account_id, self.data)
 
 
@@ -279,7 +168,7 @@ class BybitHttpOrderResponse(msgspec.Struct, frozen=True):
     # Курсор для пагинации следующей страницы (пустая строка если страниц нет)
     next_page_cursor: str = msgspec.field(name="nextPageCursor", default="")
 
-    def to_dtos(self, account_id: Id) -> list[BybitOrderDto]:
+    def to_dtos(self, account_id: Id) -> list[OrderDto]:
         return _to_dtos(account_id, self.list, raw_category=self.category)
 
 
@@ -287,8 +176,8 @@ def _to_dtos(
     account_id: Id,
     items: list[BybitOrderItem],
     raw_category: str | None = None,
-) -> list[BybitOrderDto]:
-    dtos: list[BybitOrderDto] = []
+) -> list[OrderDto]:
+    dtos: list[OrderDto] = []
     for item in items:
         # Пропускаем ордера, выставленные вручную вне AVIN
         if not item.order_link_id:
