@@ -139,6 +139,7 @@ _ORDER_STATUS: dict[str, OrderStatus] = {
 }
 
 _TIF: dict[str, TimeInForce] = {
+    "": TimeInForce.GTC,
     "GTC": TimeInForce.GTC,
     "IOC": TimeInForce.IOC,
     "FOK": TimeInForce.FOK,

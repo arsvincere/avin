@@ -348,7 +348,7 @@ class BybitHttp:
             env = msgspec.json.decode(raw, type=envelope_type)
             if env.ret_code == _ERR_TOO_MANY_VISITS:
                 await self._limiter.wait_retry(
-                    endpoint, attempt, "HTTP error to many visits"
+                    endpoint, attempt, "HTTP error too many visits"
                 )
                 continue
 

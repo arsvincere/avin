@@ -42,7 +42,7 @@ import logging
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.event.order import FillEvent
+from avin.domain.event.venue import FillEvent
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.ticker import Ticker

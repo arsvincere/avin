@@ -5,8 +5,8 @@
 """Bybit V5 WebSocket & public CSV archive trade (tick) schema.
 
 WS Topic: publicTrade.{symbol} (e.g. "publicTrade.BTCUSDT")
-CSV Archive (perp): https://bybit.com{symbol}/{symbol}{date}.csv.gz
-CSV Archive (spot): https://bybit.com{symbol}/{symbol}_{date}.csv.gz
+CSV Archive (perp): https://bybit.com/{symbol}/{symbol}{date}.csv.gz
+CSV Archive (spot): https://bybit.com/{symbol}/{symbol}_{date}.csv.gz
 
 Raw JSON example (WS):
 {

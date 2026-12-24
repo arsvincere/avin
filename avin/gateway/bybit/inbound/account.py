@@ -60,22 +60,10 @@ from avin.domain.order.order import AnyOrder
 class BybitHttpAccountResponse(msgspec.Struct, frozen=True):
     # Уникальный числовой идентификатор аккаунта (UID) на Bybit
     user_id: int = msgspec.field(name="userID")
-    # Уникальный идентификатор API-ключа
-    id: str = ""
-    # Пользовательское примечание (метка) API-ключа
-    note: str = ""
-    # Режим доступа ключа: 0 — чтение и торговля, 1 — только чтение
-    read_only: int = msgspec.field(name="readOnly", default=0)
-    # Признак Unified Trading Account (1 — единый торговый аккаунт)
-    unified: int = 1
-    # Версия UTA (1 — UTA 2.0, 0 — UTA 1.0)
-    uta: int = 1
-    # Признак основного аккаунта (True — мастер-аккаунт, False — субаккаунт)
-    is_master: bool = msgspec.field(name="isMaster", default=True)
-    # UID родительского аккаунта ("0" для мастер-аккаунта)
-    parent_uid: str = msgspec.field(name="parentUid", default="0")
-    # Уровень VIP-программы ("No VIP", "VIP-1"...)
-    vip_level: str = msgspec.field(name="vipLevel", default="")
+
+    @property
+    def ext_id(self) -> str:
+        return str(self.user_id)
 
     def to_account(
         self,
@@ -84,17 +72,11 @@ class BybitHttpAccountResponse(msgspec.Struct, frozen=True):
         orders: Sequence[AnyOrder] = (),
         positions: Sequence[Position] = (),
     ) -> Account:
-        ext_id = str(self.user_id).strip()
-        if not ext_id or self.user_id <= 0:
-            raise ValueError(
-                f"Bybit query-api returned invalid userID: {self.user_id}"
-            )
-
         return Account(
             id=account_id,
             venue=Venue.BYBIT,
             name="Unified",
-            ext_id=ext_id,
+            ext_id=self.ext_id,
             balances=tuple(balances),
             orders=tuple(orders),
             positions=tuple(positions),

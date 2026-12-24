@@ -58,7 +58,7 @@ hooks:
 # Check development environment
 [group('Prepare')]
 doctor:
-    python3 script/doctor.py
+    python script/doctor.py
 
 # Install AVIN with dev dependencies
 [group('Prepare')]
@@ -141,6 +141,11 @@ bench-footprint:
     uv run python bench/footprint_builder.py
 
 # ── Project ─────────────────────────────────────────────────────────────────
+
+# Build code pack for Google Notebook
+[group('Project')]
+pack:
+    uv run python script/google_pack.py
 
 # Check all code quality
 [group('Project')]

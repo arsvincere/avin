@@ -2,13 +2,16 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import logging
 from collections.abc import Sequence
+
+import msgspec
 
 from avin.core.id import Id
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
 from avin.domain.chart.bar import Bar
-from avin.domain.command.stream import (
+from avin.domain.command.venue import (
     SubBars,
     SubTicks,
     UnsubBars,
@@ -26,13 +29,25 @@ from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
-from avin.gateway.bybit.gate.exec import BybitExec
-from avin.gateway.bybit.gate.history import BybitHistory
+from avin.gateway.bybit.gate.account import BybitAccount
+from avin.gateway.bybit.gate.data import BybitData
+from avin.gateway.bybit.gate.instrument import BybitInstrument
+from avin.gateway.bybit.gate.order import BybitOrder
 from avin.gateway.bybit.gate.stream import BybitStream
+from avin.gateway.bybit.inbound.balance import BybitWsBalanceMsg
+from avin.gateway.bybit.inbound.bar import BybitWsBarMsg
+from avin.gateway.bybit.inbound.fill import BybitWsFillMsg
+from avin.gateway.bybit.inbound.order import (
+    BybitWsOrderMsg,
+)
+from avin.gateway.bybit.inbound.position import BybitWsPositionMsg
+from avin.gateway.bybit.inbound.tick import BybitWsTickMsg
 from avin.gateway.bybit.transport.http import BybitHttp
 from avin.gateway.bybit.transport.ws import BybitWs
 from avin.gateway.mode import GateMode
 from avin.gateway.registry import GateRegistry
+
+log = logging.getLogger(__name__)
 
 
 class BybitGateway:
@@ -44,6 +59,7 @@ class BybitGateway:
         sink: EventSink | None,
         # adapter: Adapter: | None,
     ) -> None:
+        self._sink = sink
         self._http = BybitHttp(api_key, api_secret)
         self._ws = BybitWs(
             api_key=api_key,
@@ -52,20 +68,28 @@ class BybitGateway:
             on_private=self._on_private_msg,
         )
         self._registry = GateRegistry(Venue.BYBIT)
-
-        self._history = BybitHistory(self._http)
-        self._stream: BybitStream | None = None
-        self._exec: BybitExec | None = None
-        self._mode = GateMode.HISTORY
         self._connected = False
 
-        if sink is not None:
-            self._stream = BybitStream(self._ws, sink)
-            self._mode |= GateMode.STREAM
+        # init history
+        self._instrument = BybitInstrument(self._http)
+        self._data = BybitData(self._http)
+        self._mode = GateMode.HISTORY
 
+        # init stream
+        if sink is not None:
+            self._stream = BybitStream(self._ws)
+            self._mode |= GateMode.STREAM
+        else:
+            self._stream = None
+
+        # init exec
         if sink is not None and api_key and api_secret:
-            self._exec = BybitExec(self._http, self._ws, self._registry, sink)
+            self._account = BybitAccount(self._http, self._registry)
+            self._order = BybitOrder(self._http, self._registry, sink)
             self._mode |= GateMode.EXEC
+        else:
+            self._account = None
+            self._order = None
 
     @property
     def mode(self) -> GateMode:
@@ -88,10 +112,7 @@ class BybitGateway:
             return
 
         await self._http.open()
-        if GateMode.EXEC in self._mode:
-            assert self._exec is not None
-            await self._exec.start_stream()
-
+        await self._ws.open()
         self._connected = True
 
     async def disconnect(self) -> None:
@@ -106,22 +127,22 @@ class BybitGateway:
     # ── HistoryGate ─────────────────────────────────────────────────────────
 
     @property
-    def available_data(self) -> set[MarketData]:
-        return self._history.available_data
+    def available_data(self) -> frozenset[MarketData]:
+        return self._data.available_data
 
     async def available_range(
         self, iid: InstrumentId, md: MarketData
     ) -> TimeRange | None:
         self._require_connected()
-        return await self._history.available_range(iid, md)
+        return await self._data.available_range(iid, md)
 
     async def fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
         self._require_connected()
-        return await self._history.fetch_info(iid)
+        return await self._instrument.fetch_info(iid)
 
     async def fetch_instruments(self) -> list[InstrumentInfo]:
         self._require_connected()
-        return await self._history.fetch_instruments()
+        return await self._instrument.fetch_instruments()
 
     async def fetch_bars(
         self,
@@ -130,15 +151,21 @@ class BybitGateway:
         time_range: TimeRange,
     ) -> list[Bar]:
         self._require_connected()
-        return await self._history.fetch_bars(iid, tf, time_range)
+        return await self._data.fetch_bars(iid, tf, time_range)
 
     async def fetch_ticks(
         self, iid: InstrumentId, time_range: TimeRange
     ) -> list[Tick]:
         self._require_connected()
-        return await self._history.fetch_ticks(iid, time_range)
+        return await self._data.fetch_ticks(iid, time_range)
 
     # ── StreamGate ──────────────────────────────────────────────────────────
+
+    async def sub_execution(self) -> None:
+        await self._require_stream().sub_execution()
+
+    async def unsub_execution(self) -> None:
+        await self._require_stream().unsub_execution()
 
     async def sub_bars(self, subs: Sequence[SubBars]) -> None:
         await self._require_stream().sub_bars(subs)
@@ -155,32 +182,23 @@ class BybitGateway:
     # ── ExecGate ────────────────────────────────────────────────────────────
 
     async def fetch_accounts(self) -> list[Account]:
-        return await self._require_exec().fetch_accounts()
+        return await self._require_account().fetch_accounts()
 
     async def fetch_balances(self, account_id: Id) -> list[Money]:
-        return await self._require_exec().fetch_balances(account_id)
+        return await self._require_account().fetch_balances(account_id)
 
     async def fetch_orders(self, account_id: Id) -> list[AnyOrder]:
-        return await self._require_exec().fetch_orders(account_id)
+        return await self._require_account().fetch_orders(account_id)
 
     async def fetch_positions(self, account_id: Id) -> list[Position]:
-        return await self._require_exec().fetch_positions(account_id)
-
-    async def post_order(self, order: AnyOrder) -> None:
-        await self._require_exec().post_order(order)
-
-    async def amend_order(self, order: AnyOrder) -> None:
-        await self._require_exec().amend_order(order)
-
-    async def cancel_order(self, order: AnyOrder) -> None:
-        await self._require_exec().cancel_order(order)
+        return await self._require_account().fetch_positions(account_id)
 
     async def fetch_orders_for(
         self,
         account_id: Id,
         time_range: TimeRange,
     ) -> list[AnyOrder]:
-        return await self._require_exec().fetch_orders_for(
+        return await self._require_account().fetch_orders_for(
             account_id,
             time_range,
         )
@@ -191,33 +209,22 @@ class BybitGateway:
         time_range: TimeRange,
         filter_order_id: Id | None = None,
     ) -> list[Fill]:
-        return await self._require_exec().fetch_fills_for(
+        return await self._require_account().fetch_fills_for(
             account_id,
             time_range,
             filter_order_id,
         )
 
+    async def post_order(self, order: AnyOrder) -> None:
+        await self._require_order().post_order(order)
+
+    async def amend_order(self, order: AnyOrder) -> None:
+        await self._require_order().amend_order(order)
+
+    async def cancel_order(self, order: AnyOrder) -> None:
+        await self._require_order().cancel_order(order)
+
     # ── Internal ────────────────────────────────────────────────────────────
-
-    def _require_connected(self) -> None:
-        if not self._connected:
-            raise RuntimeError("BybitGateway is not connected")
-
-    def _require_stream(self) -> BybitStream:
-        if GateMode.STREAM not in self._mode:
-            raise RuntimeError("StreamGate is not enabled")
-
-        self._require_connected()
-        assert self._stream is not None
-        return self._stream
-
-    def _require_exec(self) -> BybitExec:
-        if GateMode.EXEC not in self._mode:
-            raise RuntimeError("ExecGate is not enabled")
-
-        self._require_connected()
-        assert self._exec is not None
-        return self._exec
 
     def _on_public_msg(
         self,
@@ -230,8 +237,15 @@ class BybitGateway:
                 "Received Bybit public WS message without StreamGate"
             )
 
-        assert self._stream is not None
-        self._stream.on_message(category, topic, raw)
+        assert self._sink is not None
+        if topic.startswith("kline."):
+            msg = _BAR_DECODER.decode(raw)
+            for event in msg.to_bar_events(category):
+                self._sink.send_event(event)
+        elif topic.startswith("publicTrade."):
+            msg = _TICK_DECODER.decode(raw)
+            for event in msg.to_tick_events(category):
+                self._sink.send_event(event)
 
     def _on_private_msg(
         self,
@@ -244,5 +258,86 @@ class BybitGateway:
                 "Received Bybit private WS message without ExecGate"
             )
 
-        assert self._exec is not None
-        self._exec.on_message(tag, topic, raw)
+        account_ids = self._registry.account_ids
+        if not account_ids:
+            log.warning(
+                f"BybitExec received WS '{topic}' before accounts registered"
+            )
+            return
+
+        account_id = account_ids[0]
+        match topic:
+            case "execution":
+                self._on_fill(account_id, raw)
+            case "order":
+                self._on_order(account_id, raw)
+            case "position":
+                self._on_position(account_id, raw)
+            case "wallet":
+                self._on_balance(account_id, raw)
+            case _:
+                log.debug(f"Unhandled Bybit private topic: {topic}")
+
+    def _on_fill(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _FILL_DECODER.decode(raw)
+        for event in msg.to_fill_events(account_id):
+            self._require_sink().send_event(event)
+
+    def _on_order(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _ORDER_DECODER.decode(raw)
+        for order_dto in msg.to_dtos(account_id):
+            self._require_sink().send_event(order_dto)
+
+    def _on_position(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _POSITION_DECODER.decode(raw)
+        for event in msg.to_position_events(account_id):
+            self._require_sink().send_event(event)
+
+    def _on_balance(self, account_id: Id, raw: str | bytes) -> None:
+        msg = _BALANCE_DECODER.decode(raw)
+        for event in msg.to_balance_events(account_id):
+            self._require_sink().send_event(event)
+
+    def _require_connected(self) -> None:
+        if not self._connected:
+            raise RuntimeError("BybitGateway is not connected")
+
+    def _require_stream(self) -> BybitStream:
+        self._require_connected()
+        if GateMode.STREAM not in self._mode:
+            raise RuntimeError("StreamGate is not enabled")
+
+        assert self._stream is not None
+        return self._stream
+
+    def _require_account(self) -> BybitAccount:
+        self._require_connected()
+        if GateMode.EXEC not in self._mode:
+            raise RuntimeError("ExecGate is not enabled")
+
+        assert self._account is not None
+        return self._account
+
+    def _require_order(self) -> BybitOrder:
+        self._require_connected()
+        if GateMode.EXEC not in self._mode:
+            raise RuntimeError("ExecGate is not enabled")
+
+        assert self._order is not None
+        return self._order
+
+    def _require_sink(self) -> EventSink:
+        self._require_connected()
+        if self._sink is None:
+            raise RuntimeError("EventSink is not configured")
+
+        assert self._sink is not None
+        return self._sink
+
+
+_BAR_DECODER = msgspec.json.Decoder(BybitWsBarMsg)
+_TICK_DECODER = msgspec.json.Decoder(BybitWsTickMsg)
+_ORDER_DECODER = msgspec.json.Decoder(BybitWsOrderMsg)
+_FILL_DECODER = msgspec.json.Decoder(BybitWsFillMsg)
+_POSITION_DECODER = msgspec.json.Decoder(BybitWsPositionMsg)
+_BALANCE_DECODER = msgspec.json.Decoder(BybitWsBalanceMsg)

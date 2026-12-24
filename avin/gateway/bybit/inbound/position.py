@@ -39,7 +39,7 @@ import msgspec
 
 from avin.core.id import Id
 from avin.domain.account.position import Position
-from avin.domain.event.position import (
+from avin.domain.event.venue import (
     PositionClosed,
     PositionEvent,
     PositionUpdated,

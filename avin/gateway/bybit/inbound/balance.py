@@ -35,7 +35,7 @@ Raw JSON example (WS):
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.event.account import BalanceUpdated
+from avin.domain.event.venue import BalanceUpdated
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
 from avin.gateway.bybit.inbound._mapper import InMapper

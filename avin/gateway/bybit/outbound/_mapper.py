@@ -42,7 +42,9 @@ class OutMapper:
     def tif(time_in_force: TimeInForce) -> str:
         tif = _TIF.get(time_in_force)
         if tif is None:
-            raise ValueError(f"Unsupported Bybit time in force: {tif}")
+            raise ValueError(
+                f"Unsupported Bybit time in force: {time_in_force}"
+            )
 
         return tif
 

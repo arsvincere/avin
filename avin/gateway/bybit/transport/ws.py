@@ -4,15 +4,7 @@
 
 from collections.abc import Callable, Sequence
 
-from avin.gateway.bybit.error import BybitWsError
 from avin.gateway.bybit.transport.channel import BybitChannel
-
-_WS_PUBLIC_URLS: dict[str, str] = {
-    "spot": "wss://stream.bybit.com/v5/public/spot",
-    "linear": "wss://stream.bybit.com/v5/public/linear",
-    "inverse": "wss://stream.bybit.com/v5/public/inverse",
-}
-_WS_PRIVATE_URL = "wss://stream.bybit.com/v5/private"
 
 
 class BybitWs:
@@ -29,6 +21,9 @@ class BybitWs:
         self._on_private = on_private
         self._public_channels: dict[str, BybitChannel] = {}
         self._private_channel: BybitChannel | None = None
+
+    async def open(self) -> None:
+        pass
 
     async def close(self) -> None:
         for channel in self._public_channels.values():
@@ -94,10 +89,7 @@ class BybitWs:
 
         url = _WS_PUBLIC_URLS.get(category)
         if url is None:
-            raise BybitWsError(
-                f"Unsupported public WS category '{category}'",
-                category,
-            )
+            raise RuntimeError(f"Unsupported public WS category: {category}")
 
         batch_size = 10 if category == "spot" else 100
         channel = BybitChannel(
@@ -113,3 +105,11 @@ class BybitWs:
         self._public_channels[category] = channel
 
         return channel
+
+
+_WS_PUBLIC_URLS: dict[str, str] = {
+    "spot": "wss://stream.bybit.com/v5/public/spot",
+    "linear": "wss://stream.bybit.com/v5/public/linear",
+    "inverse": "wss://stream.bybit.com/v5/public/inverse",
+}
+_WS_PRIVATE_URL = "wss://stream.bybit.com/v5/private"

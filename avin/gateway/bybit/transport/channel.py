@@ -56,10 +56,6 @@ class BybitChannel:
         self._closed = True
         self._ready.clear()
 
-        if self._ws is not None:
-            await self._ws.close()
-            self._ws = None
-
         if self._task is not None:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -125,11 +121,8 @@ class BybitChannel:
                 await asyncio.sleep(_RECONNECT_DELAY)
 
     async def _authenticate(self, ws: ClientConnection) -> None:
-        if not self._api_key or not self._api_secret:
-            raise BybitWsError(
-                "API key and secret are required for private channel",
-                self._name,
-            )
+        assert self._api_key is not None
+        assert self._api_secret is not None
 
         expires = int(time.time() * 1000) + _AUTH_EXPIRES_MS
         sign_str = f"GET/realtime{expires}"
