@@ -11,9 +11,9 @@ from avin.core.bus import Bus
 from avin.core.types import unpack_types
 from avin.domain.event.account import AccountEvent
 from avin.domain.event.any import AnyEvent
+from avin.domain.event.asset import InstrumentEvent
 from avin.domain.event.chart import ChartEvent
 from avin.domain.event.indicator import IndicatorEvent
-from avin.domain.event.asset import InstrumentEvent
 from avin.domain.event.order import OrderEvent
 from avin.domain.event.position import PositionEvent
 from avin.domain.event.venue import VenueEvent

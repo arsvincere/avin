@@ -9,7 +9,7 @@ from avin.domain.time.timeframe import TimeFrame
 from avin.workspace.parser import Parser
 
 
-class DefaultConfig(msgspec.Struct, frozen=True):
+class LabConfig(msgspec.Struct, frozen=True):
     venue: Venue
     watchlist: str
     timeframe: TimeFrame
@@ -33,7 +33,7 @@ class DefaultConfig(msgspec.Struct, frozen=True):
             )
 
     @classmethod
-    def from_toml(cls, data: dict[str, object], file: str) -> DefaultConfig:
+    def from_toml(cls, data: dict[str, object], file: str) -> LabConfig:
         section = Parser.section(data, "default", file)
 
         raw_venue = Parser.string(section, "default.venue", file)

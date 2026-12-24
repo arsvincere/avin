@@ -5,17 +5,9 @@
 import asyncio
 import logging
 from collections.abc import Callable, Coroutine
-from typing import Any, Protocol
+from typing import Any
 
 log = logging.getLogger(__name__)
-
-
-class Spawner(Protocol):
-    def __call__[T](
-        self,
-        coro: Coroutine[Any, Any, T],
-        on_done: Callable[[asyncio.Task[T]], None] | None = None,
-    ) -> None: ...
 
 
 class TaskManager:

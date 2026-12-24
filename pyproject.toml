@@ -3,8 +3,8 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 [project]
-name = "avin"
-version = "0.5.0"
+name = "avin-platform"
+version = "0.5.1"
 description = "Open source analytical trading platform"
 authors = [{name = "Alex Avin", email = "mr.alexavin@gmail.com"}]
 license = "MIT"
@@ -72,17 +72,6 @@ quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
 
-[tool.typos.files]
-extend-exclude = [
-    ".venv/",
-    ".cache/",
-]
-
-[tool.typos.default.extend-words]
-PnL = "PnL"
-pn = "pn"
-pnl = "pnl"
-
 [tool.pytest.ini_options]
 pythonpath = ["."]
 minversion = "8.0"
@@ -141,6 +130,17 @@ extend_exclude = [
 
 [tool.deptry.package_module_name_map]
 pyside6-qtads = ["PySide6QtAds"]
+
+[tool.typos.files]
+extend-exclude = [
+    ".venv/",
+    ".cache/",
+]
+
+[tool.typos.default.extend-words]
+PnL = "PnL"
+pn = "pn"
+pnl = "pnl"
 
 [tool.setuptools.packages.find]
 include = ["avin", "avin.*"]

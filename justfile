@@ -11,7 +11,7 @@ venv := ".venv"
 default:
     @just --list --unsorted \
         --list-heading $'{{BOLD+RED}}AVIN Dev commands{{NORMAL}}\n\n' \
-        --list-prefix '  󰜴 '
+        --list-prefix '   '
 
 # ── Prepare ─────────────────────────────────────────────────────────────────
 
@@ -142,11 +142,6 @@ bench-footprint:
 
 # ── Project ─────────────────────────────────────────────────────────────────
 
-# Build code pack for Google Notebook
-[group('Project')]
-pack:
-    uv run python script/google_pack.py
-
 # Check all code quality
 [group('Project')]
 pre-commit:
@@ -159,10 +154,18 @@ pre-commit:
     just type
     just test
 
-# Imports graph
-[group('Project')]
-import-graph:
-    uv run import-linter explore avin
+# Build packatge
+build: pre-commit
+    rm -rf dist/
+    uv build
+
+# Install release in ~/.local/bin/avin
+install: build
+    uv tool install --from dist/*.whl avin-platform --force --reinstall
+
+# Publish package release on PyPI
+publish: build
+    uv publish
 
 # Remove caches
 [group('Project')]
@@ -172,6 +175,7 @@ clean:
     rm -rf .import_linter_cache
     rm -rf .pytest_cache
     rm -rf .ruff_cache
+    rm -rf dist
     rm -rf tmp/avin.zip
     rm -rf tmp/cov.txt
     rm -rf tmp/pre.txt
@@ -186,3 +190,13 @@ clean-all:
 [group('Project')]
 archive:
     git archive --format zip HEAD -o tmp/avin.zip
+
+# Imports graph
+[group('Project')]
+import-graph:
+    uv run import-linter explore avin
+
+# Build code pack for Google Notebook
+[group('Project')]
+pack:
+    uv run python script/google_pack.py
