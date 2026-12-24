@@ -49,10 +49,10 @@ class OrderDto(msgspec.Struct, frozen=True):
     avg_price: Price | None
     tif: TimeInForce
     reduce_only: bool
-    ext_id: str
     reject_reason: str | None
     created_time: Time
     updated_time: Time
+    ext_id: str
 
 
 type GateDto = BarDto | TickDto | OrderDto

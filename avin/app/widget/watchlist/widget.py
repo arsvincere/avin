@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.toolbar import WatchlistToolBar
 from avin.app.widget.watchlist.tree import WatchlistTree
-from avin.domain.command.instrument import LoadUserWatchlists, LoadWatchlist
+from avin.domain.command.asset import LoadUserWatchlists, LoadWatchlist
 from avin.domain.event.asset import UserWatchlistsLoaded, WatchlistLoaded
 
 

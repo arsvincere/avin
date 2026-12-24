@@ -3,7 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import pytest
-from avin.domain.command.instrument import LoadAsset, LoadWatchlist
+from avin.domain.command.asset import LoadAsset, LoadWatchlist
 from tests._factories.instrument import make_iid
 
 

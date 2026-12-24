@@ -6,7 +6,7 @@ import logging
 
 from avin.core.bus import Bus
 from avin.domain.account.account import Account
-from avin.domain.command.instrument import LoadUserWatchlists, LoadWatchlist
+from avin.domain.command.asset import LoadUserWatchlists, LoadWatchlist
 from avin.domain.event.asset import UserWatchlistsLoaded, WatchlistLoaded
 from avin.gateway.protocol import Gateway
 from avin.runtime.context import Context

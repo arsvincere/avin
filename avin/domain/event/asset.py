@@ -13,9 +13,8 @@ from avin.domain.indicator.meta import IndicatorMeta
 from avin.domain.instrument.watchlist import Watchlist
 from avin.domain.market.venue import Venue
 
+
 # ── Watchlist ───────────────────────────────────────────────────────────────
-
-
 class UserWatchlistsLoaded(msgspec.Struct, frozen=True):
     names: list[str]
 
@@ -26,18 +25,16 @@ class WatchlistLoaded(msgspec.Struct, frozen=True):
 
 type WatchlistEvent = UserWatchlistsLoaded | WatchlistLoaded
 
+
 # ── Asset ───────────────────────────────────────────────────────────────────
-
-
 class AssetLoaded(msgspec.Struct, frozen=True):
     asset: AnyAsset
 
 
 type AssetEvent = AssetLoaded
 
+
 # ── Chart ───────────────────────────────────────────────────────────────────
-
-
 class ChartLoaded(msgspec.Struct, frozen=True):
     venue: Venue
     chart: Chart
@@ -63,9 +60,8 @@ class ChartUpdBar(msgspec.Struct, frozen=True):
 
 type ChartEvent = ChartLoaded | ChartBackFilled | ChartNewBar | ChartUpdBar
 
+
 # ── Indicator ───────────────────────────────────────────────────────────────
-
-
 class IndicatorAdded(msgspec.Struct, frozen=True):
     meta: IndicatorMeta
 

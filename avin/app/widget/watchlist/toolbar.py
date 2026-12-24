@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QMenu, QToolBar, QToolButton, QWidget
 from avin.app.style.icon import Icon
 from avin.app.ui_context import UiContext
 from avin.app.widget.kit import Spacer
-from avin.domain.command.instrument import LoadWatchlist
+from avin.domain.command.asset import LoadWatchlist
 
 
 class WatchlistToolBar(QToolBar):

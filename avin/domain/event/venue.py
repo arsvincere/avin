@@ -13,9 +13,8 @@ from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
 
+
 # ── Venue ───────────────────────────────────────────────────────────────────
-
-
 class VenueConnected(msgspec.Struct, frozen=True):
     venue: Venue
 
@@ -30,9 +29,8 @@ class VenueDisconnected(msgspec.Struct, frozen=True):
 
 type VenueEvent = VenueConnected | VenueReconnected | VenueDisconnected
 
+
 # ── Account ─────────────────────────────────────────────────────────────────
-
-
 class AccountsSynced(msgspec.Struct, frozen=True):
     venue: Venue
     accounts: tuple[Account, ...]
@@ -60,9 +58,8 @@ type AccountEvent = (
     AccountsSynced | BalancesSynced | OrdersSynced | PositionsSynced
 )
 
+
 # ── Position ────────────────────────────────────────────────────────────────
-
-
 class PositionOpened(msgspec.Struct, frozen=True):
     position: Position
 
@@ -79,9 +76,8 @@ class PositionClosed(msgspec.Struct, frozen=True):
 
 type PositionEvent = PositionOpened | PositionUpdated | PositionClosed
 
+
 # ── Order ───────────────────────────────────────────────────────────────────
-
-
 class FillEvent(msgspec.Struct, frozen=True):
     fill: Fill
 
@@ -126,9 +122,8 @@ type OrderEvent = (
     | OrderRejected
 )
 
+
 # ── Balance ─────────────────────────────────────────────────────────────────
-
-
 class BalanceUpdated(msgspec.Struct, frozen=True):
     account_id: Id
     balance: Money
