@@ -13,11 +13,11 @@ from avin.domain.command.stream import (
 )
 from avin.domain.data.provider import Provider
 from avin.domain.event.dto import BarDto, TickDto
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
 from avin.gateway.bybit.bak.gate.stream import BybitStream
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._fixtures.gateway import FakeEventSink
 
 
@@ -49,13 +49,13 @@ async def test_sub_and_unsub_bars_and_ticks_grouped_by_category() -> None:
     assert stream.venue is Venue.BYBIT
     assert stream.provider is Provider.BYBIT
 
-    perp_btc = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    spot_eth = make_iid("BYBIT.SPOT.ETHUSDT")
+    perp_btc = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    spot_eth = make_symbol("BYBIT.SPOT.ETHUSDT")
 
     await stream.sub_bars(
         [
-            SubBars(iid=perp_btc, tf=TimeFrame.H1),
-            SubBars(iid=spot_eth, tf=TimeFrame.M5),
+            SubBars(symbol=perp_btc, tf=TimeFrame.H1),
+            SubBars(symbol=spot_eth, tf=TimeFrame.M5),
         ]
     )
     assert ws.subscribed == [
@@ -65,8 +65,8 @@ async def test_sub_and_unsub_bars_and_ticks_grouped_by_category() -> None:
 
     await stream.unsub_bars(
         [
-            UnsubBars(iid=perp_btc, tf=TimeFrame.H1),
-            UnsubBars(iid=spot_eth, tf=TimeFrame.M5),
+            UnsubBars(symbol=perp_btc, tf=TimeFrame.H1),
+            UnsubBars(symbol=spot_eth, tf=TimeFrame.M5),
         ]
     )
     assert ws.unsubscribed == [
@@ -77,14 +77,14 @@ async def test_sub_and_unsub_bars_and_ticks_grouped_by_category() -> None:
     ws.subscribed.clear()
     ws.unsubscribed.clear()
 
-    await stream.sub_ticks([SubTicks(iid=perp_btc), SubTicks(iid=spot_eth)])
+    await stream.sub_ticks([SubTicks(symbol=perp_btc), SubTicks(symbol=spot_eth)])
     assert ws.subscribed == [
         ("linear", ["publicTrade.BTCUSDT"]),
         ("spot", ["publicTrade.ETHUSDT"]),
     ]
 
     await stream.unsub_ticks(
-        [UnsubTicks(iid=perp_btc), UnsubTicks(iid=spot_eth)]
+        [UnsubTicks(symbol=perp_btc), UnsubTicks(symbol=spot_eth)]
     )
     assert ws.unsubscribed == [
         ("linear", ["publicTrade.BTCUSDT"]),

@@ -4,16 +4,16 @@
 
 import pytest
 from avin.domain.command.asset import LoadAsset, LoadWatchlist
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_instrument_commands_creation_and_validation() -> None:
-    iid = make_iid()
+    symbol = make_symbol()
     sel_wl = LoadWatchlist(name="crypto")
-    sel_asset = LoadAsset(iid=iid)
+    sel_asset = LoadAsset(symbol=symbol)
 
     assert sel_wl.name == "crypto"
-    assert sel_asset.iid == iid
+    assert sel_asset.symbol == symbol
 
     with pytest.raises(ValueError, match="Watchlist name cannot be empty"):
         LoadWatchlist(name="   ")

@@ -9,6 +9,8 @@ pycache/
 
 # Tool caches
 .coverage
+.grimp_cache
+.import_linter_cache
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
@@ -23,9 +25,6 @@ htmlcov/
 /dist/
 /target/
 
-# IDE / editor
-/Session.vim*
-
 # Project-local temporary folders
 /tmp/
 /wsp/
@@ -38,7 +37,4 @@ htmlcov/
 /3.py
 /4.py
 /5.py
-/avin.zip
-/cov.txt
-/prompt.md
 /tmp.*

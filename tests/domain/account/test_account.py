@@ -10,7 +10,7 @@ from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
 from tests._factories.account import make_account, make_position
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_market_order
 
 
@@ -33,8 +33,8 @@ def test_account_invariants_empty_strings() -> None:
 
 
 def test_account_invariants_mismatched_keys() -> None:
-    btc_iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    eth_iid = make_iid("BYBIT.PERPETUAL.ETHUSDT")
+    btc_symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    eth_symbol = make_symbol("BYBIT.PERPETUAL.ETHUSDT")
 
     usdt_money = Money(Amount(100.0), Currency.USDT)
     with pytest.raises(ValueError, match="Balance key"):
@@ -47,18 +47,18 @@ def test_account_invariants_mismatched_keys() -> None:
             ext_id="acc_1",
         )
 
-    btc_pos = make_position(btc_iid)
+    btc_pos = make_position(btc_symbol)
     with pytest.raises(ValueError, match="Position key"):
         Account(
             name="Main",
             balances={},
-            positions={eth_iid: btc_pos},
+            positions={eth_symbol: btc_pos},
             orders={},
             id=Id.new(),
             ext_id="acc_1",
         )
 
-    order = make_market_order(btc_iid)
+    order = make_market_order(btc_symbol)
     with pytest.raises(ValueError, match="Order key"):
         Account(
             name="Main",
@@ -81,23 +81,23 @@ def test_account_balances() -> None:
 
 
 def test_account_positions() -> None:
-    btc_iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    btc_symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     acc = make_account()
-    assert acc.position(btc_iid) is None
+    assert acc.position(btc_symbol) is None
 
-    pos = make_position(btc_iid, qty=2.0, avg_price=60000.0)
+    pos = make_position(btc_symbol, qty=2.0, avg_price=60000.0)
     acc.set_position(pos)
-    assert acc.position(btc_iid) == pos
+    assert acc.position(btc_symbol) == pos
 
-    acc.remove_position(btc_iid)
-    assert acc.position(btc_iid) is None
-    acc.remove_position(btc_iid)
+    acc.remove_position(btc_symbol)
+    assert acc.position(btc_symbol) is None
+    acc.remove_position(btc_symbol)
 
 
 def test_account_orders() -> None:
-    btc_iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    btc_symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     acc = make_account()
-    order = make_market_order(btc_iid)
+    order = make_market_order(btc_symbol)
     assert acc.order(order.id) is None
 
     acc.set_order(order)
@@ -109,10 +109,10 @@ def test_account_orders() -> None:
 
 
 def test_account_msgspec_roundtrip() -> None:
-    btc_iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    btc_symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     acc = make_account(usdt=5000.0)
-    acc.set_position(make_position(btc_iid))
-    acc.set_order(make_market_order(btc_iid))
+    acc.set_position(make_position(btc_symbol))
+    acc.set_order(make_market_order(btc_symbol))
 
     encoded = msgspec.msgpack.encode(acc)
     decoded = msgspec.msgpack.decode(encoded, type=Account)

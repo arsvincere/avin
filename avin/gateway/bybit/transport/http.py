@@ -60,7 +60,7 @@ class BybitHttp:
     async def fetch_instruments(
         self,
         category: str,
-        symbol: str | None = None,
+        ticker: str | None = None,
         cursor: str | None = None,
         limit: int = 1000,
     ) -> BybitHttpInstrumentResponse:
@@ -68,8 +68,8 @@ class BybitHttp:
             "category": category,
             "limit": str(limit),
         }
-        if symbol is not None:
-            params["symbol"] = symbol
+        if ticker is not None:
+            params["symbol"] = ticker
         if cursor:
             params["cursor"] = cursor
 
@@ -82,7 +82,7 @@ class BybitHttp:
     async def fetch_bars(
         self,
         category: str,
-        symbol: str,
+        ticker: str,
         interval: str,
         start: int,
         end: int,
@@ -90,7 +90,7 @@ class BybitHttp:
     ) -> BybitHttpBarResponse:
         params = {
             "category": category,
-            "symbol": symbol,
+            "symbol": ticker,
             "interval": interval,
             "start": str(start),
             "end": str(end),
@@ -139,12 +139,12 @@ class BybitHttp:
     async def fetch_open_orders(
         self,
         category: str,
-        symbol: str | None = None,
+        ticker: str | None = None,
         settle_coin: str | None = None,
     ) -> BybitHttpOrderResponse:
         params: dict[str, str] = {"category": category}
-        if symbol is not None:
-            params["symbol"] = symbol
+        if ticker is not None:
+            params["symbol"] = ticker
         if settle_coin is not None:
             params["settleCoin"] = settle_coin
 
@@ -222,12 +222,12 @@ class BybitHttp:
     async def fetch_positions(
         self,
         category: str,
-        symbol: str | None = None,
+        ticker: str | None = None,
         settle_coin: str | None = None,
     ) -> BybitHttpPositionResponse:
         params: dict[str, str] = {"category": category}
-        if symbol is not None:
-            params["symbol"] = symbol
+        if ticker is not None:
+            params["symbol"] = ticker
         if settle_coin is not None:
             params["settleCoin"] = settle_coin
 

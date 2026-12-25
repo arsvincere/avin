@@ -7,29 +7,30 @@ import msgspec
 
 from avin.core.id import Id
 from avin.domain.chart.bar import Bar
+from avin.domain.data.provider import Provider
 from avin.domain.footprint.tick import Tick
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
 from avin.domain.order.order_kind import OrderKind
 from avin.domain.order.order_status import OrderStatus
 from avin.domain.order.time_in_force import TimeInForce
+from avin.domain.order.venue import Venue
 from avin.domain.time.time import Time
 from avin.domain.time.timeframe import TimeFrame
 
 
 class BarDto(msgspec.Struct, frozen=True):
-    venue: Venue
-    iid: InstrumentId
+    provider: Provider
+    symbol: Symbol
     tf: TimeFrame
     bar: Bar
 
 
 class TickDto(msgspec.Struct, frozen=True):
-    venue: Venue
-    iid: InstrumentId
+    provider: Provider
+    symbol: Symbol
     tick: Tick
 
 
@@ -37,7 +38,7 @@ class OrderDto(msgspec.Struct, frozen=True):
     id: Id
     venue: Venue
     account_id: Id
-    iid: InstrumentId
+    symbol: Symbol
     kind: OrderKind
     status: OrderStatus
     side: Side

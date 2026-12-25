@@ -13,8 +13,8 @@ from avin.app.widget.account.order_tree import OrderTree
 from avin.app.widget.account.position_tree import PositionTree
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
-from avin.domain.event.account import (
-    AccountSynced,
+from avin.domain.event.venue import (
+    AccountsSynced,
     BalancesSynced,
     OrdersSynced,
     PositionsSynced,
@@ -79,13 +79,13 @@ class AccountWidget(QTabWidget):
         )
 
     def _subscribe(self) -> None:
-        self._ui.bus.subscribe(AccountSynced, self._on_account_synced)
+        self._ui.bus.subscribe(AccountsSynced, self._on_accounts_synced)
         self._ui.bus.subscribe(BalancesSynced, self._on_balances_synced)
         self._ui.bus.subscribe(OrdersSynced, self._on_orders_synced)
         self._ui.bus.subscribe(PositionsSynced, self._on_positions_synced)
 
-    def _on_account_synced(self, event: AccountSynced) -> None:
-        self.set_account(event.account)
+    def _on_accounts_synced(self, event: AccountsSynced) -> None:
+        self.set_account(event.accounts[0])
 
     def _on_balances_synced(self, event: BalancesSynced) -> None:
         self.set_balances(event.account.balances)

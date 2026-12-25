@@ -16,8 +16,8 @@ class BybitOrderRequest:
     @staticmethod
     def post_request(order: AnyOrder) -> dict[str, Any]:
         payload: dict[str, Any] = {
-            "category": OutMapper.category(order.iid.category),
-            "symbol": order.iid.ticker.value,
+            "category": OutMapper.category(order.symbol.category),
+            "symbol": order.symbol.ticker.value,
             "side": OutMapper.side(order.side),
             "qty": str(order.qty),
             "orderLinkId": str(order.id),
@@ -59,8 +59,8 @@ class BybitOrderRequest:
             )
 
         payload: dict[str, Any] = {
-            "category": OutMapper.category(order.iid.category),
-            "symbol": order.iid.ticker.value,
+            "category": OutMapper.category(order.symbol.category),
+            "symbol": order.symbol.ticker.value,
             "orderId": order.ext_id,
             "qty": str(order.qty),
         }
@@ -89,7 +89,7 @@ class BybitOrderRequest:
             )
 
         return {
-            "category": OutMapper.category(order.iid.category),
-            "symbol": order.iid.ticker.value,
+            "category": OutMapper.category(order.symbol.category),
+            "symbol": order.symbol.ticker.value,
             "orderId": order.ext_id,
         }

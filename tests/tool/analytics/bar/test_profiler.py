@@ -23,7 +23,7 @@ from tests._factories.time import make_range
 
 
 def _bar_key(asset: Perpetual) -> DataKey:
-    return DataKey(Provider.BYBIT, asset.iid, MarketData.BAR_1H, Year(2026))
+    return DataKey(Provider.BYBIT, asset.symbol, MarketData.BAR_1H, Year(2026))
 
 
 def test_bar_profiler_validation_and_empty_volume(
@@ -91,7 +91,7 @@ def test_bar_profiler_full_cycle_and_queries(
     profiler.run([asset], [TimeFrame.H1], BarFeat.all())
 
     summary = profiler.summary(asset, TimeFrame.H1)
-    assert summary.iid == asset.iid
+    assert summary.symbol == asset.symbol
     assert summary.tf is TimeFrame.H1
     assert summary.count == 20
 

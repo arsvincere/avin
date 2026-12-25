@@ -44,14 +44,14 @@ import msgspec
 from avin.core.id import Id
 from avin.domain.event.venue import FillEvent
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.inbound._mapper import InMapper
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ class BybitFillItem(msgspec.Struct, frozen=True):
         raw_category: str | None = None,
     ) -> Fill:
         cat = raw_category if raw_category is not None else self.category
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(cat),
             Ticker(self.symbol),
@@ -104,7 +104,7 @@ class BybitFillItem(msgspec.Struct, frozen=True):
             account_id=account_id,
             order_id=Id.from_str(self.order_link_id),
             id=Id.new(),
-            iid=iid,
+            symbol=symbol,
             time=InMapper.time(self.exec_time),
             side=Side.BUY if self.side == "Buy" else Side.SELL,
             price=Price.from_str(self.exec_price),

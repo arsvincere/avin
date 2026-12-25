@@ -15,10 +15,10 @@ from avin.domain.command.stream import (
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.market.price import Price
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.bak.facade import BybitGateway
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_limit_order, make_market_order
 from tests._factories.time import make_range
 from tests._fixtures.gateway import FakeEventSink
@@ -89,19 +89,19 @@ async def test_gateway_lifecycle_and_delegation() -> None:
     gw._http.open.assert_awaited_once()
     gw._exec.start_stream.assert_awaited_once()
 
-    iid = make_iid()
+    symbol = make_symbol()
     tr = make_range()
     assert await gw.available_data() == {MarketData.BAR_1H}
-    assert await gw.available_range(iid, MarketData.BAR_1H) is None
-    assert await gw.fetch_info(iid) is None
+    assert await gw.available_range(symbol, MarketData.BAR_1H) is None
+    assert await gw.fetch_info(symbol) is None
     assert await gw.fetch_instruments() == []
-    assert await gw.fetch_bars(iid, TimeFrame.H1, tr) == []
-    assert await gw.fetch_ticks(iid, tr) == []
+    assert await gw.fetch_bars(symbol, TimeFrame.H1, tr) == []
+    assert await gw.fetch_ticks(symbol, tr) == []
 
-    await gw.sub_bars([SubBars(iid, TimeFrame.H1)])
-    await gw.unsub_bars([UnsubBars(iid, TimeFrame.H1)])
-    await gw.sub_ticks([SubTicks(iid)])
-    await gw.unsub_ticks([UnsubTicks(iid)])
+    await gw.sub_bars([SubBars(symbol, TimeFrame.H1)])
+    await gw.unsub_bars([UnsubBars(symbol, TimeFrame.H1)])
+    await gw.sub_ticks([SubTicks(symbol)])
+    await gw.unsub_ticks([UnsubTicks(symbol)])
 
     lim = make_limit_order()
     await gw.post_order(PostOrder(make_market_order()))

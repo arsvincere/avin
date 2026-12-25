@@ -16,7 +16,7 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 
 
@@ -79,21 +79,19 @@ def test_category_choice_invalid() -> None:
     [
         (
             "bybit.perpetual.btcusdt",
-            InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT"),
+            Symbol.parse("BYBIT.PERPETUAL.BTCUSDT"),
         ),
         (
             "MOEX.SHARE.SBER",
-            InstrumentId.parse("MOEX.SHARE.SBER"),
+            Symbol.parse("MOEX.SHARE.SBER"),
         ),
         (
-            InstrumentId.parse("BYBIT.SPOT.ETHUSDT"),
-            InstrumentId.parse("BYBIT.SPOT.ETHUSDT"),
+            Symbol.parse("BYBIT.SPOT.ETHUSDT"),
+            Symbol.parse("BYBIT.SPOT.ETHUSDT"),
         ),
     ],
 )
-def test_instrument_id_type_valid(
-    raw: object, expected: InstrumentId
-) -> None:
+def test_instrument_id_type_valid(raw: object, expected: Symbol) -> None:
     assert INSTRUMENT_ID.convert(raw, None, None) == expected
 
 

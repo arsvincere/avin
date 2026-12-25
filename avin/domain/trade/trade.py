@@ -5,19 +5,21 @@
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
+from avin.domain.order.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.time.time import SECOND, Time
 from avin.domain.time.time_range import TimeRange
 
 
 class Trade(msgspec.Struct, frozen=True):
-    iid: InstrumentId
+    venue: Venue
+    symbol: Symbol
     strategy: str
     dir: Direction
     open_time: Time
@@ -78,7 +80,8 @@ class Trade(msgspec.Struct, frozen=True):
     @classmethod
     def from_fills(
         cls,
-        iid: InstrumentId,
+        venue: Venue,
+        symbol: Symbol,
         strategy: str,
         dir: Direction,
         fills: list[Fill],
@@ -103,7 +106,8 @@ class Trade(msgspec.Struct, frozen=True):
         net_pnl = gross_pnl - commission
 
         return cls(
-            iid=iid,
+            venue=venue,
+            symbol=symbol,
             strategy=strategy,
             dir=dir,
             open_time=sorted_fills[0].time,

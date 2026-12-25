@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 from avin.workspace.data.toml import DataToml, ProviderConfig
 
-_BTC = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-_ETH = InstrumentId.parse("BYBIT.PERPETUAL.ETHUSDT")
+_BTC = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
+_ETH = Symbol.parse("BYBIT.PERPETUAL.ETHUSDT")
 
 
 def _write_toml(tmp_path: Path, body: str) -> Path:

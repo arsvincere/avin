@@ -9,15 +9,15 @@ import pytest
 from avin.domain.data.data_kind import DataKind
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.storage.analytics_key import AnalyticsKey
 from avin.storage.analytics_storage import AnalyticsStorage
 
-_IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
+_SYMBOL = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
 
 
 def _key(name: str, kind: DataKind) -> AnalyticsKey:
-    return AnalyticsKey(Provider.BYBIT, _IID, MarketData.BAR_1H, name, kind)
+    return AnalyticsKey(Provider.BYBIT, _SYMBOL, MarketData.BAR_1H, name, kind)
 
 
 def test_analytics_storage_df_roundtrip_and_errors(tmp_path: Path) -> None:
@@ -92,7 +92,7 @@ def test_analytics_storage_delete_file_and_dir(tmp_path: Path) -> None:
     storage = AnalyticsStorage(tmp_path)
     k1 = _key("bar.a", DataKind.TEXT)
     k2 = _key("bar.b", DataKind.TEXT)
-    dir_key = AnalyticsKey(Provider.BYBIT, _IID, MarketData.BAR_1H)
+    dir_key = AnalyticsKey(Provider.BYBIT, _SYMBOL, MarketData.BAR_1H)
 
     # Deleting non-existent target is a safe no-op
     storage.delete(k1)

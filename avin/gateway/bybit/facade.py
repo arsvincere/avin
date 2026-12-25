@@ -21,12 +21,12 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.event.protocol import EventSink
 from avin.domain.footprint.tick import Tick
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
+from avin.domain.order.venue import Venue
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.gate.account import BybitAccount
@@ -131,14 +131,14 @@ class BybitGateway:
         return self._data.available_data
 
     async def available_range(
-        self, iid: InstrumentId, md: MarketData
+        self, symbol: Symbol, md: MarketData
     ) -> TimeRange | None:
         self._require_connected()
-        return await self._data.available_range(iid, md)
+        return await self._data.available_range(symbol, md)
 
-    async def fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
+    async def fetch_info(self, symbol: Symbol) -> InstrumentInfo | None:
         self._require_connected()
-        return await self._instrument.fetch_info(iid)
+        return await self._instrument.fetch_info(symbol)
 
     async def fetch_instruments(self) -> list[InstrumentInfo]:
         self._require_connected()
@@ -146,18 +146,18 @@ class BybitGateway:
 
     async def fetch_bars(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]:
         self._require_connected()
-        return await self._data.fetch_bars(iid, tf, time_range)
+        return await self._data.fetch_bars(symbol, tf, time_range)
 
     async def fetch_ticks(
-        self, iid: InstrumentId, time_range: TimeRange
+        self, symbol: Symbol, time_range: TimeRange
     ) -> list[Tick]:
         self._require_connected()
-        return await self._data.fetch_ticks(iid, time_range)
+        return await self._data.fetch_ticks(symbol, time_range)
 
     # ── StreamGate ──────────────────────────────────────────────────────────
 

@@ -14,7 +14,7 @@ from avin.domain.event.account import AccountChanged
 from avin.domain.event.asset import AssetLoaded, WatchlistLoaded
 from avin.domain.event.chart import ChartChanged
 from avin.domain.event.venue import VenueChanged
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.time import HOUR, Time
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.protocol import Gateway
@@ -25,8 +25,8 @@ from avin.tool.terminal.session import TerminalSession
 from avin.workspace.terminal.session import TerminalSessionData
 from tests._factories.account import make_account, make_position
 from tests._factories.instrument import (
-    make_iid,
     make_perp_info,
+    make_symbol,
     make_watchlist,
 )
 from tests._factories.market import make_bars
@@ -86,23 +86,23 @@ async def test_terminal_session_build_properties_and_activate(
 ) -> None:
     btc = make_perp_info("BTCUSDT")
     eth = make_perp_info("ETHUSDT")
-    wl = make_watchlist("crypto", [btc.iid, eth.iid])
+    wl = make_watchlist("crypto", [btc.symbol, eth.symbol])
     tmp_ctx.svc.watchlist.save(wl)
 
     gw = FakeGateway()
-    gw.infos = {btc.iid: btc, eth.iid: eth}
+    gw.infos = {btc.symbol: btc, eth.symbol: eth}
     now = Time.now()
     t0 = TimeFrame.H1.begin_frame(Time(now.ts - 3 * HOUR))
     gw.bars = make_bars(3, start=t0, tf=TimeFrame.H1)
 
-    # iid=None в данных сессии -> автоматически подставится первый
+    # symbol=None в данных сессии -> автоматически подставится первый
     # инструмент из watchlist
     raw_data = TerminalSessionData(
         name="scalp",
         venue=Venue.BYBIT,
         account="Main",
         watchlist="crypto",
-        iid=None,
+        symbol=None,
         tf=TimeFrame.H1,
         bars_count=3,
         tick_days=2,
@@ -115,7 +115,7 @@ async def test_terminal_session_build_properties_and_activate(
     assert session.venue is Venue.BYBIT
     assert session.watchlist is not None
     assert session.watchlist.name == "crypto"
-    assert session.iid == btc.iid
+    assert session.symbol == btc.symbol
     assert session.tf is TimeFrame.H1
     assert session.bars_count == 3
     assert session.tick_days == 2
@@ -157,8 +157,8 @@ async def test_terminal_session_build_properties_and_activate(
 
     # Делегирование account, positions, orders и to_data()
     acc = state.account.require()
-    pos = make_position(btc.iid)
-    order = make_market_order(btc.iid)
+    pos = make_position(btc.symbol)
+    order = make_market_order(btc.symbol)
     acc.set_position(pos)
     acc.set_order(order)
 
@@ -170,7 +170,7 @@ async def test_terminal_session_build_properties_and_activate(
     assert exported.name == "scalp"
     assert exported.account == "Main"
     assert exported.watchlist == "crypto"
-    assert exported.iid == btc.iid
+    assert exported.symbol == btc.symbol
 
 
 async def test_terminal_session_commands_and_empty_watchlist(
@@ -178,13 +178,13 @@ async def test_terminal_session_commands_and_empty_watchlist(
 ) -> None:
     btc = make_perp_info("BTCUSDT")
     eth = make_perp_info("ETHUSDT")
-    wl_main = make_watchlist("main", [btc.iid, eth.iid])
+    wl_main = make_watchlist("main", [btc.symbol, eth.symbol])
     wl_empty = make_watchlist("empty", [])
     tmp_ctx.svc.watchlist.save(wl_main)
     tmp_ctx.svc.watchlist.save(wl_empty)
 
     gw = FakeGateway()
-    gw.infos = {btc.iid: btc, eth.iid: eth}
+    gw.infos = {btc.symbol: btc, eth.symbol: eth}
     now = Time.now()
     gw.bars = make_bars(
         2,
@@ -192,13 +192,13 @@ async def test_terminal_session_commands_and_empty_watchlist(
         tf=TimeFrame.H1,
     )
 
-    # Старт с пустой сессией (без watchlist и без iid)
+    # Старт с пустой сессией (без watchlist и без symbol)
     empty_data = TerminalSessionData(
         name="blank",
         venue=Venue.BYBIT,
         account=None,
         watchlist="missing_wl",
-        iid=None,
+        symbol=None,
         tf=TimeFrame.H1,
         bars_count=2,
         tick_days=1,
@@ -206,14 +206,14 @@ async def test_terminal_session_commands_and_empty_watchlist(
     session, bus, _, _, tasks, _ = _setup_session(
         tmp_ctx, empty_data, gw, with_account=False
     )
-    assert session.iid is None
+    assert session.symbol is None
     assert session.asset is None
     assert session.chart is None
 
-    # activate_current с iid=None безопасно завершается
+    # activate_current с symbol=None безопасно завершается
     session.activate_current()
 
-    # SelectTimeFrame при iid=None обновляет tf без загрузки
+    # SelectTimeFrame при symbol=None обновляет tf без загрузки
     bus.send(SelectTimeFrame(TimeFrame.M5))
     assert session.tf is TimeFrame.M5
 
@@ -225,25 +225,25 @@ async def test_terminal_session_commands_and_empty_watchlist(
     # инструмент (BTCUSDT)
     bus.send(LoadWatchlist("main"))
     await _drain(tasks)
-    assert session.iid == btc.iid
+    assert session.symbol == btc.symbol
 
     # Повторный выбор того же watchlist, asset или tf — no-op
     bus.send(LoadWatchlist("main"))
-    bus.send(LoadAsset(btc.iid))
+    bus.send(LoadAsset(btc.symbol))
     bus.send(SelectTimeFrame(TimeFrame.M5))
 
     # Выбор второго инструмента (ETHUSDT) и другого таймфрейма (1H)
-    bus.send(LoadAsset(eth.iid))
+    bus.send(LoadAsset(eth.symbol))
     await _drain(tasks)
-    assert session.iid == eth.iid
+    assert session.symbol == eth.symbol
 
     bus.send(SelectTimeFrame(TimeFrame.H1))
     await _drain(tasks)
     assert session.tf is TimeFrame.H1
 
     # Переключение обратно на уже закэшированные в State актив и график
-    bus.send(LoadAsset(btc.iid))
-    assert session.iid == btc.iid
+    bus.send(LoadAsset(btc.symbol))
+    assert session.symbol == btc.symbol
     bus.send(SelectTimeFrame(TimeFrame.M5))
     assert session.tf is TimeFrame.M5
 
@@ -253,7 +253,7 @@ async def test_terminal_session_commands_and_empty_watchlist(
     await _drain(tasks)
     assert session.tf is TimeFrame.H4
 
-    # Переключение на пустой watchlist сбрасывает iid в None
+    # Переключение на пустой watchlist сбрасывает symbol в None
     bus.send(LoadWatchlist("empty"))
-    assert session.iid is None
-    assert make_iid("BYBIT.PERPETUAL.BTCUSDT") != session.iid
+    assert session.symbol is None
+    assert make_symbol("BYBIT.PERPETUAL.BTCUSDT") != session.symbol

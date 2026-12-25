@@ -4,13 +4,13 @@
 
 import msgspec
 
-from avin.domain.market.venue import Venue
+from avin.domain.data.provider import Provider
 from avin.domain.time.timeframe import TimeFrame
 from avin.workspace.parser import Parser
 
 
 class LabConfig(msgspec.Struct, frozen=True):
-    venue: Venue
+    provider: Provider
     watchlist: str
     timeframe: TimeFrame
     bars_count: int
@@ -36,8 +36,8 @@ class LabConfig(msgspec.Struct, frozen=True):
     def from_toml(cls, data: dict[str, object], file: str) -> LabConfig:
         section = Parser.section(data, "default", file)
 
-        raw_venue = Parser.string(section, "default.venue", file)
-        venue = Venue.from_key(raw_venue)
+        raw_venue = Parser.string(section, "default.provider", file)
+        provider = Provider.from_key(raw_venue)
 
         watchlist = Parser.string(section, "default.watchlist", file)
 
@@ -52,7 +52,7 @@ class LabConfig(msgspec.Struct, frozen=True):
         )
 
         return cls(
-            venue=venue,
+            provider=provider,
             watchlist=watchlist,
             timeframe=timeframe,
             bars_count=bars_count,

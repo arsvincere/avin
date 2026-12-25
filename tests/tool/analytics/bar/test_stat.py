@@ -4,7 +4,7 @@
 
 import polars as pl
 import pytest
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.time.timeframe import TimeFrame
 from avin.tool.analytics.bar.stat import BarFeat, BarStat
 
@@ -58,15 +58,15 @@ def test_bar_feat_all_and_eval_features() -> None:
 
 
 def test_bar_stat_eval_dist_and_summary() -> None:
-    iid = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
     bars_df = _sample_bars_df()
     feats = [BarFeat.RANGE, BarFeat.VOL]
 
     feat_df = BarStat.eval_features(bars_df, feats=feats)
     dists = {feat: BarStat.eval_dist(feat_df, feat) for feat in feats}
-    summary = BarStat.eval_summary(iid, TimeFrame.M5, feat_df, dists)
+    summary = BarStat.eval_summary(symbol, TimeFrame.M5, feat_df, dists)
 
-    assert summary.iid == iid
+    assert summary.symbol == symbol
     assert summary.tf is TimeFrame.M5
     assert summary.count == 4
     assert summary.get(BarFeat.RANGE) is summary[BarFeat.RANGE]
@@ -80,4 +80,4 @@ def test_bar_stat_eval_dist_and_summary() -> None:
 
     empty_df = feat_df.clear()
     with pytest.raises(ValueError, match="Cannot build BarSummary"):
-        BarStat.eval_summary(iid, TimeFrame.M5, empty_df, dists)
+        BarStat.eval_summary(symbol, TimeFrame.M5, empty_df, dists)

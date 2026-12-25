@@ -5,8 +5,8 @@
 import logging
 
 from avin.domain.instrument.category import Category
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.gateway.bybit.outbound._mapper import OutMapper
 from avin.gateway.bybit.transport.http import BybitHttp
 
@@ -23,11 +23,11 @@ class BybitInstrument:
 
         return [*spots, *perps]
 
-    async def fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
-        bybit_cat = OutMapper.category(iid.category)
+    async def fetch_info(self, symbol: Symbol) -> InstrumentInfo | None:
+        bybit_cat = OutMapper.category(symbol.category)
         resp = await self._http.fetch_instruments(
             category=bybit_cat,
-            symbol=str(iid.ticker),
+            ticker=str(symbol.ticker),
         )
         items = resp.to_instruments()
 

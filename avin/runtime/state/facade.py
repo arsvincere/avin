@@ -5,12 +5,12 @@
 from collections.abc import Callable
 
 from avin.domain.asset.any import AnyAsset
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.runtime.state.asset import AssetState
 from avin.runtime.state.indicator import IndicatorState
 from avin.runtime.state.venue import VenueState
 
-type AssetEvictCallback = Callable[[InstrumentId, AnyAsset], None]
+type AssetEvictCallback = Callable[[Symbol, AnyAsset], None]
 
 
 class State:

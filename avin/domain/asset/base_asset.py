@@ -11,6 +11,7 @@ from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -36,18 +37,22 @@ class BaseAsset(ABC):
         if not isinstance(other, BaseAsset):
             return NotImplemented
 
-        return self.provider is other.provider and self.iid == other.iid
+        return self.iid == other.iid
 
     def __hash__(self) -> int:
-        return hash((self.provider, self.iid))
-
-    @property
-    def provider(self) -> Provider:
-        return self._info.provider
+        return hash(self.iid)
 
     @property
     def iid(self) -> InstrumentId:
         return self._info.iid
+
+    @property
+    def symbol(self) -> Symbol:
+        return self._info.iid.symbol
+
+    @property
+    def provider(self) -> Provider:
+        return self._info.provider
 
     @property
     def exchange(self) -> Exchange:

@@ -4,7 +4,7 @@
 
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.day import Day
 from avin.domain.time.year import Year
 from avin.service.data.converter import DataConverter
@@ -41,10 +41,10 @@ class DataService:
     def info(
         self,
         provider: Provider | None = None,
-        iid: InstrumentId | None = None,
+        symbol: Symbol | None = None,
         md: MarketData | None = None,
     ) -> DataInfoResult:
-        prefix = DataKey(provider, iid, md)
+        prefix = DataKey(provider, symbol, md)
         items = tuple(
             (key, self._storage.size(key))
             for key in self._storage.keys(prefix)
@@ -55,7 +55,7 @@ class DataService:
     async def download(
         self,
         provider: Provider,
-        iid: InstrumentId,
+        symbol: Symbol,
         md: MarketData,
         year: Year | None = None,
     ) -> DataDownloadResult:
@@ -63,40 +63,40 @@ class DataService:
         await gate.connect()
         try:
             downloader = DataDownloader(self._storage, gate)
-            return await downloader.download(iid, md, year)
+            return await downloader.download(symbol, md, year)
         finally:
             await gate.disconnect()
 
     def convert(
         self,
         provider: Provider,
-        iid: InstrumentId,
+        symbol: Symbol,
         source: MarketData,
         target: MarketData,
         year: Year | None = None,
     ) -> DataConvertResult:
         converter = DataConverter(self._storage)
 
-        return converter.convert(provider, iid, source, target, year)
+        return converter.convert(provider, symbol, source, target, year)
 
     async def update(
         self,
         provider: Provider | None = None,
-        iid: InstrumentId | None = None,
+        symbol: Symbol | None = None,
         md: MarketData | None = None,
     ) -> DataUpdateResult:
         if provider is not None:
             providers = [provider]
         else:
-            if iid is not None or md is not None:
+            if symbol is not None or md is not None:
                 raise ValueError(
-                    "Cannot specify 'iid' or 'md' without 'provider'"
+                    "Cannot specify 'symbol' or 'md' without 'provider'"
                 )
             providers = self._stored_providers()
 
         updated: list[DataUpdateItem] = []
         for item in providers:
-            prefix = DataKey(item, iid, md)
+            prefix = DataKey(item, symbol, md)
             gate = self._gate_svc.history_gate(item)
             await gate.connect()
             try:
@@ -135,12 +135,12 @@ class DataService:
     def delete(
         self,
         provider: Provider | None = None,
-        iid: InstrumentId | None = None,
+        symbol: Symbol | None = None,
         md: MarketData | None = None,
         year: Year | None = None,
         day: Day | None = None,
     ) -> DataDeleteResult:
-        key = DataKey(provider, iid, md, year, day)
+        key = DataKey(provider, symbol, md, year, day)
         existed = self._storage.is_exist(key)
         if existed:
             self._storage.delete(key)

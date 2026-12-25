@@ -4,20 +4,20 @@
 
 import pytest
 from avin.domain.instrument.watchlist import Watchlist
-from avin.domain.market.venue import Venue
-from tests._factories.instrument import make_iid
+from avin.domain.order.venue import Venue
+from tests._factories.instrument import make_symbol
 
 
 def test_watchlist_creation_and_collection_operations() -> None:
-    btc = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    eth = make_iid("BYBIT.PERPETUAL.ETHUSDT")
-    sber = make_iid("MOEX.SHARE.SBER")
+    btc = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    eth = make_symbol("BYBIT.PERPETUAL.ETHUSDT")
+    sber = make_symbol("MOEX.SHARE.SBER")
 
     wl = Watchlist("  crypto  ", [btc, eth])
 
     assert wl.name == "crypto"
     assert str(wl) == "crypto"
-    assert wl.iids == [btc, eth]
+    assert wl.symbols == [btc, eth]
     assert wl.is_empty is False
     assert len(wl) == 2
     assert wl[0] == btc
@@ -27,14 +27,14 @@ def test_watchlist_creation_and_collection_operations() -> None:
     assert sber not in wl
 
     wl.add(sber)
-    assert wl.iids == [btc, eth, sber]
+    assert wl.symbols == [btc, eth, sber]
 
     wl.remove(eth)
-    assert wl.iids == [btc, sber]
+    assert wl.symbols == [btc, sber]
 
     wl.clear()
     assert len(wl) == 0
-    assert wl.iids == []
+    assert wl.symbols == []
     assert wl.is_empty is True
 
 
@@ -56,11 +56,11 @@ def test_watchlist_default_bybit() -> None:
     wl = Watchlist.default(Venue.BYBIT)
 
     assert wl.name == "default"
-    assert wl.iids == [
-        make_iid("BYBIT.PERPETUAL.BTCUSDT"),
-        make_iid("BYBIT.PERPETUAL.ETHUSDT"),
-        make_iid("BYBIT.PERPETUAL.SOLUSDT"),
-        make_iid("BYBIT.PERPETUAL.XRPUSDT"),
+    assert wl.symbols == [
+        make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
+        make_symbol("BYBIT.PERPETUAL.ETHUSDT"),
+        make_symbol("BYBIT.PERPETUAL.SOLUSDT"),
+        make_symbol("BYBIT.PERPETUAL.XRPUSDT"),
     ]
 
 

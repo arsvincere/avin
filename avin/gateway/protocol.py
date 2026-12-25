@@ -18,12 +18,12 @@ from avin.domain.command.venue import (
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.footprint.tick import Tick
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
+from avin.domain.order.venue import Venue
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 
@@ -42,7 +42,7 @@ class HistoryGate(BaseGate, Protocol):
 
     async def available_range(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         md: MarketData,
     ) -> TimeRange | None: ...
 
@@ -50,19 +50,19 @@ class HistoryGate(BaseGate, Protocol):
 
     async def fetch_info(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
     ) -> InstrumentInfo | None: ...
 
     async def fetch_bars(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]: ...
 
     async def fetch_ticks(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         time_range: TimeRange,
     ) -> list[Tick]: ...
 

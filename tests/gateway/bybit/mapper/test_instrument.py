@@ -6,7 +6,7 @@ import pytest
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -50,7 +50,7 @@ def test_from_bybit_spot_filters_non_trading() -> None:
     assert len(items) == 1
     info = items[0]
     assert info.provider is Provider.BYBIT
-    assert info.iid == InstrumentId(
+    assert info.symbol == Symbol(
         Exchange.BYBIT, Category.SPOT, Ticker("BTCUSDT")
     )
     assert info.name == "BTCUSDT"
@@ -101,7 +101,7 @@ def test_from_bybit_perp_filters_status_contract_and_symbol_type() -> None:
     items = InstrumentMapper.from_bybit_perp(raw)
     assert len(items) == 1
     info = items[0]
-    assert info.iid == InstrumentId(
+    assert info.symbol == Symbol(
         Exchange.BYBIT, Category.PERPETUAL, Ticker("ETHUSDT")
     )
     assert info.price_step == Price(0.05)

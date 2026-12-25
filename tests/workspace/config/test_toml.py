@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from avin.domain.data.provider import Provider
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.workspace.config.lab import DefaultConfig
 from avin.workspace.config.log import LogConfig

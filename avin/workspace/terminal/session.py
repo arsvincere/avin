@@ -5,7 +5,7 @@
 import msgspec
 
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 
 

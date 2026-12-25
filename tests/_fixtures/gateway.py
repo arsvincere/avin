@@ -18,10 +18,10 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.event.any import AnyEvent
 from avin.domain.footprint.tick import Tick
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.order.order import AnyOrder
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
@@ -64,11 +64,11 @@ class FakeGateway:
             MarketData.BAR_DAY,
             MarketData.TICK,
         }
-        self.ranges: dict[tuple[InstrumentId, MarketData], TimeRange] = {}
+        self.ranges: dict[tuple[Symbol, MarketData], TimeRange] = {}
         self.default_range: TimeRange | None = make_range(
             "2026-01-01 00:00:00", "2026-01-10 00:00:00"
         )
-        self.infos: dict[InstrumentId, InstrumentInfo] = {}
+        self.infos: dict[Symbol, InstrumentInfo] = {}
         self.instruments: list[InstrumentInfo] = []
         self.bars: list[Bar] = []
         self.ticks: list[Tick] = []
@@ -105,26 +105,26 @@ class FakeGateway:
         return set(self.data_set)
 
     async def available_range(
-        self, iid: InstrumentId, md: MarketData
+        self, symbol: Symbol, md: MarketData
     ) -> TimeRange | None:
-        return self.ranges.get((iid, md), self.default_range)
+        return self.ranges.get((symbol, md), self.default_range)
 
-    async def fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
-        return self.infos.get(iid)
+    async def fetch_info(self, symbol: Symbol) -> InstrumentInfo | None:
+        return self.infos.get(symbol)
 
     async def fetch_instruments(self) -> list[InstrumentInfo]:
         return list(self.instruments)
 
     async def fetch_bars(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]:
         return [b for b in self.bars if b.t in time_range]
 
     async def fetch_ticks(
-        self, iid: InstrumentId, time_range: TimeRange
+        self, symbol: Symbol, time_range: TimeRange
     ) -> list[Tick]:
         return [t for t in self.ticks if t.time in time_range]
 

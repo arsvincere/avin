@@ -11,7 +11,7 @@ from avin.domain.command.venue import ConnectVenue, DisconnectVenue
 from avin.domain.event.account import AccountSynced
 from avin.domain.event.protocol import EventSink
 from avin.domain.event.venue import VenueConnected, VenueDisconnected
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.protocol import Gateway
 from avin.runtime.kernel.task import Spawner
 from avin.runtime.state.facade import State

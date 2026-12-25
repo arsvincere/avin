@@ -12,7 +12,7 @@ from avin.domain.command.order import (
 )
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_limit_order, make_market_order
 
 
@@ -71,14 +71,14 @@ def test_amend_order_valid_and_invariants() -> None:
 
 
 def test_cancel_orders_commands() -> None:
-    iid = make_iid()
-    order = make_market_order(iid)
+    symbol = make_symbol()
+    order = make_market_order(symbol)
 
     cmd_one = CancelOrder(order=order)
     assert cmd_one.order is order
 
-    cmd_iid = CancelOrders(iid=iid)
-    assert cmd_iid.iid == iid
+    cmd_symbol = CancelOrders(symbol=symbol)
+    assert cmd_symbol.symbol == symbol
 
     cmd_all = CancelAllOrders()
     assert isinstance(cmd_all, CancelAllOrders)

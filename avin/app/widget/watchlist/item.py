@@ -6,11 +6,11 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 
 
 class WatchlistItem(QTreeWidgetItem):
-    def __init__(self, iid: InstrumentId) -> None:
+    def __init__(self, iid: Symbol) -> None:
         super().__init__(
             [
                 str(iid.ticker),
@@ -19,5 +19,5 @@ class WatchlistItem(QTreeWidgetItem):
         self._iid = iid
 
     @property
-    def iid(self) -> InstrumentId:
+    def iid(self) -> Symbol:
         return self._iid

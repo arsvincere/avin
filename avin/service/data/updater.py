@@ -9,7 +9,7 @@ import polars as pl
 from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.tick_pack import TickPack
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.day import Day
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
@@ -46,28 +46,28 @@ class DataUpdater:
         items: list[DataUpdateItem] = []
 
         for md_key in md_keys:
-            p, iid, md = md_key.as_provider_iid_md()
+            p, symbol, md = md_key.as_provider_symbol_md()
             if md not in avail_data:
                 log.info(
-                    f"Skipped update for {p} {iid} {md}: "
+                    f"Skipped update for {p} {symbol} {md}: "
                     "not supported directly by provider"
                 )
                 continue
 
             if md.is_bar:
-                items.extend(await self._update_bars(iid, md))
+                items.extend(await self._update_bars(symbol, md))
             elif md.is_tick:
-                items.extend(await self._update_ticks(iid, md))
+                items.extend(await self._update_ticks(symbol, md))
             else:
                 raise NotImplementedError(f"Update {md} is not implemented")
 
         return DataUpdateResult(tuple(items))
 
     async def _update_bars(
-        self, iid: InstrumentId, md: MarketData
+        self, symbol: Symbol, md: MarketData
     ) -> list[DataUpdateItem]:
         provider = self._gate.provider
-        md_key = DataKey(provider, iid, md)
+        md_key = DataKey(provider, symbol, md)
         last_t = self._storage.last_time(md_key)
         assert last_t is not None
 
@@ -80,14 +80,14 @@ class DataUpdater:
 
         items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_years():
-            bars = await self._gate.fetch_bars(iid, tf, tr)
+            bars = await self._gate.fetch_bars(symbol, tf, tr)
             if not bars:
-                log.warning(f"No new data for {provider} {iid} {tf} {tr}")
+                log.warning(f"No new data for {provider} {symbol} {tf} {tr}")
                 continue
 
             year = Year.from_time(tr.begin)
             pack = BarPack(tf, year, bars)
-            year_key = DataKey(provider, iid, md, year)
+            year_key = DataKey(provider, symbol, md, year)
             df = DfMapper.from_bars(pack)
 
             if self._storage.is_exist(year_key):
@@ -96,16 +96,16 @@ class DataUpdater:
 
             self._storage.save_file(year_key, df)
             items.append(
-                DataUpdateItem(provider, iid, md, str(year), len(pack))
+                DataUpdateItem(provider, symbol, md, str(year), len(pack))
             )
 
         return items
 
     async def _update_ticks(
-        self, iid: InstrumentId, md: MarketData
+        self, symbol: Symbol, md: MarketData
     ) -> list[DataUpdateItem]:
         provider = self._gate.provider
-        md_key = DataKey(provider, iid, md)
+        md_key = DataKey(provider, symbol, md)
         last_t = self._storage.last_time(md_key)
         assert last_t is not None
 
@@ -116,17 +116,17 @@ class DataUpdater:
 
         items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_days():
-            ticks = await self._gate.fetch_ticks(iid, tr)
+            ticks = await self._gate.fetch_ticks(symbol, tr)
             if not ticks:
-                log.warning(f"No new ticks for {provider} {iid} {tr}")
+                log.warning(f"No new ticks for {provider} {symbol} {tr}")
                 continue
 
             day = Day.from_time(tr.begin)
             pack = TickPack(day, ticks)
-            day_key = DataKey(provider, iid, md, day.year, day)
+            day_key = DataKey(provider, symbol, md, day.year, day)
             self._storage.save_file(day_key, DfMapper.from_ticks(pack))
             items.append(
-                DataUpdateItem(provider, iid, md, str(day), len(pack))
+                DataUpdateItem(provider, symbol, md, str(day), len(pack))
             )
 
         return items
@@ -134,7 +134,7 @@ class DataUpdater:
 
 def _collect_md_keys(file_keys: list[DataKey]) -> list[DataKey]:
     unique_md_keys = dict.fromkeys(
-        DataKey(k.provider, k.iid, k.md) for k in file_keys
+        DataKey(k.provider, k.symbol, k.md) for k in file_keys
     )
 
     return list(unique_md_keys)

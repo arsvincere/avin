@@ -11,7 +11,6 @@ from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.indicator.meta import IndicatorMeta
 from avin.domain.instrument.watchlist import Watchlist
-from avin.domain.market.venue import Venue
 
 
 # ── Watchlist ───────────────────────────────────────────────────────────────
@@ -36,24 +35,20 @@ type AssetEvent = AssetLoaded
 
 # ── Chart ───────────────────────────────────────────────────────────────────
 class ChartLoaded(msgspec.Struct, frozen=True):
-    venue: Venue
     chart: Chart
 
 
 class ChartBackFilled(msgspec.Struct, frozen=True):
-    venue: Venue
     chart: Chart
     bars: Sequence[Bar]
 
 
 class ChartNewBar(msgspec.Struct, frozen=True):
-    venue: Venue
     chart: Chart
     bar: Bar
 
 
 class ChartUpdBar(msgspec.Struct, frozen=True):
-    venue: Venue
     chart: Chart
     bar: Bar
 

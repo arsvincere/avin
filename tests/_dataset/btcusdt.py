@@ -9,7 +9,7 @@ from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -18,12 +18,12 @@ from avin.service.df import DfMapper
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 
-PERPETUAL_IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
-SPOT_IID = InstrumentId.parse("BYBIT.SPOT.BTCUSDT")
+PERPETUAL_SYMBOL = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
+SPOT_SYMBOL = Symbol.parse("BYBIT.SPOT.BTCUSDT")
 
 PERPETUAL_INFO = InstrumentInfo(
     provider=Provider.BYBIT,
-    iid=PERPETUAL_IID,
+    symbol=PERPETUAL_SYMBOL,
     name="BTCUSDT Perpetual",
     currency="USDT",
     price_step=Price(0.1),
@@ -33,7 +33,7 @@ PERPETUAL_INFO = InstrumentInfo(
 
 SPOT_INFO = InstrumentInfo(
     provider=Provider.BYBIT,
-    iid=SPOT_IID,
+    symbol=SPOT_SYMBOL,
     name="BTCUSDT Spot",
     currency="USDT",
     price_step=Price(0.01),
@@ -52,5 +52,5 @@ def bars(tf: TimeFrame) -> list[Bar]:
     return DfMapper.to_bars(df(tf))
 
 
-def chart(tf: TimeFrame, iid: InstrumentId = PERPETUAL_IID) -> Chart:
-    return Chart(iid, tf, bars(tf))
+def chart(tf: TimeFrame, symbol: Symbol = PERPETUAL_SYMBOL) -> Chart:
+    return Chart(symbol, tf, bars(tf))

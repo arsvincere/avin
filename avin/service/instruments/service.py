@@ -33,17 +33,16 @@ class InstrumentsService:
         self._storage = storage
         self._gate_svc = gateway_service
         self._cache: dict[
-            InstrumentsKey, dict[InstrumentId, InstrumentInfo]
+            InstrumentsKey,
+            dict[InstrumentId, InstrumentInfo],
         ] = {}
 
-    def get_instrument(
-        self, provider: Provider, iid: InstrumentId
-    ) -> InstrumentInfo:
-        key = InstrumentsKey(provider, iid.exchange, iid.category)
+    def get_instrument(self, iid: InstrumentId) -> InstrumentInfo:
+        key = InstrumentsKey(iid.provider, iid.exchange, iid.category)
         bucket = self._get_bucket(key)
         instrument = bucket.get(iid)
         if instrument is None:
-            raise LookupError(f"Instrument '{iid}' not found for {provider}")
+            raise LookupError(f"Instrument '{iid}' not found")
 
         return instrument
 
@@ -166,7 +165,7 @@ class InstrumentsService:
         finally:
             await gate.disconnect()
 
-        packs = InstrumentPack.from_instruments(provider, instruments)
+        packs = InstrumentPack.from_instruments(instruments)
         self._evict_provider(provider)
 
         for pack in packs:

@@ -1,4 +1,4 @@
-created,iid,tf,begin,end,bars,load_sec,calc_sec,total_sec,comment
+created,symbol,tf,begin,end,bars,load_sec,calc_sec,total_sec,comment
 2026-11-30 12:05:05,BYBIT.PERPETUAL.BTCUSDT,5M,2025-01-01,2026-01-01,105120,0.933,1.699,2.632,v0
 2026-11-30 12:06:47,BYBIT.PERPETUAL.BTCUSDT,5M,2025-01-01,2026-01-01,105120,0.901,1.696,2.597,v0
 2026-11-30 12:06:52,BYBIT.PERPETUAL.BTCUSDT,5M,2025-01-01,2026-01-01,105120,0.886,1.700,2.586,v0

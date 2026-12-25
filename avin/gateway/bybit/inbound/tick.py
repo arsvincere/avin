@@ -41,13 +41,13 @@ import io
 
 import msgspec
 
+from avin.domain.data.provider import Provider
 from avin.domain.event.dto import TickDto
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
 from avin.domain.time.time import MILLI, SECOND, Time
 from avin.gateway.bybit.inbound._mapper import InMapper
 
@@ -103,7 +103,7 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
         if len(parts) != 2 or parts[0] != "publicTrade":
             raise ValueError(f"Unexpected Bybit trade topic: {self.topic}")
 
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(raw_category),
             Ticker(parts[1]),
@@ -111,8 +111,8 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
 
         return [
             TickDto(
-                venue=Venue.BYBIT,
-                iid=iid,
+                provider=Provider.BYBIT,
+                symbol=symbol,
                 tick=item.to_tick(),
             )
             for item in self.data

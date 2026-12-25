@@ -11,7 +11,7 @@ from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import BarAddResult, Chart
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.market import make_bar, make_chart
 from tests._factories.time import make_time
 
@@ -52,11 +52,11 @@ class _DummyIndicator:
 
 
 def test_empty_chart_initialization_and_properties() -> None:
-    iid = make_iid("MOEX.SHARE.SBER")
-    chart = Chart(iid=iid, tf=TimeFrame.H1)
+    symbol = make_symbol("MOEX.SHARE.SBER")
+    chart = Chart(symbol=symbol, tf=TimeFrame.H1)
 
-    assert chart.iid == iid
-    assert chart.ticker == iid.ticker
+    assert chart.symbol == symbol
+    assert chart.ticker == symbol.ticker
     assert chart.tf is TimeFrame.H1
     assert chart.bars == []
     assert len(chart) == 0
@@ -74,7 +74,7 @@ def test_chart_with_initial_bars_and_indexing() -> None:
     b2 = make_bar("2026-01-01 11:00", o=105.0, c=105.0)
     b3 = make_bar("2026-01-01 12:00", o=110.0, c=110.0)
 
-    chart = make_chart([b1, b2, b3], iid="BYBIT.PERPETUAL.BTCUSDT")
+    chart = make_chart([b1, b2, b3], symbol="BYBIT.PERPETUAL.BTCUSDT")
 
     assert len(chart) == 3
     assert chart.is_empty is False
@@ -91,7 +91,7 @@ def test_chart_with_initial_bars_and_indexing() -> None:
 
 
 def test_add_all_scenarios() -> None:
-    chart = make_chart(iid="MOEX.SHARE.SBER")
+    chart = make_chart(symbol="MOEX.SHARE.SBER")
 
     b_10 = make_bar("2026-01-01 10:00", o=100.0, c=100.0)
     b_12 = make_bar("2026-01-01 12:00", o=120.0, c=120.0)
@@ -131,7 +131,7 @@ def test_select_and_select_range() -> None:
     b2 = make_bar("2026-01-01 11:00", c=110.0)
     b3 = make_bar("2026-01-01 12:00", c=120.0)
     b4 = make_bar("2026-01-01 13:00", c=130.0)
-    chart = make_chart([b1, b2, b3, b4], iid="MOEX.SHARE.SBER")
+    chart = make_chart([b1, b2, b3, b4], symbol="MOEX.SHARE.SBER")
 
     selected = chart.select(
         make_time("2026-01-01 11:00"),
@@ -155,7 +155,7 @@ def test_select_and_select_range() -> None:
 def test_backfill_and_notifications() -> None:
     b3 = make_bar("2026-01-01 12:00", c=120.0)
     b4 = make_bar("2026-01-01 13:00", c=130.0)
-    chart = make_chart([b3, b4], iid="MOEX.SHARE.SBER")
+    chart = make_chart([b3, b4], symbol="MOEX.SHARE.SBER")
 
     ind = _DummyIndicator()
     chart.add_indicator(ind, on_backfill=ind.on_backfill)  # type: ignore
@@ -176,7 +176,7 @@ def test_backfill_and_notifications() -> None:
 
 
 def test_indicator_notifications_plain_functions_and_remove() -> None:
-    chart = make_chart(iid="MOEX.SHARE.SBER")
+    chart = make_chart(symbol="MOEX.SHARE.SBER")
     ind = _DummyIndicator()
     plain_calls: list[Bar] = []
 
@@ -214,7 +214,7 @@ def test_indicator_notifications_plain_functions_and_remove() -> None:
 
 
 def test_weak_indicators_cleanup_and_clear() -> None:
-    chart = make_chart(iid="MOEX.SHARE.SBER")
+    chart = make_chart(symbol="MOEX.SHARE.SBER")
     ind: _DummyIndicator | None = _DummyIndicator()
     chart.add_indicator(ind, on_new=ind.on_new, on_upd=ind.on_upd)  # type: ignore
 

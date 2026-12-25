@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="AVIN - Trade System" src="res/cover/cover_0.png">
+  <img alt="AVIN - Trade System" src="res/splash/splash.png">
 </p>
 
 # AVIN — Data. Research. Execution.
@@ -7,9 +7,9 @@
 Open source analytical trading platform.
 
 Applications:
-* Data  — historical market data management.
-* Lab   — market research and strategy development.
-* Live  — discretionary and algorithmic trading workstation.
+* Data  - historical market data management.
+* Lab   - market research and strategy development.
+* Live  - discretionary and algorithmic trading workstation.
 
 ## Status
 

@@ -16,7 +16,7 @@ from avin.service.gateway.service import GatewayService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 from avin.workspace.root import Workspace
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.market import make_bars
 from tests._factories.time import make_range
 from tests._fixtures.gateway import FakeGateway
@@ -49,7 +49,7 @@ async def test_data_service_operations(
     wsp = Workspace.open()
 
     try:
-        iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+        symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
         gate = FakeGateway(provider=Provider.BYBIT)
         gate.default_range = make_range(
             "2026-01-01 00:00:00", "2026-01-01 02:00:00"
@@ -63,16 +63,16 @@ async def test_data_service_operations(
         assert svc.info().is_empty is True
 
         # download
-        dl_res = await svc.download(Provider.BYBIT, iid, MarketData.BAR_1H)
+        dl_res = await svc.download(Provider.BYBIT, symbol, MarketData.BAR_1H)
         assert dl_res.total == 2
         assert svc.info().total_files == 1
 
-        # update без provider, но с iid/md -> ошибка
+        # update без provider, но с symbol/md -> ошибка
         with pytest.raises(
             ValueError,
-            match="Cannot specify 'iid' or 'md' without 'provider'",
+            match="Cannot specify 'symbol' or 'md' without 'provider'",
         ):
-            await svc.update(iid=iid)
+            await svc.update(symbol=symbol)
 
         # update по всем сохранённым провайдерам
         upd_res = await svc.update()
@@ -84,15 +84,15 @@ async def test_data_service_operations(
 
         # convert на несуществующем 1M -> пустой результат
         conv_res = svc.convert(
-            Provider.BYBIT, iid, MarketData.BAR_1M, MarketData.BAR_5M
+            Provider.BYBIT, symbol, MarketData.BAR_1M, MarketData.BAR_5M
         )
         assert conv_res.is_empty is True
 
         # Добавляем данные неразрешённого в data.toml
         # провайдера TBANK -> prune удалит их
-        tbank_iid = make_iid("MOEX.SHARE.SBER")
+        tbank_symbol = make_symbol("MOEX.SHARE.SBER")
         data_storage.save_file(
-            DataKey(Provider.TBANK, tbank_iid, MarketData.BAR_1H, Year(2026)),
+            DataKey(Provider.TBANK, tbank_symbol, MarketData.BAR_1H, Year(2026)),
             DfMapper.from_bars(gate.bars),
         )
         prune_res = svc.prune()
@@ -100,10 +100,10 @@ async def test_data_service_operations(
         assert data_storage.is_exist(DataKey(Provider.TBANK)) is False
 
         # delete
-        del_res = svc.delete(Provider.BYBIT, iid, MarketData.BAR_1H)
+        del_res = svc.delete(Provider.BYBIT, symbol, MarketData.BAR_1H)
         assert del_res.deleted is True
         assert (
-            svc.delete(Provider.BYBIT, iid, MarketData.BAR_1H).deleted
+            svc.delete(Provider.BYBIT, symbol, MarketData.BAR_1H).deleted
             is False
         )
     finally:

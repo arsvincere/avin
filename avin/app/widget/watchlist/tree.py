@@ -16,7 +16,7 @@ from avin.app.widget.watchlist.item import WatchlistItem
 from avin.domain.command.asset import LoadAsset
 from avin.domain.event.venue import VenueConnected
 from avin.domain.instrument.watchlist import Watchlist
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 
 
 class WatchlistTree(QTreeWidget):

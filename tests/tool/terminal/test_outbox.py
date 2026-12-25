@@ -8,7 +8,7 @@ from avin.core.bus import Bus
 from avin.domain.event.account import BalancesSynced
 from avin.domain.event.chart import ChartChanged
 from avin.domain.event.venue import VenueChanged
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.runtime.outbox import Outbox
 from avin.tool.terminal.session import TerminalSession
@@ -16,13 +16,13 @@ from tests._factories.market import make_chart
 
 
 class _StubSession:
-    def __init__(self, active_iid: str, active_tf: TimeFrame) -> None:
-        self.active_iid = active_iid
+    def __init__(self, active_symbol: str, active_tf: TimeFrame) -> None:
+        self.active_symbol = active_symbol
         self.active_tf = active_tf
 
     def is_active_chart_event(self, event: ChartChanged) -> bool:
         return (
-            str(event.chart.iid) == self.active_iid
+            str(event.chart.symbol) == self.active_symbol
             and event.chart.tf is self.active_tf
         )
 
@@ -50,8 +50,8 @@ def test_terminal_outbox_lifecycle_and_chart_filtering() -> None:
     bus.publish(ev_bal)
 
     # ChartEvent фильтруется через session.is_active_chart_event
-    active_chart = make_chart(iid="BYBIT.PERPETUAL.BTCUSDT", tf=TimeFrame.H1)
-    other_chart = make_chart(iid="BYBIT.PERPETUAL.ETHUSDT", tf=TimeFrame.H1)
+    active_chart = make_chart(symbol="BYBIT.PERPETUAL.BTCUSDT", tf=TimeFrame.H1)
+    other_chart = make_chart(symbol="BYBIT.PERPETUAL.ETHUSDT", tf=TimeFrame.H1)
     ev_chart_ok = ChartChanged(active_chart)
     ev_chart_skip = ChartChanged(other_chart)
 

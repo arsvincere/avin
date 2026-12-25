@@ -12,7 +12,7 @@ from avin.app.cli.types import INSTRUMENT_ID, MARKET_DATA, PROVIDER, YEAR
 from avin.app.data.tui import MarketDataTui
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 from avin.runtime.context import Context
 
@@ -82,7 +82,7 @@ def info(ctx: Context, provider: Provider | None) -> None:
 def download(
     ctx: Context,
     provider: Provider,
-    instrument: InstrumentId,
+    instrument: Symbol,
     md: MarketData,
     year: Year | None,
 ) -> None:
@@ -136,7 +136,7 @@ def download(
 def convert(
     ctx: Context,
     provider: Provider,
-    instrument: InstrumentId,
+    instrument: Symbol,
     source: MarketData,
     target: MarketData,
     year: Year | None,
@@ -177,7 +177,7 @@ def convert(
 def update(
     ctx: Context,
     provider: Provider | None,
-    instrument: InstrumentId | None,
+    instrument: Symbol | None,
     md: MarketData | None,
 ) -> None:
     """Update cached market data to the latest completed bars."""
@@ -235,7 +235,7 @@ def update(
 def delete(
     ctx: Context,
     provider: Provider | None,
-    instrument: InstrumentId | None,
+    instrument: Symbol | None,
     md: MarketData | None,
     year: Year | None,
     yes: bool,

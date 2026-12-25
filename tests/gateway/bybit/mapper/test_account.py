@@ -11,7 +11,7 @@ from avin.domain.market.money import Money
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.gateway.bybit.bak.mapper.account import AccountMapper
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_from_bybit_balances_filters_unknown_coins() -> None:
@@ -71,12 +71,12 @@ def test_from_bybit_positions_skips_empty_and_maps_directions() -> None:
     positions = AccountMapper.from_bybit_http_positions("linear", raw)
     assert len(positions) == 2
 
-    assert positions[0].iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert positions[0].symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert positions[0].dir is Direction.LONG
     assert positions[0].qty == Quantity(1.5)
     assert positions[0].avg_price == Price(50000.0)
 
-    assert positions[1].iid == make_iid("BYBIT.PERPETUAL.ETHUSDT")
+    assert positions[1].symbol == make_symbol("BYBIT.PERPETUAL.ETHUSDT")
     assert positions[1].dir is Direction.SHORT
 
     with pytest.raises(ValueError, match="Unknown Bybit position side"):
@@ -118,9 +118,9 @@ def test_from_bybit_ws_positions() -> None:
     assert len(events) == 2
 
     assert isinstance(events[0], PositionUpdated)
-    assert events[0].position.iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert events[0].position.symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert events[0].position.qty == Quantity(0.5)
 
     assert events[1] == PositionClosed(
-        iid=make_iid("BYBIT.PERPETUAL.ETHUSDT")
+        symbol=make_symbol("BYBIT.PERPETUAL.ETHUSDT")
     )

@@ -4,7 +4,7 @@
 
 import pytest
 from avin.domain.data.provider import Provider
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.bak.facade import BybitGateway
 from avin.service.gateway.service import GatewayService
 from avin.workspace.root import Workspace

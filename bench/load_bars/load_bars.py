@@ -12,7 +12,7 @@ from time import perf_counter
 from avin.domain.chart.chart import Chart
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.time.time import Time
 from avin.domain.time.timeframe import TimeFrame
 from avin.domain.time.year import Year
@@ -22,7 +22,7 @@ from avin.storage.data_key import DataKey
 from avin.workspace.root import Workspace
 
 PROVIDER = Provider.BYBIT
-IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
+SYMBOL = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
 MD = MarketData.BAR_1M
 TF = TimeFrame.M1
 YEAR = Year(2025)
@@ -35,7 +35,7 @@ def print_result(row: dict[str, object]) -> None:
     print("-" * 40)
     print(f"created:    {row['created']}")
     print(f"comment:    {row['comment']}")
-    print(f"iid:        {row['iid']}")
+    print(f"symbol:     {row['symbol']}")
     print(f"md:         {row['md']}")
     print(f"year:       {row['year']}")
     print(f"rows:       {row['rows']}")
@@ -62,7 +62,7 @@ def save_result(row: dict[str, object]) -> None:
 def main() -> None:
     ws = Workspace.open()
     service = Service(ws)
-    key = DataKey(PROVIDER, IID, MD, YEAR)
+    key = DataKey(PROVIDER, SYMBOL, MD, YEAR)
 
     t0 = perf_counter()
     df = service.data._storage.load_file(key)
@@ -71,14 +71,14 @@ def main() -> None:
     bars = bars_from_df(df)
     t2 = perf_counter()
 
-    chart = Chart(IID, TF)
+    chart = Chart(SYMBOL, TF)
     for bar in bars:
         chart.add(bar)
     t3 = perf_counter()
 
     row: dict[str, object] = {
         "created": Time.now(),
-        "iid": str(IID),
+        "symbol": str(SYMBOL),
         "md": MD.key(),
         "year": str(YEAR),
         "rows": df.height,

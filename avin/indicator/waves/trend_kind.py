@@ -15,5 +15,5 @@ class TrendKind(IntEnum):
         return "Bull" if self is TrendKind.BULL else "Bear"
 
     @property
-    def symbol(self) -> str:
+    def glyph(self) -> str:
         return "⬈" if self is TrendKind.BULL else "⬊"

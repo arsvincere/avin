@@ -55,7 +55,7 @@ from avin.gateway.protocol import ExecGate
 from avin.runtime.engine.exec import ExecEngine
 from avin.runtime.state.facade import State
 from tests._factories.account import make_account, make_position
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import (
     make_fill,
     make_limit_order,
@@ -111,10 +111,10 @@ async def test_exec_engine_sync_commands_and_no_gw_noop() -> None:
 
     # С gateway проверяем полную и частичные синхронизации
     gw = FakeGateway()
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     gw.balances = [Money(Amount(2500.0), Currency.USDT)]
-    gw.open_orders = [make_limit_order(iid)]
-    gw.positions = [make_position(iid, qty=1.0, avg_price=50000.0)]
+    gw.open_orders = [make_limit_order(symbol)]
+    gw.positions = [make_position(symbol, qty=1.0, avg_price=50000.0)]
 
     _, bus, state, tasks = _make_exec_engine(gw)
     acc_events: list[AccountSynced] = []
@@ -146,7 +146,7 @@ async def test_exec_engine_sync_commands_and_no_gw_noop() -> None:
 
 async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
     gw = FakeGateway()
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     engine, bus, state, tasks = _make_exec_engine(gw)
     acc = state.account.require()
 
@@ -166,7 +166,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
 
     # 1. PostOrder -> OrderPosted -> OrderAmended (через повторный
     # OrderPosted от Bybit и прямой OrderAmended)
-    lim = make_limit_order(iid, qty=2.0, price=50000.0)
+    lim = make_limit_order(symbol, qty=2.0, price=50000.0)
     bus.send(PostOrder(lim))
     await _drain(tasks)
     assert len(gw.posted_orders) == 1
@@ -216,7 +216,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
     assert len(amended_ev) == 2
 
     # 2. Проверка _apply_amend для StopOrder и StopLimitOrder
-    stp = make_stop_order(iid, qty=1.0, stop_price=49000.0)
+    stp = make_stop_order(symbol, qty=1.0, stop_price=49000.0)
     stp.post("brk-stp")
     acc.set_order(stp)
     bus.send(
@@ -231,7 +231,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
     assert stp.stop_price == Price(48500.0)
 
     sl = make_stop_limit_order(
-        iid, qty=1.0, stop_price=49000.0, exec_price=48900.0
+        symbol, qty=1.0, stop_price=49000.0, exec_price=48900.0
     )
     sl.post("brk-sl")
     acc.set_order(sl)
@@ -261,7 +261,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
 
     # Если OrderFilled пришёл раньше FillEvent для активного
     # ордера — удаляет его
-    mkt = make_market_order(iid, qty=1.0)
+    mkt = make_market_order(symbol, qty=1.0)
     mkt.post("brk-mkt")
     acc.set_order(mkt)
     bus.send(OrderFilled(mkt.id))
@@ -270,7 +270,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
 
     # 4. Отмена и отклонение (CancelOrder, CancelOrders, CancelAllOrders,
     # OrderCanceled, OrderRejected)
-    o1 = make_limit_order(iid, qty=1.0, price=40000.0)
+    o1 = make_limit_order(symbol, qty=1.0, price=40000.0)
     o2 = make_limit_order("BYBIT.PERPETUAL.ETHUSDT", qty=1.0, price=2000.0)
     o1.post("brk-o1")
     o2.post("brk-o2")
@@ -278,7 +278,7 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
     acc.set_order(o2)
 
     bus.send(CancelOrder(o1))
-    bus.send(CancelOrders(iid))
+    bus.send(CancelOrders(symbol))
     bus.send(CancelAllOrders())
     await _drain(tasks)
     assert len(gw.canceled_orders) == 8
@@ -296,8 +296,8 @@ async def test_exec_engine_order_lifecycle_and_amend_variants() -> None:
 
 async def test_exec_engine_post_failure_desync_and_close_positions() -> None:
     gw = FakeGateway()
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    eth_iid = make_iid("BYBIT.PERPETUAL.ETHUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    eth_symbol = make_symbol("BYBIT.PERPETUAL.ETHUSDT")
     engine, bus, state, tasks = _make_exec_engine(gw)
 
     rejected_ev: list[OrderRejected] = []
@@ -316,7 +316,7 @@ async def test_exec_engine_post_failure_desync_and_close_positions() -> None:
         raise RuntimeError("Exchange down")
 
     gw.post_order = _fail_post  # type: ignore[method-assign]
-    bad_order = make_market_order(iid)
+    bad_order = make_market_order(symbol)
     bus.send(PostOrder(bad_order))
     await _drain(tasks)
     assert bad_order.status is OrderStatus.REJECTED
@@ -329,13 +329,13 @@ async def test_exec_engine_post_failure_desync_and_close_positions() -> None:
         posted.append(cmd)
         gw.post_order = _ok_post  # type: ignore[method-assign]
         pos1 = make_position(
-            iid, dir=Direction.LONG, qty=1.0, avg_price=50000.0
+            symbol, dir=Direction.LONG, qty=1.0, avg_price=50000.0
         )
         pos1_upd = make_position(
-            iid, dir=Direction.LONG, qty=2.0, avg_price=51000.0
+            symbol, dir=Direction.LONG, qty=2.0, avg_price=51000.0
         )
         pos2 = make_position(
-            eth_iid, dir=Direction.SHORT, qty=3.0, avg_price=3000.0
+            eth_symbol, dir=Direction.SHORT, qty=3.0, avg_price=3000.0
         )
         bus.send(PositionOpened(pos1))
         bus.send(
@@ -346,16 +346,16 @@ async def test_exec_engine_post_failure_desync_and_close_positions() -> None:
         assert len(pos_opened) == 2
         assert len(pos_updated) == 1
         # Закрытие несуществующей позиции — no-op
-        bus.send(ClosePosition(make_iid("BYBIT.PERPETUAL.SOLUSDT")))
+        bus.send(ClosePosition(make_symbol("BYBIT.PERPETUAL.SOLUSDT")))
         # Закрытие одной и всех позиций
-        bus.send(ClosePosition(iid))
+        bus.send(ClosePosition(symbol))
         bus.send(CloseAllPositions())
         await _drain(tasks)
         assert len(posted) == 3
         assert posted[0].order.side is Side.SELL
         assert posted[0].order.reduce_only is True
-        bus.send(PositionClosed(iid))
-        bus.send(PositionClosed(iid))  # повторное закрытие — no-op
+        bus.send(PositionClosed(symbol))
+        bus.send(PositionClosed(symbol))  # повторное закрытие — no-op
         assert len(pos_closed) == 1
         # Неизвестный order_id запускает _handle_desync -> sync()
         gw.balances = [Money(Amount(777.0), Currency.USDT)]

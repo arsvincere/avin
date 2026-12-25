@@ -10,18 +10,18 @@ from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
 from tests._factories.account import make_position
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_fill
 
 
 def test_position_init_and_invariants() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    pos = make_position(iid, qty=2.0, avg_price=50000.0)
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    pos = make_position(symbol, qty=2.0, avg_price=50000.0)
     assert pos.amount == Amount(100000.0)
 
     with pytest.raises(ValueError, match="must be positive"):
         Position(
-            iid=iid,
+            symbol=symbol,
             dir=Direction.LONG,
             qty=Quantity(0.0),
             avg_price=Price(50000.0),
@@ -29,16 +29,16 @@ def test_position_init_and_invariants() -> None:
 
 
 def test_position_from_fill() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     buy_fill = make_fill(side=Side.BUY, price=50000.0, qty=1.5)
-    long_pos = Position.from_fill(iid, buy_fill)
-    assert long_pos.iid == iid
+    long_pos = Position.from_fill(symbol, buy_fill)
+    assert long_pos.symbol == symbol
     assert long_pos.dir is Direction.LONG
     assert long_pos.qty == Quantity(1.5)
     assert long_pos.avg_price == Price(50000.0)
 
     sell_fill = make_fill(side=Side.SELL, price=60000.0, qty=2.0)
-    short_pos = Position.from_fill(iid, sell_fill)
+    short_pos = Position.from_fill(symbol, sell_fill)
     assert short_pos.dir is Direction.SHORT
     assert short_pos.qty == Quantity(2.0)
     assert short_pos.avg_price == Price(60000.0)

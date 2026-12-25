@@ -28,7 +28,7 @@ class DownloadStep:
         downloader = DataDownloader(self._storage, gate)
         done: list[DownloadTask] = []
         for task in tasks:
-            res = await downloader.download(task.iid, task.md, task.year)
+            res = await downloader.download(task.symbol, task.md, task.year)
             if not res.is_empty:
                 done.append(task)
 
@@ -63,7 +63,7 @@ class ConvertStep:
         for task in tasks:
             res = self._converter.convert(
                 task.provider,
-                task.iid,
+                task.symbol,
                 task.source_md,
                 task.target_md,
                 task.year,

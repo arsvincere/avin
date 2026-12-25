@@ -13,7 +13,7 @@ from avin.service.data.updater import DataUpdater
 from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.market import make_bar, make_tick
 from tests._fixtures.gateway import FakeGateway
 
@@ -22,7 +22,7 @@ async def test_updater_bars_and_ticks_incremental(
     data_storage: DataStorage,
 ) -> None:
     gate = FakeGateway(provider=Provider.BYBIT)
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     updater = DataUpdater(data_storage, gate)
 
     # Несовпадение провайдера в prefix
@@ -31,7 +31,7 @@ async def test_updater_bars_and_ticks_incremental(
 
     # Неподдерживаемый провайдером тип данных пропускается
     gate.data_set = {MarketData.BAR_1H, MarketData.TICK}
-    m3_key = DataKey(Provider.BYBIT, iid, MarketData.ORDER_STATS, Year(2026))
+    m3_key = DataKey(Provider.BYBIT, symbol, MarketData.ORDER_STATS, Year(2026))
     data_storage.save_file(
         m3_key,
         DfMapper.from_bars([make_bar("2026-01-01 00:00:00")]),
@@ -45,7 +45,7 @@ async def test_updater_bars_and_ticks_incremental(
 
     old_bar = make_bar(old_bar_t, c=100.0)
     new_bar = make_bar(new_bar_t, c=105.0)
-    bar_year_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, year)
+    bar_year_key = DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, year)
     data_storage.save_file(bar_year_key, DfMapper.from_bars([old_bar]))
     gate.bars = [new_bar]
 
@@ -62,7 +62,7 @@ async def test_updater_bars_and_ticks_incremental(
     data_storage.save_file(
         DataKey(
             Provider.BYBIT,
-            iid,
+            symbol,
             MarketData.TICK,
             day_before_yesterday.year,
             day_before_yesterday,
@@ -81,7 +81,7 @@ async def test_updater_bars_and_ticks_incremental(
 
     # Проверяем, что для вчерашнего дня создался новый дневной файл тиков
     yesterday_key = DataKey(
-        Provider.BYBIT, iid, MarketData.TICK, yesterday.year, yesterday
+        Provider.BYBIT, symbol, MarketData.TICK, yesterday.year, yesterday
     )
     assert data_storage.is_exist(yesterday_key) is True
     assert DfMapper.to_ticks(data_storage.load_file(yesterday_key)) == [
@@ -97,21 +97,21 @@ async def test_updater_handles_empty_gate_responses(
     data_storage: DataStorage,
 ) -> None:
     gate = FakeGateway(provider=Provider.BYBIT)
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     updater = DataUpdater(data_storage, gate)
 
     now_hour = TimeFrame.H1.begin_frame(Time.now())
     old_bar_t = Time(now_hour.ts - 2 * HOUR)
     year = Year.from_time(old_bar_t)
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, year),
+        DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, year),
         DfMapper.from_bars([make_bar(old_bar_t)]),
     )
 
     today_begin = Day.from_time(Time.now()).begin
     d_old = Day(Time(today_begin.ts - 2 * DAY))
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.TICK, d_old.year, d_old),
+        DataKey(Provider.BYBIT, symbol, MarketData.TICK, d_old.year, d_old),
         DfMapper.from_ticks([make_tick(Time(d_old.begin.ts + HOUR))]),
     )
 

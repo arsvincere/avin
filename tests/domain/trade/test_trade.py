@@ -14,7 +14,7 @@ from avin.domain.order.fill import Fill
 from avin.domain.time.time import SECOND, Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.trade.trade import Trade, _avg_price
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_fill
 
 
@@ -37,12 +37,12 @@ def _make_timed_fill(
 
 
 def test_trade_from_fills_long() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f1 = _make_timed_fill(10, Side.BUY, 50000.0, 1.0, commission=2.0)
     f2 = _make_timed_fill(20, Side.SELL, 52000.0, 1.0, commission=3.0)
 
     trade = Trade.from_fills(
-        iid=iid,
+        symbol=symbol,
         strategy="trend",
         dir=Direction.LONG,
         fills=[f2, f1],
@@ -50,7 +50,7 @@ def test_trade_from_fills_long() -> None:
         take_profit=Price(55000.0),
     )
 
-    assert trade.iid == iid
+    assert trade.symbol == symbol
     assert trade.strategy == "trend"
     assert trade.dir is Direction.LONG
     assert trade.entry_side is Side.BUY
@@ -73,14 +73,14 @@ def test_trade_from_fills_long() -> None:
 
 
 def test_trade_from_fills_short_scaling() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f1 = _make_timed_fill(0, Side.SELL, 60000.0, 2.0, commission=1.0)
     f2 = _make_timed_fill(5, Side.BUY, 58000.0, 1.0, commission=1.0)
     f3 = _make_timed_fill(10, Side.SELL, 59000.0, 2.0, commission=1.0)
     f4 = _make_timed_fill(20, Side.BUY, 56500.0, 3.0, commission=1.0)
 
     trade = Trade.from_fills(
-        iid=iid,
+        symbol=symbol,
         strategy="retrace",
         dir=Direction.SHORT,
         fills=[f1, f2, f3, f4],
@@ -99,7 +99,7 @@ def test_trade_from_fills_short_scaling() -> None:
 
 
 def test_trade_efficiency_subsecond() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f1 = _make_timed_fill(
         0, Side.BUY, 100.0, 1.0, commission=0.0, nsec_offset=0
     )
@@ -108,7 +108,7 @@ def test_trade_efficiency_subsecond() -> None:
     )
 
     trade = Trade.from_fills(
-        iid=iid,
+        symbol=symbol,
         strategy="scalp",
         dir=Direction.LONG,
         fills=[f1, f2],
@@ -117,13 +117,13 @@ def test_trade_efficiency_subsecond() -> None:
 
 
 def test_trade_invariants() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f1 = _make_timed_fill(10, Side.BUY, 100.0, 1.0)
     f2 = _make_timed_fill(20, Side.SELL, 110.0, 1.0)
 
     with pytest.raises(ValueError, match="at least two fills"):
         Trade(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             open_time=f1.time,
@@ -143,7 +143,7 @@ def test_trade_invariants() -> None:
 
     with pytest.raises(ValueError, match="quantities cannot be zero"):
         Trade(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             open_time=f1.time,
@@ -163,7 +163,7 @@ def test_trade_invariants() -> None:
 
     with pytest.raises(ValueError, match="Peak quantity cannot exceed"):
         Trade(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             open_time=f1.time,
@@ -183,7 +183,7 @@ def test_trade_invariants() -> None:
 
     with pytest.raises(ValueError, match="Open time cannot be greater"):
         Trade(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             open_time=f2.time,
@@ -203,13 +203,13 @@ def test_trade_invariants() -> None:
 
 
 def test_trade_from_fills_validation_errors() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f_buy = _make_timed_fill(10, Side.BUY, 100.0, 1.0)
     f_sell_over = _make_timed_fill(20, Side.SELL, 110.0, 2.0)
 
     with pytest.raises(ValueError, match="cannot become negative"):
         Trade.from_fills(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             fills=[f_buy, f_sell_over],
@@ -218,7 +218,7 @@ def test_trade_from_fills_validation_errors() -> None:
     f_buy_2 = _make_timed_fill(20, Side.BUY, 110.0, 1.0)
     with pytest.raises(ValueError, match="not closed"):
         Trade.from_fills(
-            iid=iid,
+            symbol=symbol,
             strategy="s",
             dir=Direction.LONG,
             fills=[f_buy, f_buy_2],
@@ -229,11 +229,11 @@ def test_trade_from_fills_validation_errors() -> None:
 
 
 def test_trade_msgspec_roundtrip() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     f1 = _make_timed_fill(10, Side.BUY, 100.0, 1.0)
     f2 = _make_timed_fill(20, Side.SELL, 110.0, 1.0)
     trade = Trade.from_fills(
-        iid=iid,
+        symbol=symbol,
         strategy="trend",
         dir=Direction.LONG,
         fills=[f1, f2],

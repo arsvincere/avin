@@ -4,10 +4,19 @@
 
 import enum
 
+from avin.domain.data.provider import Provider
+
 
 class Venue(enum.StrEnum):
     BYBIT = "Bybit"
     TBANK = "T-Bank"
+
+    def provider(self) -> Provider:
+        match self:
+            case Venue.BYBIT:
+                return Provider.BYBIT
+            case Venue.TBANK:
+                return Provider.TBANK
 
     def key(self) -> str:
         return self.name.lower()

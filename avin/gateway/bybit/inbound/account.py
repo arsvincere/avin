@@ -53,7 +53,7 @@ from avin.core.id import Id
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.order.order import AnyOrder
 
 

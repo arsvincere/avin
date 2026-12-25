@@ -50,11 +50,11 @@ Raw JSON example (REST):
 import msgspec
 
 from avin.domain.chart.bar import Bar
+from avin.domain.data.provider import Provider
 from avin.domain.event.dto import BarDto
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
-from avin.domain.market.venue import Venue
 from avin.domain.time.time import MILLI, Time
 from avin.gateway.bybit.inbound._mapper import InMapper
 
@@ -110,7 +110,7 @@ class BybitWsBarMsg(msgspec.Struct, frozen=True):
         if len(parts) != 3 or parts[0] != "kline":
             raise ValueError(f"Unexpected Bybit kline topic: {self.topic}")
 
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(raw_category),
             Ticker(parts[2]),
@@ -119,8 +119,8 @@ class BybitWsBarMsg(msgspec.Struct, frozen=True):
 
         return [
             BarDto(
-                venue=Venue.BYBIT,
-                iid=iid,
+                provider=Provider.BYBIT,
+                symbol=symbol,
                 tf=tf,
                 bar=item.to_bar(),
             )

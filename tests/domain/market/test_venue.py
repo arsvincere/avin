@@ -3,7 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import pytest
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 
 
 def test_venue_members_str_and_key() -> None:

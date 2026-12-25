@@ -11,7 +11,7 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 
 
@@ -49,12 +49,12 @@ class InstrumentIdType(click.ParamType):
         value: object,
         param: click.Parameter | None,
         ctx: click.Context | None,
-    ) -> InstrumentId:
-        if isinstance(value, InstrumentId):
+    ) -> Symbol:
+        if isinstance(value, Symbol):
             return value
 
         try:
-            return InstrumentId.parse(str(value))
+            return Symbol.parse(str(value))
         except (TypeError, ValueError) as exc:
             self.fail(str(exc), param, ctx)
 

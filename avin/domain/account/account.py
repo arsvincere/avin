@@ -8,12 +8,12 @@ import msgspec
 
 from avin.core.id import Id
 from avin.domain.account.position import Position
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
 from avin.domain.order.order import AnyOrder
+from avin.domain.order.venue import Venue
 
 
 class Account(msgspec.Struct, frozen=True):
@@ -76,8 +76,8 @@ class Account(msgspec.Struct, frozen=True):
 
         return None
 
-    def orders_for(self, iid: InstrumentId) -> tuple[AnyOrder, ...]:
-        return tuple(o for o in self.orders if o.iid == iid)
+    def orders_for(self, symbol: Symbol) -> tuple[AnyOrder, ...]:
+        return tuple(o for o in self.orders if o.symbol == symbol)
 
     def set_order(self, order: AnyOrder) -> Account:
         self._validate_order(order)
@@ -100,9 +100,9 @@ class Account(msgspec.Struct, frozen=True):
 
         return msgspec.structs.replace(self, orders=tuple(by_id.values()))
 
-    def position(self, iid: InstrumentId) -> Position | None:
+    def position(self, symbol: Symbol) -> Position | None:
         for item in self.positions:
-            if item.iid == iid:
+            if item.symbol == symbol:
                 return item
 
         return None
@@ -110,23 +110,26 @@ class Account(msgspec.Struct, frozen=True):
     def set_position(self, pos: Position) -> Account:
         self._validate_position(pos)
 
-        updated = [p for p in self.positions if p.iid != pos.iid]
+        updated = [p for p in self.positions if p.symbol != pos.symbol]
         updated.append(pos)
 
         return msgspec.structs.replace(self, positions=tuple(updated))
 
-    def remove_position(self, iid: InstrumentId) -> Account:
-        updated = tuple(p for p in self.positions if p.iid != iid)
+    def remove_position(self, symbol: Symbol) -> Account:
+        updated = tuple(p for p in self.positions if p.symbol != symbol)
 
         return msgspec.structs.replace(self, positions=updated)
 
     def with_positions(self, positions: Sequence[Position]) -> Account:
-        by_iid: dict[InstrumentId, Position] = {}
+        by_symbol: dict[Symbol, Position] = {}
         for item in positions:
             self._validate_position(item)
-            by_iid[item.iid] = item
+            by_symbol[item.symbol] = item
 
-        return msgspec.structs.replace(self, positions=tuple(by_iid.values()))
+        return msgspec.structs.replace(
+            self,
+            positions=tuple(by_symbol.values()),
+        )
 
     def _validate_order(self, order: AnyOrder) -> None:
         if order.venue is not self.venue:
@@ -144,13 +147,13 @@ class Account(msgspec.Struct, frozen=True):
     def _validate_position(self, pos: Position) -> None:
         if pos.venue is not self.venue:
             raise ValueError(
-                f"Position {pos.iid} venue {pos.venue} "
+                f"Position {pos.symbol} venue {pos.venue} "
                 f"does not match account venue {self.venue}"
             )
 
         if pos.account_id != self.id:
             raise ValueError(
-                f"Position {pos.iid} account id {pos.account_id} "
+                f"Position {pos.symbol} account id {pos.account_id} "
                 f"does not match account id {self.id}"
             )
 

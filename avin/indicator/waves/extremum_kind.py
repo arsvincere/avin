@@ -15,5 +15,5 @@ class ExtremumKind(IntEnum):
         return "Max" if self is ExtremumKind.MAX else "Min"
 
     @property
-    def symbol(self) -> str:
+    def glyph(self) -> str:
         return "" if self is ExtremumKind.MAX else ""

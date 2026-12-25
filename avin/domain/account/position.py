@@ -5,19 +5,19 @@
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.direction import Direction
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
+from avin.domain.order.venue import Venue
 
 
 class Position(msgspec.Struct, frozen=True):
     venue: Venue
     account_id: Id
-    iid: InstrumentId
+    symbol: Symbol
     dir: Direction
     qty: Quantity
     avg_price: Price
@@ -54,9 +54,10 @@ class Position(msgspec.Struct, frozen=True):
                 f"position account id {self.account_id}"
             )
 
-        if fill.iid != self.iid:
+        if fill.symbol != self.symbol:
             raise ValueError(
-                f"Fill iid {fill.iid} does not match position iid {self.iid}"
+                f"Fill symbol {fill.symbol} does not match "
+                f"position symbol {self.symbol}"
             )
 
         if fill.side is self.dir.entry_side:
@@ -86,7 +87,7 @@ class Position(msgspec.Struct, frozen=True):
         return cls(
             venue=fill.venue,
             account_id=fill.account_id,
-            iid=fill.iid,
+            symbol=fill.symbol,
             dir=Direction.from_side(fill.side),
             qty=fill.qty,
             avg_price=fill.price,

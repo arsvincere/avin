@@ -15,9 +15,9 @@ from avin.domain.time.year import Year
 from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
-_IID = make_iid("MOEX.SHARE.SBER")
+_SYMBOL = make_symbol("MOEX.SHARE.SBER")
 
 
 def _sample_bar_df(timestamps: list[int]) -> pl.DataFrame:
@@ -53,7 +53,7 @@ def _sample_tick_df(timestamps: list[int]) -> pl.DataFrame:
 
 def test_save_load_and_is_exist(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2025))
     t1 = Time.from_str("2025-01-10 10:00:00")
     t2 = Time.from_str("2025-01-10 10:01:00")
     df = _sample_bar_df([t1.ts, t2.ts])
@@ -70,8 +70,8 @@ def test_save_load_and_is_exist(tmp_path: Path) -> None:
 
 def test_save_and_load_validation_errors(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    dir_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
-    file_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    dir_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
+    file_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2025))
 
     with pytest.raises(ValueError, match="Expected file key"):
         storage.save_file(dir_key, _sample_bar_df([1_000_000_000]))
@@ -89,8 +89,8 @@ def test_save_and_load_validation_errors(tmp_path: Path) -> None:
 
 def test_available_years_days_and_last_time(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    bar_md = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
-    tick_md = DataKey(Provider.TBANK, _IID, MarketData.TICK)
+    bar_md = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
+    tick_md = DataKey(Provider.TBANK, _SYMBOL, MarketData.TICK)
 
     assert storage.available_years(bar_md) == []
     assert storage.available_years(tick_md) == []
@@ -133,7 +133,7 @@ def test_available_years_days_and_last_time(tmp_path: Path) -> None:
 
     # Ошибки типов ключей
     with pytest.raises(ValueError, match="Expected market data directory"):
-        storage.available_years(DataKey(Provider.TBANK, _IID))
+        storage.available_years(DataKey(Provider.TBANK, _SYMBOL))
 
     with pytest.raises(ValueError, match="Expected TICK market data key"):
         storage.available_days(bar_md)
@@ -142,12 +142,12 @@ def test_available_years_days_and_last_time(tmp_path: Path) -> None:
         storage.available_days(tick_md + d1)
 
     with pytest.raises(ValueError, match="Cannot resolve last file"):
-        storage.last_time(DataKey(Provider.TBANK, _IID))
+        storage.last_time(DataKey(Provider.TBANK, _SYMBOL))
 
 
 def test_last_time_corrupted_empty_parquet_raises(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    dir_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
+    dir_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
     file_key = dir_key + Year(2025)
 
     path = tmp_path / file_key.path()
@@ -160,11 +160,11 @@ def test_last_time_corrupted_empty_parquet_raises(tmp_path: Path) -> None:
 
 def test_delete_file_dir_and_root_prunes_empty_dirs(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    k2024 = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2024))
-    k2025 = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    k2024 = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2024))
+    k2025 = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2025))
     k_bybit = DataKey(
         Provider.BYBIT,
-        make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         MarketData.BAR_1H,
         Year(2025),
     )
@@ -176,7 +176,7 @@ def test_delete_file_dir_and_root_prunes_empty_dirs(tmp_path: Path) -> None:
 
     # Удаление несуществующего ключа — безопасный no-op
     storage.delete(
-        DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2020))
+        DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2020))
     )
 
     storage.delete(k2024)
@@ -192,8 +192,8 @@ def test_keys_and_size(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
     assert storage.keys() == []
 
-    k2024 = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2024))
-    k2025 = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M, Year(2025))
+    k2024 = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2024))
+    k2025 = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M, Year(2025))
     ts = Time.from_str("2025-01-10 10:00:00").ts
     storage.save_file(k2024, _sample_bar_df([ts]))
     storage.save_file(k2025, _sample_bar_df([ts]))
@@ -215,7 +215,7 @@ def test_keys_and_size(tmp_path: Path) -> None:
 
 def test_load_range_bars_and_ticks(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    md_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
+    md_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
     k2024 = md_key + Year(2024)
     k2025 = md_key + Year(2025)
 
@@ -262,7 +262,7 @@ def test_load_range_bars_and_ticks(tmp_path: Path) -> None:
     )
 
     # Ticks load_range
-    tick_md = DataKey(Provider.TBANK, _IID, MarketData.TICK)
+    tick_md = DataKey(Provider.TBANK, _SYMBOL, MarketData.TICK)
     d1 = Day.from_key("2025-01-10")
     d2 = Day.from_key("2025-01-11")
     tk1 = Time.from_str("2025-01-10 23:00:00")
@@ -290,7 +290,7 @@ def test_load_range_bars_and_ticks(tmp_path: Path) -> None:
 
 def test_load_last_rows_and_load_last_days(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    md_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
+    md_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
     k2024 = md_key + Year(2024)
     k2025 = md_key + Year(2025)
     with pytest.raises(ValueError, match="Expected market data directory"):
@@ -327,7 +327,7 @@ def test_load_last_rows_and_load_last_days(tmp_path: Path) -> None:
 
 def test_load_last_rows_skips_empty_parquet(tmp_path: Path) -> None:
     storage = DataStorage(tmp_path)
-    md_key = DataKey(Provider.TBANK, _IID, MarketData.BAR_1M)
+    md_key = DataKey(Provider.TBANK, _SYMBOL, MarketData.BAR_1M)
     k2025 = md_key + Year(2025)
     path = tmp_path / k2025.path()
     path.parent.mkdir(parents=True, exist_ok=True)

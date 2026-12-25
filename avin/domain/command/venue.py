@@ -7,14 +7,15 @@ import msgspec
 from avin.core.id import Id
 from avin.domain.account.account import Account
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.domain.market.venue import Venue
 from avin.domain.order.limit import LimitOrder
 from avin.domain.order.order import AnyOrder
 from avin.domain.order.order_status import OrderStatus
 from avin.domain.order.stop import StopOrder
 from avin.domain.order.stop_limit import StopLimitOrder
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 
 
@@ -57,7 +58,7 @@ type AccountCommand = SyncAccounts | SyncBalances | SyncOrders | SyncPositions
 class ClosePosition(msgspec.Struct, frozen=True):
     venue: Venue
     account_id: Id
-    iid: InstrumentId
+    symbol: Symbol
 
 
 class CloseAllPositions(msgspec.Struct, frozen=True):
@@ -117,7 +118,7 @@ class CancelOrder(msgspec.Struct, frozen=True):
 class CancelOrders(msgspec.Struct, frozen=True):
     venue: Venue
     account_id: Id
-    iid: InstrumentId
+    symbol: Symbol
 
 
 class CancelAllOrders(msgspec.Struct, frozen=True):
@@ -132,35 +133,30 @@ type OrderCommand = (
 
 # ── Subscription ────────────────────────────────────────────────────────────
 class SubBars(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
 
-    def key(self) -> tuple[Venue, InstrumentId, TimeFrame]:
-        return (self.venue, self.iid, self.tf)
+    def key(self) -> tuple[InstrumentId, TimeFrame]:
+        return (self.iid, self.tf)
 
 
 class UnsubBars(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
 
-    def key(self) -> tuple[Venue, InstrumentId, TimeFrame]:
-        return (self.venue, self.iid, self.tf)
+    def key(self) -> tuple[InstrumentId, TimeFrame]:
+        return (self.iid, self.tf)
 
 
 class SubTicks(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
 
 
 class UnsubTicks(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
 
 
 class SubBook(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
     depth: int
 
@@ -170,7 +166,6 @@ class SubBook(msgspec.Struct, frozen=True):
 
 
 class UnsubBook(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
 
 

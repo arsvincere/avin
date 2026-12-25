@@ -7,11 +7,11 @@ import msgspec
 from avin.core.id import Id
 from avin.domain.account.account import Account
 from avin.domain.account.position import Position
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
+from avin.domain.order.venue import Venue
 
 
 # ── Venue ───────────────────────────────────────────────────────────────────
@@ -37,21 +37,15 @@ class AccountsSynced(msgspec.Struct, frozen=True):
 
 
 class BalancesSynced(msgspec.Struct, frozen=True):
-    venue: Venue
-    account_id: Id
-    balances: tuple[Money, ...]
+    account: Account
 
 
 class OrdersSynced(msgspec.Struct, frozen=True):
-    venue: Venue
-    account_id: Id
-    orders: tuple[AnyOrder, ...]
+    account: Account
 
 
 class PositionsSynced(msgspec.Struct, frozen=True):
-    venue: Venue
-    account_id: Id
-    positions: tuple[Position, ...]
+    account: Account
 
 
 type AccountEvent = (
@@ -71,7 +65,7 @@ class PositionUpdated(msgspec.Struct, frozen=True):
 class PositionClosed(msgspec.Struct, frozen=True):
     venue: Venue
     account_id: Id
-    iid: InstrumentId
+    symbol: Symbol
 
 
 type PositionEvent = PositionOpened | PositionUpdated | PositionClosed

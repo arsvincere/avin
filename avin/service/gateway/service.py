@@ -4,7 +4,7 @@
 
 from avin.domain.data.provider import Provider
 from avin.domain.event.protocol import EventSink
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.facade import BybitGateway
 from avin.gateway.protocol import (
     ExecGate,
@@ -20,6 +20,20 @@ class GatewayService:
         self._wsp = wsp
 
     def history_gate(self, provider: Provider) -> HistoryGate:
+        return self._create_by_provider(provider, sink=None)
+
+    def stream_gate(self, provider: Provider, sink: EventSink) -> StreamGate:
+        return self._create_by_provider(provider, sink)
+
+    def exec_gate(self, venue: Venue, sink: EventSink) -> ExecGate:
+        return self._create_by_venue(venue, sink)
+
+    def gateway(self, venue: Venue, sink: EventSink) -> Gateway:
+        return self._create_by_venue(venue, sink)
+
+    def _create_by_provider(
+        self, provider: Provider, sink: EventSink | None
+    ) -> Gateway:
         match provider:
             case Provider.BYBIT:
                 return BybitGateway(
@@ -34,16 +48,7 @@ class GatewayService:
                     "MOEXALGO gateway is not implemented"
                 )
 
-    def stream_gate(self, venue: Venue, sink: EventSink) -> StreamGate:
-        return self._create_venue_gateway(venue, sink)
-
-    def exec_gate(self, venue: Venue, sink: EventSink) -> ExecGate:
-        return self._create_venue_gateway(venue, sink)
-
-    def gateway(self, venue: Venue, sink: EventSink) -> Gateway:
-        return self._create_venue_gateway(venue, sink)
-
-    def _create_venue_gateway(self, venue: Venue, sink: EventSink) -> Gateway:
+    def _create_by_venue(self, venue: Venue, sink: EventSink) -> Gateway:
         match venue:
             case Venue.BYBIT:
                 return BybitGateway(

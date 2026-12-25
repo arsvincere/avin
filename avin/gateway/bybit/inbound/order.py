@@ -46,11 +46,11 @@ import msgspec
 from avin.core.id import Id
 from avin.domain.event.dto import OrderDto
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.inbound._mapper import InMapper
 
 log = logging.getLogger(__name__)
@@ -107,7 +107,7 @@ class BybitOrderItem(msgspec.Struct, frozen=True):
         raw_category: str | None = None,
     ) -> OrderDto:
         cat = raw_category if raw_category is not None else self.category
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(cat),
             Ticker(self.symbol),
@@ -127,7 +127,7 @@ class BybitOrderItem(msgspec.Struct, frozen=True):
             id=Id.from_str(self.order_link_id),
             venue=Venue.BYBIT,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             kind=kind,
             status=status,
             side=Side.BUY if self.side == "Buy" else Side.SELL,

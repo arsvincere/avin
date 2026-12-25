@@ -6,8 +6,8 @@ from avin.domain.chart.bar import Bar
 from avin.domain.data.market_data import MarketData
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.category import Category
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.time import DAY, Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
@@ -27,7 +27,7 @@ class BybitData:
         return _AVAILABLE_DATA
 
     async def available_range(
-        self, iid: InstrumentId, md: MarketData
+        self, symbol: Symbol, md: MarketData
     ) -> TimeRange | None:
         # TODO: это станет синхронным методом def available_range
         # когда появится внутренний кеш
@@ -35,7 +35,7 @@ class BybitData:
         if md not in _AVAILABLE_DATA:
             raise ValueError(f"Unsupported Bybit market data: {md}")
 
-        begin = await self._first_available_time(iid)
+        begin = await self._first_available_time(symbol)
         now = Time.now()
         if md.is_bar:
             end = md.to_tf().begin_frame(now)
@@ -51,15 +51,15 @@ class BybitData:
 
     async def fetch_bars(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]:
         if time_range.is_empty:
             return []
 
-        category = OutMapper.category(iid.category)
-        symbol = str(iid.ticker)
+        category = OutMapper.category(symbol.category)
+        ticker = str(symbol.ticker)
         interval = OutMapper.timeframe(tf)
         start_ms = OutMapper.time(time_range.begin)
         end_ms = OutMapper.time(time_range.end) - 1
@@ -73,7 +73,7 @@ class BybitData:
         while current_end >= start_ms:
             resp = await self._http.fetch_bars(
                 category=category,
-                symbol=symbol,
+                ticker=ticker,
                 interval=interval,
                 start=start_ms,
                 end=current_end,
@@ -92,7 +92,7 @@ class BybitData:
         return BybitHttpBarResponse.from_list(raw_bars)
 
     async def fetch_ticks(
-        self, iid: InstrumentId, time_range: TimeRange
+        self, symbol: Symbol, time_range: TimeRange
     ) -> list[Tick]:
         if time_range.is_empty:
             return []
@@ -101,10 +101,10 @@ class BybitData:
         day_begin = TimeFrame.DAY.begin_frame(time_range.begin)
 
         while day_begin < time_range.end:
-            url = _ticks_day_url(iid, day_begin)
+            url = _ticks_day_url(symbol, day_begin)
             raw_csv = await self._http.fetch_ticks_csv(url)
             if raw_csv is not None:
-                day_ticks = _parse_day_ticks(iid.category, raw_csv)
+                day_ticks = _parse_day_ticks(symbol.category, raw_csv)
                 for tick in day_ticks:
                     if tick.time in time_range:
                         ticks.append(tick)
@@ -113,45 +113,45 @@ class BybitData:
 
         return ticks
 
-    async def _first_available_time(self, iid: InstrumentId) -> Time:
+    async def _first_available_time(self, symbol: Symbol) -> Time:
         # TODO: это станет синхронным методом
         # когда появится внутренний кеш
 
-        info = await self._fetch_info(iid)
-        if info is not None and iid.category is Category.PERPETUAL:
+        info = await self._fetch_info(symbol)
+        if info is not None and symbol.category is Category.PERPETUAL:
             launch_ms = info.raw_info.get("launchTime")
             if launch_ms is not None and int(launch_ms) > 0:
                 return InMapper.time(launch_ms)
 
-        if iid.category is Category.PERPETUAL:
+        if symbol.category is Category.PERPETUAL:
             return _BYBIT_LAUNCH_TIME
 
         return _BYBIT_SPOT_LAUNCH_TIME
 
-    async def _fetch_info(self, iid: InstrumentId) -> InstrumentInfo | None:
+    async def _fetch_info(self, symbol: Symbol) -> InstrumentInfo | None:
         # TODO: это выпилится когда появится внутренний кеш InstruemtnsService
 
-        bybit_cat = OutMapper.category(iid.category)
+        bybit_cat = OutMapper.category(symbol.category)
         resp = await self._http.fetch_instruments(
             category=bybit_cat,
-            symbol=str(iid.ticker),
+            ticker=str(symbol.ticker),
         )
         items = resp.to_instruments()
 
         return items[0] if items else None
 
 
-def _ticks_day_url(iid: InstrumentId, day: Time) -> str:
-    symbol = str(iid.ticker)
+def _ticks_day_url(symbol: Symbol, day: Time) -> str:
+    ticker = str(symbol.ticker)
     date_str = day.dt().strftime("%Y-%m-%d")
 
-    match iid.category:
+    match symbol.category:
         case Category.PERPETUAL:
-            return f"{_TICKS_URL}/trading/{symbol}/{symbol}{date_str}.csv.gz"
+            return f"{_TICKS_URL}/trading/{ticker}/{ticker}{date_str}.csv.gz"
         case Category.SPOT:
-            return f"{_TICKS_URL}/spot/{symbol}/{symbol}_{date_str}.csv.gz"
+            return f"{_TICKS_URL}/spot/{ticker}/{ticker}_{date_str}.csv.gz"
         case _:
-            raise ValueError(f"Unsupported Bybit category: {iid.category}")
+            raise ValueError(f"Unsupported Bybit category: {symbol.category}")
 
 
 def _parse_day_ticks(category: Category, raw_csv: str) -> list[Tick]:

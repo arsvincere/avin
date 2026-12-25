@@ -6,43 +6,43 @@ import msgspec
 
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
 
 
 class DownloadTask(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     md: MarketData
     year: Year
 
     @property
     def key(self) -> DataKey:
-        return DataKey(self.provider, self.iid, self.md, self.year)
+        return DataKey(self.provider, self.symbol, self.md, self.year)
 
 
 class UpdateTask(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     md: MarketData
 
     @property
     def md_key(self) -> DataKey:
-        return DataKey(self.provider, self.iid, self.md)
+        return DataKey(self.provider, self.symbol, self.md)
 
 
 class ConvertTask(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     source_md: MarketData
     target_md: MarketData
     year: Year
 
     @property
     def source_key(self) -> DataKey:
-        return DataKey(self.provider, self.iid, self.source_md, self.year)
+        return DataKey(self.provider, self.symbol, self.source_md, self.year)
 
     @property
     def target_key(self) -> DataKey:
-        return DataKey(self.provider, self.iid, self.target_md, self.year)
+        return DataKey(self.provider, self.symbol, self.target_md, self.year)

@@ -15,7 +15,7 @@ from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.data.tick_pack import TickPack
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 from avin.storage.data_key import DataKey
 
@@ -50,25 +50,25 @@ class DataInfoResult(msgspec.Struct, frozen=True):
             return "No market data found."
 
         grouped: dict[
-            tuple[Provider, InstrumentId, MarketData],
+            tuple[Provider, Symbol, MarketData],
             list[tuple[Year, int]],
         ] = {}
         for key, size in self.items:
-            provider, iid, md = key.as_provider_iid_md()
+            provider, symbol, md = key.as_provider_symbol_md()
             assert key.year is not None
-            group_key = (provider, iid, md)
+            group_key = (provider, symbol, md)
             grouped.setdefault(group_key, []).append((key.year, size))
 
         headers = ("Provider", "Instrument", "Data", "Years", "Size")
         aligns: tuple[Align, ...] = ("left", "left", "left", "left", "right")
         rows: list[tuple[str, str, str, str, str]] = []
-        for (provider, iid, md), entries in grouped.items():
+        for (provider, symbol, md), entries in grouped.items():
             years = [y.value for y, _ in entries]
             group_size = sum(s for _, s in entries)
             rows.append(
                 (
                     str(provider),
-                    str(iid),
+                    str(symbol),
                     str(md),
                     format_years(years),
                     format_file_size(group_size),
@@ -91,7 +91,7 @@ class DataInfoResult(msgspec.Struct, frozen=True):
 
 class DataDownloadResult(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     md: MarketData
     packs: tuple[DataPack, ...]
 
@@ -105,9 +105,7 @@ class DataDownloadResult(msgspec.Struct, frozen=True):
 
     def report(self) -> str:
         if self.is_empty:
-            return (
-                f"No {self.md} data found for {self.iid} ({self.provider})."
-            )
+            return f"No {self.md} data found for {self.symbol} ({self.provider})."
 
         period_col = "Day" if self.md is MarketData.TICK else "Year"
         count_col = "Ticks" if self.md is MarketData.TICK else "Bars"
@@ -135,7 +133,7 @@ class DataDownloadResult(msgspec.Struct, frozen=True):
 
 class DataConvertResult(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     source: MarketData
     target: MarketData
     items: tuple[tuple[Year, int], ...]
@@ -157,7 +155,7 @@ class DataConvertResult(msgspec.Struct, frozen=True):
         if self.is_empty:
             return (
                 f"No {self.source} data found to convert for "
-                f"{self.iid} ({self.provider})."
+                f"{self.symbol} ({self.provider})."
             )
 
         headers = ("Year", "Source", "Target", "Bars")
@@ -183,7 +181,7 @@ class DataConvertResult(msgspec.Struct, frozen=True):
 
 class DataUpdateItem(msgspec.Struct, frozen=True):
     provider: Provider
-    iid: InstrumentId
+    symbol: Symbol
     md: MarketData
     period: str
     count: int
@@ -198,7 +196,7 @@ class DataUpdateResult(msgspec.Struct, frozen=True):
 
     @property
     def instruments_count(self) -> int:
-        return len({(item.provider, item.iid) for item in self.items})
+        return len({(item.provider, item.symbol) for item in self.items})
 
     @property
     def total(self) -> int:
@@ -213,7 +211,7 @@ class DataUpdateResult(msgspec.Struct, frozen=True):
         rows = [
             (
                 str(item.provider),
-                str(item.iid),
+                str(item.symbol),
                 str(item.md),
                 item.period,
                 format_int(item.count),
@@ -261,25 +259,25 @@ class DataPruneResult(msgspec.Struct, frozen=True):
             return "Nothing to prune."
 
         grouped: dict[
-            tuple[Provider, InstrumentId, MarketData],
+            tuple[Provider, Symbol, MarketData],
             list[tuple[Year, int]],
         ] = {}
         for key, size in self.removed:
-            provider, iid, md = key.as_provider_iid_md()
+            provider, symbol, md = key.as_provider_symbol_md()
             assert key.year is not None
-            group_key = (provider, iid, md)
+            group_key = (provider, symbol, md)
             grouped.setdefault(group_key, []).append((key.year, size))
 
         headers = ("Provider", "Instrument", "Data", "Years", "Size")
         aligns: tuple[Align, ...] = ("left", "left", "left", "left", "right")
         rows: list[tuple[str, str, str, str, str]] = []
-        for (provider, iid, md), entries in grouped.items():
+        for (provider, symbol, md), entries in grouped.items():
             years = [y.value for y, _ in entries]
             group_size = sum(s for _, s in entries)
             rows.append(
                 (
                     str(provider),
-                    str(iid),
+                    str(symbol),
                     str(md),
                     format_years(years),
                     format_file_size(group_size),

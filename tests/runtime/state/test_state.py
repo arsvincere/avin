@@ -16,14 +16,14 @@ def test_state_protects_assets_with_active_position_or_order() -> None:
     xrp = Perpetual(make_perp_info("XRPUSDT"))
 
     acc = make_account("Main")
-    acc.set_position(make_position(btc.iid))
-    acc.set_order(make_market_order(eth.iid))
+    acc.set_position(make_position(btc.symbol))
+    acc.set_order(make_market_order(eth.symbol))
 
     evicted: list[str] = []
     state = State(
         max_assets=3,
         account=acc,
-        on_asset_evict=lambda iid, _: evicted.append(str(iid)),
+        on_asset_evict=lambda symbol, _: evicted.append(str(symbol)),
     )
 
     state.asset.put(btc)
@@ -33,10 +33,10 @@ def test_state_protects_assets_with_active_position_or_order() -> None:
     # При добавлении XRP старейшие BTC (позиция) и ETH (ордер)
     # защищены -> вытеснится SOL
     state.asset.put(xrp)
-    assert evicted == [str(sol.iid)]
-    assert btc.iid in state.asset
-    assert eth.iid in state.asset
-    assert xrp.iid in state.asset
+    assert evicted == [str(sol.symbol)]
+    assert btc.symbol in state.asset
+    assert eth.symbol in state.asset
+    assert xrp.symbol in state.asset
 
     state.clear()
     assert len(state.asset) == 0

@@ -96,17 +96,19 @@ class InstrumentPack:
     @classmethod
     def from_instruments(
         cls,
-        provider: Provider,
         instruments: Iterable[InstrumentInfo],
     ) -> list[InstrumentPack]:
-        grouped: dict[tuple[Exchange, Category], list[InstrumentInfo]] = (
-            defaultdict(list)
-        )
+        grouped: dict[
+            tuple[Provider, Exchange, Category],
+            list[InstrumentInfo],
+        ] = defaultdict(list)
 
         for info in instruments:
-            grouped[(info.exchange, info.category)].append(info)
+            grouped[(info.provider, info.exchange, info.category)].append(
+                info
+            )
 
         return [
             cls(provider, exchange, category, items)
-            for (exchange, category), items in grouped.items()
+            for (provider, exchange, category), items in grouped.items()
         ]

@@ -7,21 +7,21 @@ from typing import Self
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
 from avin.domain.order.fill import Fill
 from avin.domain.order.order_status import OrderStatus
+from avin.domain.order.venue import Venue
 
 
 class BaseOrder(msgspec.Struct, frozen=True):
     venue: Venue
     account_id: Id
     id: Id
-    iid: InstrumentId
+    symbol: Symbol
     side: Side
     qty: Quantity
     reduce_only: bool

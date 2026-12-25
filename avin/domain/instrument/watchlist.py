@@ -4,8 +4,8 @@
 
 from collections.abc import Iterator
 
+from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.venue import Venue
 
 
 class Watchlist:
@@ -64,14 +64,14 @@ class Watchlist:
         self._iids.clear()
 
     @classmethod
-    def default(cls, venue: Venue) -> Watchlist:
-        match venue:
-            case Venue.BYBIT:
-                btc = InstrumentId.parse("bybit.perpetual.btcusdt")
-                eth = InstrumentId.parse("bybit.perpetual.ethusdt")
-                sol = InstrumentId.parse("bybit.perpetual.solusdt")
-                xrp = InstrumentId.parse("bybit.perpetual.xrpusdt")
+    def default(cls, provider: Provider) -> Watchlist:
+        match provider:
+            case Provider.BYBIT:
+                btc = InstrumentId.parse("bybit:bybit.perpetual.btcusdt")
+                eth = InstrumentId.parse("bybit:bybit.perpetual.ethusdt")
+                sol = InstrumentId.parse("bybit:bybit.perpetual.solusdt")
+                xrp = InstrumentId.parse("bybit:bybit.perpetual.xrpusdt")
                 return cls("default", [btc, eth, sol, xrp])
 
             case other:
-                raise NotImplementedError(f"Unknown venue: {other}")
+                raise NotImplementedError(f"Unknown provider: {other}")

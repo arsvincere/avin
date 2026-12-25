@@ -14,12 +14,12 @@ from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
 from avin.domain.market.price import Price
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.bak.bak.gate.exec import BybitExec
 from avin.gateway.bybit.bak.bak.transport.http import BybitHttp
 from avin.gateway.bybit.bak.bak.transport.ws import BybitWs
 from avin.gateway.bybit.bak.error import BybitHttpError
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.order import make_limit_order, make_market_order
 from tests._fixtures.gateway import FakeEventSink
 
@@ -205,7 +205,7 @@ async def test_fetch_balances_open_orders_and_positions() -> None:
     assert len(orders) == 1
     positions = await gate.fetch_positions()
     assert len(positions) == 1
-    assert positions[0].iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert positions[0].symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
 
 
 def test_on_message_routes_private_topics_to_sink() -> None:
@@ -277,5 +277,5 @@ def test_on_message_routes_private_topics_to_sink() -> None:
     assert sink.events[0] == OrderFilled(order_id=oid)
     assert isinstance(sink.events[1], FillEvent)
     assert sink.events[2] == PositionClosed(
-        iid=make_iid("BYBIT.PERPETUAL.BTCUSDT")
+        symbol=make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     )

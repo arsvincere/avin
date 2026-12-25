@@ -8,10 +8,10 @@ import pytest
 from avin.domain.data.data_kind import DataKind
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.storage.analytics_key import AnalyticsKey
 
-_IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
+_SYMBOL = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
 
 
 @pytest.mark.parametrize(
@@ -23,18 +23,18 @@ _IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
             False,
         ),
         (
-            AnalyticsKey(Provider.BYBIT, _IID),
+            AnalyticsKey(Provider.BYBIT, _SYMBOL),
             Path("bybit/bybit/perpetual/btcusdt"),
             False,
         ),
         (
-            AnalyticsKey(Provider.BYBIT, _IID, MarketData.BAR_1H),
+            AnalyticsKey(Provider.BYBIT, _SYMBOL, MarketData.BAR_1H),
             Path("bybit/bybit/perpetual/btcusdt/bar_1h"),
             False,
         ),
         (
             AnalyticsKey(
-                Provider.BYBIT, _IID, MarketData.BAR_1H, "bar.range"
+                Provider.BYBIT, _SYMBOL, MarketData.BAR_1H, "bar.range"
             ),
             Path("bybit/bybit/perpetual/btcusdt/bar_1h/bar/range"),
             False,
@@ -42,7 +42,7 @@ _IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
         (
             AnalyticsKey(
                 Provider.BYBIT,
-                _IID,
+                _SYMBOL,
                 MarketData.BAR_1H,
                 "bar.range.dist",
                 DataKind.BIN,
@@ -66,16 +66,16 @@ def test_analytics_key_paths_and_flags(
     [
         (
             {"provider": Provider.BYBIT, "md": MarketData.BAR_1H},
-            "without 'iid'",
+            "without 'symbol'",
         ),
         (
-            {"provider": Provider.BYBIT, "iid": _IID, "name": "bar.summary"},
+            {"provider": Provider.BYBIT, "symbol": _SYMBOL, "name": "bar.summary"},
             "without 'md'",
         ),
         (
             {
                 "provider": Provider.BYBIT,
-                "iid": _IID,
+                "symbol": _SYMBOL,
                 "md": MarketData.BAR_1H,
                 "kind": DataKind.JSON,
             },
@@ -84,7 +84,7 @@ def test_analytics_key_paths_and_flags(
         (
             {
                 "provider": Provider.BYBIT,
-                "iid": _IID,
+                "symbol": _SYMBOL,
                 "md": MarketData.BAR_1H,
                 "name": "",
             },
@@ -93,7 +93,7 @@ def test_analytics_key_paths_and_flags(
         (
             {
                 "provider": Provider.BYBIT,
-                "iid": _IID,
+                "symbol": _SYMBOL,
                 "md": MarketData.BAR_1H,
                 "name": "bar..summary",
             },
@@ -102,7 +102,7 @@ def test_analytics_key_paths_and_flags(
         (
             {
                 "provider": Provider.BYBIT,
-                "iid": _IID,
+                "symbol": _SYMBOL,
                 "md": MarketData.BAR_1H,
                 "name": "bar/summary",
             },
@@ -111,7 +111,7 @@ def test_analytics_key_paths_and_flags(
         (
             {
                 "provider": Provider.BYBIT,
-                "iid": _IID,
+                "symbol": _SYMBOL,
                 "md": MarketData.BAR_1H,
                 "name": "bar\\summary",
             },

@@ -8,7 +8,7 @@ from enum import StrEnum
 import msgspec
 import polars as pl
 from avin.core.fmt import format_compact, format_int, format_table
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.time import Time
 from avin.domain.time.timeframe import TimeFrame
 from avin.tool.analytics.dist import Dist
@@ -53,7 +53,7 @@ class BarFeatSummary(msgspec.Struct, frozen=True):
 
 
 class BarSummary(msgspec.Struct, frozen=True):
-    iid: InstrumentId
+    iid: Symbol
     tf: TimeFrame
     count: int
     begin: Time
@@ -110,7 +110,7 @@ class BarStat:
 
     @staticmethod
     def eval_summary(
-        iid: InstrumentId,
+        iid: Symbol,
         tf: TimeFrame,
         feat_df: pl.DataFrame,
         dists: dict[BarFeat, Dist],

@@ -9,7 +9,6 @@ from avin.domain.asset.perpetual import Perpetual
 from avin.domain.asset.spot import Spot
 from avin.domain.chart.bar import Bar
 from avin.domain.data.market_data import MarketData
-from avin.domain.data.provider import Provider
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.instrument_id import InstrumentId
@@ -32,9 +31,12 @@ class AssetService:
         self._storage = storage
         self._instruments = instruments_service
 
-    def asset(self, provider: Provider, iid: InstrumentId) -> AnyAsset:
-        info = self._instruments.get_instrument(provider, iid)
-        loader = self._make_loader(info)
+    def asset(self, iid: InstrumentId, make_loader: bool = True) -> AnyAsset:
+        info = self._instruments.get_instrument(iid)
+        if make_loader:
+            loader = self._make_loader(info)
+        else:
+            loader = None
 
         match info.category:
             case Category.SPOT:
@@ -46,15 +48,23 @@ class AssetService:
                     f"Unsupported asset category '{info.category}'"
                 )
 
-    def spot(self, provider: Provider, iid: InstrumentId) -> Spot:
-        info = self._instruments.get_instrument(provider, iid)
+    def spot(self, iid: InstrumentId, make_loader: bool = True) -> Spot:
+        info = self._instruments.get_instrument(iid)
+        if make_loader:
+            loader = self._make_loader(info)
+        else:
+            loader = None
 
-        return Spot(info, self._make_loader(info))
+        return Spot(info, loader)
 
-    def perp(self, provider: Provider, iid: InstrumentId) -> Perpetual:
-        info = self._instruments.get_instrument(provider, iid)
+    def perp(self, iid: InstrumentId, make_loader: bool = True) -> Perpetual:
+        info = self._instruments.get_instrument(iid)
+        if make_loader:
+            loader = self._make_loader(info)
+        else:
+            loader = None
 
-        return Perpetual(info, self._make_loader(info))
+        return Perpetual(info, loader)
 
     def load_df(
         self,
@@ -62,7 +72,7 @@ class AssetService:
         md: MarketData,
         rows: int,
     ) -> pl.DataFrame:
-        md_key = DataKey(asset.provider, asset.iid, md)
+        md_key = DataKey(asset.provider, asset.symbol, md)
         df = self._storage.load_last_rows(md_key, rows)
         if df is None:
             raise LookupError(f"No data found for '{asset}' ({md})")
@@ -75,7 +85,7 @@ class AssetService:
         md: MarketData,
         days: int,
     ) -> pl.DataFrame:
-        md_key = DataKey(asset.provider, asset.iid, md)
+        md_key = DataKey(asset.provider, asset.symbol, md)
         df = self._storage.load_last_days(md_key, days)
         if df is None:
             raise LookupError(f"No data found for '{asset}' ({md})")
@@ -88,7 +98,7 @@ class AssetService:
         md: MarketData,
         tr: TimeRange,
     ) -> pl.DataFrame:
-        md_key = DataKey(asset.provider, asset.iid, md)
+        md_key = DataKey(asset.provider, asset.symbol, md)
         df = self._storage.load_range(md_key, tr)
         if df is None:
             raise LookupError(f"No data found for '{asset}' ({md}) in {tr}")

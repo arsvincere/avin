@@ -6,7 +6,6 @@ import msgspec
 
 from avin.domain.indicator.meta import IndicatorMeta
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.domain.market.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 
 
@@ -28,7 +27,6 @@ type WatchlistCommand = LoadUserWatchlists | LoadWatchlist
 
 # ── Asset ───────────────────────────────────────────────────────────────────
 class LoadAsset(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
 
 
@@ -37,7 +35,6 @@ type AssetCommand = LoadAsset
 
 # ── Chart ───────────────────────────────────────────────────────────────────
 class LoadChart(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
     bars_count: int
@@ -50,7 +47,6 @@ class LoadChart(msgspec.Struct, frozen=True):
 
 
 class BackFillBars(msgspec.Struct, frozen=True):
-    venue: Venue
     iid: InstrumentId
     tf: TimeFrame
     bars_count: int

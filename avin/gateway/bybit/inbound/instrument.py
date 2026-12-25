@@ -104,7 +104,9 @@ from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
+from avin.domain.market.currency import Currency
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 
@@ -140,12 +142,12 @@ class BybitSpotInfoItem(msgspec.Struct, frozen=True):
         if self.status != "Trading":
             return None
 
-        ticker = Ticker(self.symbol)
+        symbol = Symbol(Exchange.BYBIT, Category.SPOT, Ticker(self.symbol))
+
         return InstrumentInfo(
-            provider=Provider.BYBIT,
-            iid=InstrumentId(Exchange.BYBIT, Category.SPOT, ticker),
+            iid=InstrumentId(Provider.BYBIT, symbol),
             name=self.symbol,
-            currency=self.quote_coin,
+            currency=Currency(self.quote_coin),
             price_step=Price.from_str(self.price_filter.tick_size),
             qty_step=Quantity.from_str(self.lot_size_filter.base_precision),
             raw_info=raw_item,
@@ -178,12 +180,14 @@ class BybitPerpInfoItem(msgspec.Struct, frozen=True):
         if self.symbol_type in _EXCLUDED_PERPETUAL_TYPES:
             return None
 
-        ticker = Ticker(self.symbol)
+        symbol = Symbol(
+            Exchange.BYBIT, Category.PERPETUAL, Ticker(self.symbol)
+        )
+
         return InstrumentInfo(
-            provider=Provider.BYBIT,
-            iid=InstrumentId(Exchange.BYBIT, Category.PERPETUAL, ticker),
+            iid=InstrumentId(Provider.BYBIT, symbol),
             name=self.symbol,
-            currency=self.quote_coin,
+            currency=Currency(self.quote_coin),
             price_step=Price.from_str(self.price_filter.tick_size),
             qty_step=Quantity.from_str(self.lot_size_filter.qty_step),
             raw_info=raw_item,

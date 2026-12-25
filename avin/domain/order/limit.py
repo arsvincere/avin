@@ -25,7 +25,7 @@ class LimitOrder(
     def __str__(self) -> str:
         amount = self.price * self.qty
         return (
-            f"{self.kind} [{self.status}] {self.side} {self.iid.ticker} "
+            f"{self.kind} [{self.status}] {self.side} {self.symbol.ticker} "
             f"{self.price} * {self.qty} = {amount}"
         )
 

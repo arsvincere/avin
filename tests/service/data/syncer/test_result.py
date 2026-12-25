@@ -11,7 +11,7 @@ from avin.service.data.syncer.task import (
     DownloadTask,
     UpdateTask,
 )
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_data_sync_result_empty_planned_and_executed() -> None:
@@ -20,13 +20,13 @@ def test_data_sync_result_empty_planned_and_executed() -> None:
     assert empty.total == 0
     assert empty.report() == "Everything is up to date."
 
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    dl = (DownloadTask(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026)),)
-    upd = (UpdateTask(Provider.BYBIT, iid, MarketData.BAR_1H),)
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    dl = (DownloadTask(Provider.BYBIT, symbol, MarketData.BAR_1H, Year(2026)),)
+    upd = (UpdateTask(Provider.BYBIT, symbol, MarketData.BAR_1H),)
     conv = (
         ConvertTask(
             Provider.BYBIT,
-            iid,
+            symbol,
             MarketData.BAR_1M,
             MarketData.BAR_5M,
             Year(2026),

@@ -10,16 +10,17 @@ from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
 from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
+from avin.domain.market.currency import Currency
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 
 
 class InstrumentInfo(msgspec.Struct, frozen=True):
-    provider: Provider
     iid: InstrumentId
     name: str
-    currency: str  # TODO: use domain.market.currency.Currency
+    currency: Currency
     price_step: Price
     qty_step: Quantity
     raw_info: dict[str, Any] = msgspec.field(default_factory=dict)
@@ -41,6 +42,14 @@ class InstrumentInfo(msgspec.Struct, frozen=True):
 
     def __str__(self) -> str:
         return str(self.iid)
+
+    @property
+    def symbol(self) -> Symbol:
+        return self.iid.symbol
+
+    @property
+    def provider(self) -> Provider:
+        return self.iid.provider
 
     @property
     def exchange(self) -> Exchange:

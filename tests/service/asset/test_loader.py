@@ -39,7 +39,7 @@ def test_data_loader_bars_and_ticks(data_storage: DataStorage) -> None:
 
     # Сохраняем бары и тики в storage
     bars = make_bars(3, start="2026-01-01 00:00:00", tf=TimeFrame.H1)
-    bar_key = DataKey(Provider.BYBIT, info.iid, MarketData.BAR_1H, Year(2026))
+    bar_key = DataKey(Provider.BYBIT, info.symbol, MarketData.BAR_1H, Year(2026))
     data_storage.save_file(bar_key, DfMapper.from_bars(bars))
 
     day = Day.from_key("2026-01-01")
@@ -49,7 +49,7 @@ def test_data_loader_bars_and_ticks(data_storage: DataStorage) -> None:
         make_tick("2026-01-01 03:00:00", price=102.0, qty=3.0),
     ]
     tick_key = DataKey(
-        Provider.BYBIT, info.iid, MarketData.TICK, Year(2026), day
+        Provider.BYBIT, info.symbol, MarketData.TICK, Year(2026), day
     )
     data_storage.save_file(tick_key, DfMapper.from_ticks(ticks))
 

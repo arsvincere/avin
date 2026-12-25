@@ -5,12 +5,12 @@
 import msgspec
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.time import Time
 
 
@@ -19,7 +19,7 @@ class Fill(msgspec.Struct, frozen=True):
     account_id: Id
     order_id: Id
     id: Id
-    iid: InstrumentId
+    symbol: Symbol
     time: Time
     side: Side
     price: Price
@@ -41,7 +41,7 @@ class Fill(msgspec.Struct, frozen=True):
         venue: Venue,
         account_id: Id,
         order_id: Id,
-        iid: InstrumentId,
+        symbol: Symbol,
         time: Time,
         side: Side,
         price: Price,
@@ -54,7 +54,7 @@ class Fill(msgspec.Struct, frozen=True):
             venue=venue,
             account_id=account_id,
             order_id=order_id,
-            iid=iid,
+            symbol=symbol,
             time=time,
             side=side,
             price=price,

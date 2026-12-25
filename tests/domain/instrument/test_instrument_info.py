@@ -12,9 +12,9 @@ from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from tests._factories.instrument import (
-    make_iid,
     make_perp_info,
     make_share_info,
+    make_symbol,
 )
 
 
@@ -26,7 +26,7 @@ def test_creation_and_properties() -> None:
     )
 
     assert info.provider is Provider.BYBIT
-    assert info.iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert info.symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert info.exchange is Exchange.BYBIT
     assert info.category is Category.PERPETUAL
     assert info.ticker == Ticker("BTCUSDT")
@@ -41,7 +41,7 @@ def test_creation_and_properties() -> None:
 def test_default_raw_info_and_immutability() -> None:
     info = InstrumentInfo(
         provider=Provider.BYBIT,
-        iid=make_iid("BYBIT.PERPETUAL.ETHUSDT"),
+        symbol=make_symbol("BYBIT.PERPETUAL.ETHUSDT"),
         name="Ethereum",
         currency="USDT",
         price_step=Price(0.01),
@@ -128,7 +128,7 @@ def test_validation_errors(
 ) -> None:
     base: dict[str, object] = {
         "provider": Provider.BYBIT,
-        "iid": make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        "symbol": make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         "name": "Bitcoin",
         "currency": "USDT",
         "price_step": Price(0.1),

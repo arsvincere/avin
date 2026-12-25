@@ -16,11 +16,11 @@ class MarketOrder(
         if self.avg_price is None:
             return (
                 f"{self.kind} [{self.status}] {self.side} "
-                f"{self.iid.ticker} {self.qty}"
+                f"{self.symbol.ticker} {self.qty}"
             )
 
         return (
-            f"{self.kind} [{self.status}] {self.side} {self.iid.ticker} "
+            f"{self.kind} [{self.status}] {self.side} {self.symbol.ticker} "
             f"{self.avg_price} * {self.qty} = {self.amount}"
         )
 

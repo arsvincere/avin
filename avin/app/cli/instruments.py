@@ -139,7 +139,7 @@ def search(
         return
 
     for item in items:
-        click.echo(f"{item.provider}: {item.iid} ({item.name})")
+        click.echo(f"{item.iid} - ({item.name})")
 
 
 @instruments.command("prune")

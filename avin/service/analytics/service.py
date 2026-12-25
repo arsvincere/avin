@@ -27,7 +27,7 @@ class AnalyticsService:
         name: str | None = None,
         kind: DataKind | None = None,
     ) -> bool:
-        key = AnalyticsKey(i.provider, i.iid, md, name, kind)
+        key = AnalyticsKey(i.provider, i.symbol, md, name, kind)
 
         return self._storage.is_exist(key)
 
@@ -39,7 +39,7 @@ class AnalyticsService:
         data: AnalyticsData,
         kind: DataKind,
     ) -> None:
-        key = AnalyticsKey(i.provider, i.iid, md, name, kind)
+        key = AnalyticsKey(i.provider, i.symbol, md, name, kind)
 
         match kind:
             case DataKind.DF:
@@ -66,7 +66,7 @@ class AnalyticsService:
         kind: DataKind,
         columns: Sequence[str] | None = None,
     ) -> AnalyticsData:
-        key = AnalyticsKey(i.provider, i.iid, md, name, kind)
+        key = AnalyticsKey(i.provider, i.symbol, md, name, kind)
 
         match kind:
             case DataKind.DF:
@@ -88,5 +88,5 @@ class AnalyticsService:
         name: str | None = None,
         kind: DataKind | None = None,
     ) -> None:
-        key = AnalyticsKey(i.provider, i.iid, md, name, kind)
+        key = AnalyticsKey(i.provider, i.symbol, md, name, kind)
         self._storage.delete(key)

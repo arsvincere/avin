@@ -18,7 +18,7 @@ import msgspec
 import plotly.graph_objects as go
 from avin import Asset
 from avin.domain.chart.bar import Bar
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.price_range import PriceRange
@@ -26,7 +26,7 @@ from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 
-IID = "BYBIT.PERPETUAL.BTCUSDT"
+SYMBOL = "BYBIT.PERPETUAL.BTCUSDT"
 TF = TimeFrame.M5
 FROM_TIME = "2025-01-01 00:00"
 TILL_TIME = "2026-01-01 00:00"
@@ -46,11 +46,11 @@ _WeakBarCallback = weakref.ref[BarCallback]
 class Chart:
     def __init__(
         self,
-        iid: InstrumentId,
+        symbol: Symbol,
         tf: TimeFrame,
         bars: list[Bar] | None = None,
     ) -> None:
-        self._iid = iid
+        self._symbol = symbol
         self._tf = tf
         self._bars: list[Bar] = bars if bars is not None else []
         self._on_new: list[_WeakBarCallback] = []
@@ -72,12 +72,12 @@ class Chart:
         return f"Chart {self.ticker} {self.tf}"
 
     @property
-    def iid(self) -> InstrumentId:
-        return self._iid
+    def symbol(self) -> Symbol:
+        return self._symbol
 
     @property
     def ticker(self) -> Ticker:
-        return self._iid.ticker
+        return self._symbol.ticker
 
     @property
     def tf(self) -> TimeFrame:
@@ -637,7 +637,7 @@ def build_figure(chart: Chart, waves: Waves) -> go.Figure:
         )
 
     fig.update_layout(
-        title=f"{chart.iid} — {chart.tf} ({len(chart)} bars)",
+        title=f"{chart.symbol} — {chart.tf} ({len(chart)} bars)",
         template="plotly_dark",
         xaxis_rangeslider_visible=False,
         hovermode="x unified",
@@ -652,7 +652,7 @@ def print_result(row: dict[str, object], waves: Waves) -> None:
     print("-" * 40)
     print(f"created:   {row['created']}")
     print(f"comment:   {row['comment']}")
-    print(f"iid:       {row['iid']}")
+    print(f"symbol:    {row['symbol']}")
     print(f"tf:        {row['tf']}")
     print(f"range:     {row['begin']} -> {row['end']}")
     print(f"bars:      {row['bars']}")
@@ -682,7 +682,7 @@ def save_result(row: dict[str, object]) -> None:
 
 def main() -> None:
     t0 = time.perf_counter()
-    asset = Asset(IID)
+    asset = Asset(SYMBOL)
     tr = TimeRange(Time.from_str(FROM_TIME), Time.from_str(TILL_TIME))
     chart = asset.load_chart_range(TF, tr)
     t1 = time.perf_counter()
@@ -693,7 +693,7 @@ def main() -> None:
     created_at = Time.now()
     row: dict[str, object] = {
         "created": created_at,
-        "iid": str(asset.iid),
+        "symbol": str(asset.symbol),
         "tf": str(chart.tf),
         "begin": tr.begin,
         "end": tr.end,

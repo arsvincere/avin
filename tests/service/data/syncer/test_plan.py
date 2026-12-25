@@ -17,7 +17,7 @@ from avin.service.df import DfMapper
 from avin.service.gateway.service import GatewayService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.market import make_bar, make_tick
 from tests._factories.time import make_range
 from tests._fixtures.gateway import FakeGateway
@@ -57,7 +57,7 @@ async def test_sync_plan_downloads_updates_converts_and_force(
     tmp_path: Path, data_storage: DataStorage
 ) -> None:
     gate = FakeGateway(provider=Provider.BYBIT)
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     current_year = Year.from_time(Time.now())
 
     gate.default_range = make_range(
@@ -91,18 +91,18 @@ async def test_sync_plan_downloads_updates_converts_and_force(
     older_4h_t = Time(TimeFrame.H4.begin_frame(old_bar_t).ts - 4 * HOUR)
 
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, current_year),
+        DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, current_year),
         DfMapper.from_bars([make_bar(old_bar_t)]),
     )
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_4H, current_year),
+        DataKey(Provider.BYBIT, symbol, MarketData.BAR_4H, current_year),
         DfMapper.from_bars([make_bar(older_4h_t)]),
     )
 
     today_begin = Day.from_time(Time.now()).begin
     d_old = Day(Time(today_begin.ts - 2 * DAY))
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.TICK, d_old.year, d_old),
+        DataKey(Provider.BYBIT, symbol, MarketData.TICK, d_old.year, d_old),
         DfMapper.from_ticks([make_tick(Time(d_old.begin.ts + HOUR))]),
     )
 
@@ -113,7 +113,7 @@ async def test_sync_plan_downloads_updates_converts_and_force(
 
     # 3. Если 4H уже синхронизирован с 1H -> convert не нужен
     data_storage.save_file(
-        DataKey(Provider.BYBIT, iid, MarketData.BAR_4H, current_year),
+        DataKey(Provider.BYBIT, symbol, MarketData.BAR_4H, current_year),
         DfMapper.from_bars([make_bar(TimeFrame.H4.begin_frame(old_bar_t))]),
     )
     plan_synced_conv = await SyncPlan.build(manifest, data_storage, gate_svc)

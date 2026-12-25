@@ -23,10 +23,10 @@ from avin.storage.instruments import InstrumentsStorage
 from avin.storage.instruments_key import InstrumentsKey
 from avin.workspace.root import Workspace
 from tests._factories.instrument import (
-    make_iid,
     make_perp_info,
     make_share_info,
     make_spot_info,
+    make_symbol,
 )
 from tests._factories.market import make_bars, make_tick
 from tests._factories.time import make_range
@@ -61,21 +61,21 @@ def test_asset_service_factories_and_data_loading(
     )
     svc = AssetService(data_storage, inst_svc)
 
-    perp = svc.asset(Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT"))
-    spot = svc.asset(Provider.BYBIT, make_iid("BYBIT.SPOT.BTCUSDT"))
+    perp = svc.asset(Provider.BYBIT, make_symbol("BYBIT.PERPETUAL.BTCUSDT"))
+    spot = svc.asset(Provider.BYBIT, make_symbol("BYBIT.SPOT.BTCUSDT"))
     assert isinstance(perp, Perpetual)
     assert isinstance(spot, Spot)
     assert isinstance(
-        svc.perp(Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT")),
+        svc.perp(Provider.BYBIT, make_symbol("BYBIT.PERPETUAL.BTCUSDT")),
         Perpetual,
     )
     assert isinstance(
-        svc.spot(Provider.BYBIT, make_iid("BYBIT.SPOT.BTCUSDT")),
+        svc.spot(Provider.BYBIT, make_symbol("BYBIT.SPOT.BTCUSDT")),
         Spot,
     )
 
     with pytest.raises(ValueError, match="Unsupported asset category"):
-        svc.asset(Provider.TBANK, make_iid("MOEX.SHARE.SBER"))
+        svc.asset(Provider.TBANK, make_symbol("MOEX.SHARE.SBER"))
 
     # Ошибки при отсутствии исторических данных
     tr = make_range("2026-01-01 00:00:00", "2026-01-01 02:00:00")
@@ -89,7 +89,7 @@ def test_asset_service_factories_and_data_loading(
     # Сохраняем бары и тики и проверяем все методы загрузки
     bars = make_bars(3, start="2026-01-01 00:00:00", tf=TimeFrame.H1)
     data_storage.save_file(
-        DataKey(Provider.BYBIT, perp.iid, MarketData.BAR_1H, Year(2026)),
+        DataKey(Provider.BYBIT, perp.symbol, MarketData.BAR_1H, Year(2026)),
         DfMapper.from_bars(bars),
     )
 
@@ -99,7 +99,7 @@ def test_asset_service_factories_and_data_loading(
         make_tick("2026-01-01 01:30:00", price=101.0, qty=2.0),
     ]
     data_storage.save_file(
-        DataKey(Provider.BYBIT, perp.iid, MarketData.TICK, Year(2026), day),
+        DataKey(Provider.BYBIT, perp.symbol, MarketData.TICK, Year(2026), day),
         DfMapper.from_ticks(ticks),
     )
 

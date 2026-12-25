@@ -3,19 +3,18 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import tomllib
-from dataclasses import dataclass
 from pathlib import Path
 
+from avin.domain.account.account import msgspec
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.time.year import Year
 
 
-@dataclass(frozen=True, slots=True)
-class ProviderConfig:
+class ProviderConfig(msgspec.Struct, frozen=True):
     provider: Provider
-    instruments: list[InstrumentId]
+    instruments: list[Symbol]
     bars_first_year: Year | None
     ticks_first_year: Year | None
     download: list[MarketData]
@@ -67,10 +66,8 @@ class ProviderConfig:
 
         return None
 
-    def is_allowed(
-        self, iid: InstrumentId, md: MarketData, year: Year
-    ) -> bool:
-        if iid not in self.instruments:
+    def is_allowed(self, symbol: Symbol, md: MarketData, year: Year) -> bool:
+        if symbol not in self.instruments:
             return False
 
         if md in self.download:
@@ -122,7 +119,7 @@ class DataToml:
     def is_allowed(
         self,
         provider: Provider,
-        iid: InstrumentId,
+        symbol: Symbol,
         md: MarketData,
         year: Year,
     ) -> bool:
@@ -130,7 +127,7 @@ class DataToml:
         if cfg is None:
             return False
 
-        return cfg.is_allowed(iid, md, year)
+        return cfg.is_allowed(symbol, md, year)
 
     def _parse_configs(self, data: dict[str, object]) -> list[ProviderConfig]:
         result: list[ProviderConfig] = []
@@ -168,9 +165,7 @@ class DataToml:
 # DataToml helpers -----------------------------------------------------------
 
 
-def _parse_instruments(
-    key: str, section: dict[str, object]
-) -> list[InstrumentId]:
+def _parse_instruments(key: str, section: dict[str, object]) -> list[Symbol]:
     raw = section.get("instruments")
     if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
         raise ValueError(
@@ -178,7 +173,7 @@ def _parse_instruments(
             "expected list of strings"
         )
 
-    return [InstrumentId.parse(item) for item in raw]
+    return [Symbol.parse(item) for item in raw]
 
 
 def _parse_download(

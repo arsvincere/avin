@@ -3,7 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.market.amount import Amount
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
@@ -17,20 +17,20 @@ from avin.domain.order.stop_limit import StopLimitOrder
 from avin.domain.order.time_in_force import TimeInForce
 from avin.domain.time.time import Time
 
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.time import make_time
 
 
 def make_market_order(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     side: Side = Side.BUY,
     qty: float = 1.0,
     reduce_only: bool = False,
 ) -> MarketOrder:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
     return Order.market(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         side=side,
         qty=Quantity(qty),
         reduce_only=reduce_only,
@@ -38,7 +38,7 @@ def make_market_order(
 
 
 def make_limit_order(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     side: Side = Side.BUY,
     qty: float = 1.0,
@@ -46,9 +46,9 @@ def make_limit_order(
     reduce_only: bool = False,
     tif: TimeInForce = TimeInForce.GTC,
 ) -> LimitOrder:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
     return Order.limit(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         side=side,
         qty=Quantity(qty),
         price=Price(price),
@@ -58,16 +58,16 @@ def make_limit_order(
 
 
 def make_stop_order(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     side: Side = Side.SELL,
     qty: float = 1.0,
     stop_price: float = 95.0,
     reduce_only: bool = False,
 ) -> StopOrder:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
     return Order.stop(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         side=side,
         qty=Quantity(qty),
         stop_price=Price(stop_price),
@@ -76,7 +76,7 @@ def make_stop_order(
 
 
 def make_stop_limit_order(
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     *,
     side: Side = Side.SELL,
     qty: float = 1.0,
@@ -85,9 +85,9 @@ def make_stop_limit_order(
     reduce_only: bool = False,
     tif: TimeInForce = TimeInForce.GTC,
 ) -> StopLimitOrder:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
+    resolved_symbol = symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
     return Order.stop_limit(
-        iid=resolved_iid,
+        symbol=resolved_symbol,
         side=side,
         qty=Quantity(qty),
         stop_price=Price(stop_price),

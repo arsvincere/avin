@@ -14,10 +14,10 @@ from avin.service.instruments.service import InstrumentsService
 from avin.storage.instruments import InstrumentsStorage
 from avin.workspace.root import Workspace
 from tests._factories.instrument import (
-    make_iid,
     make_perp_info,
     make_share_info,
     make_spot_info,
+    make_symbol,
 )
 from tests._fixtures.gateway import FakeGateway
 from tests._fixtures.workspace import write_workspace_files
@@ -65,21 +65,21 @@ async def test_instruments_service_cache_lookup_and_search(
     # get_instrument: из кэша и с диска после сброса in-memory кэша
     assert (
         svc.get_instrument(
-            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT")
+            Provider.BYBIT, make_symbol("BYBIT.PERPETUAL.BTCUSDT")
         )
         == btc_perp
     )
     svc._cache.clear()
     assert (
         svc.get_instrument(
-            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.BTCUSDT")
+            Provider.BYBIT, make_symbol("BYBIT.PERPETUAL.BTCUSDT")
         )
         == btc_perp
     )
 
     with pytest.raises(LookupError, match="not found for Bybit"):
         svc.get_instrument(
-            Provider.BYBIT, make_iid("BYBIT.PERPETUAL.SOLUSDT")
+            Provider.BYBIT, make_symbol("BYBIT.PERPETUAL.SOLUSDT")
         )
 
     # get_list с фильтрами
@@ -90,7 +90,7 @@ async def test_instruments_service_cache_lookup_and_search(
         == 2
     )
 
-    # search: пустой запрос, по iid и по name
+    # search: пустой запрос, по symbol и по name
     assert len(svc.search()) == 3
     assert svc.search("ethusdt") == [eth_perp]
     assert svc.search("bitcoin", category=Category.SPOT) == [btc_spot]

@@ -45,10 +45,10 @@ from avin.domain.event.venue import (
     PositionUpdated,
 )
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.gateway.bybit.inbound._mapper import InMapper
 
 
@@ -91,7 +91,7 @@ class BybitPositionItem(msgspec.Struct, frozen=True):
             return None
 
         cat = raw_category if raw_category is not None else self.category
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(cat),
             Ticker(self.symbol),
@@ -100,7 +100,7 @@ class BybitPositionItem(msgspec.Struct, frozen=True):
         return Position(
             venue=Venue.BYBIT,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             dir=InMapper.direction(self.side),
             qty=qty,
             avg_price=Price.from_str(self.avg_price),
@@ -112,7 +112,7 @@ class BybitPositionItem(msgspec.Struct, frozen=True):
         raw_category: str | None = None,
     ) -> PositionEvent:
         cat = raw_category if raw_category is not None else self.category
-        iid = InstrumentId(
+        symbol = Symbol(
             Exchange.BYBIT,
             InMapper.category(cat),
             Ticker(self.symbol),
@@ -123,13 +123,13 @@ class BybitPositionItem(msgspec.Struct, frozen=True):
             return PositionClosed(
                 venue=Venue.BYBIT,
                 account_id=account_id,
-                iid=iid,
+                symbol=symbol,
             )
 
         pos = Position(
             venue=Venue.BYBIT,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             dir=InMapper.direction(self.side),
             qty=qty,
             avg_price=Price.from_str(self.avg_price),

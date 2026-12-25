@@ -4,34 +4,44 @@
 
 import msgspec
 
+from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 
 
 class InstrumentId(msgspec.Struct, frozen=True):
-    exchange: Exchange
-    category: Category
-    ticker: Ticker
+    provider: Provider
+    symbol: Symbol
 
     def __str__(self) -> str:
-        e = self.exchange.key().upper()
-        c = self.category.key().upper()
-        t = self.ticker
+        p = self.provider.key().upper()
 
-        return f"{e}.{c}.{t}"
+        return f"{p}:{self.symbol}"
+
+    @property
+    def exchange(self) -> Exchange:
+        return self.symbol.exchange
+
+    @property
+    def category(self) -> Category:
+        return self.symbol.category
+
+    @property
+    def ticker(self) -> Ticker:
+        return self.symbol.ticker
 
     @classmethod
     def parse(cls, value: str) -> InstrumentId:
-        parts = value.strip().split(".", maxsplit=2)
-        if len(parts) != 3:
+        parts = value.strip().split(":", maxsplit=1)
+        if len(parts) != 2:
             raise ValueError(
                 f"Invalid InstrumentId '{value}'. "
-                "Expected format: '<EXCHANGE>.<CATEGORY>.<TICKER>'"
+                "Expected format: '<PROVIDER>:<EXCHANGE>.<CATEGORY>.<TICKER>'"
             )
 
-        e = Exchange.from_key(parts[0])
-        c = Category.from_key(parts[1])
-        t = Ticker.from_key(parts[2])
+        provider = Provider.from_key(parts[0])
+        symbol = Symbol.parse(parts[1])
 
-        return cls(e, c, t)
+        return cls(provider, symbol)

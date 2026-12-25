@@ -10,7 +10,7 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.time.day import Day
 from avin.domain.time.year import Year
@@ -18,17 +18,17 @@ from avin.domain.time.year import Year
 
 class DataKey(msgspec.Struct, frozen=True):
     provider: Provider | None = None
-    iid: InstrumentId | None = None
+    symbol: Symbol | None = None
     md: MarketData | None = None
     year: Year | None = None
     day: Day | None = None
 
     def __post_init__(self) -> None:
-        if self.iid is not None and self.provider is None:
-            raise ValueError("Cannot specify 'iid' without 'provider'")
+        if self.symbol is not None and self.provider is None:
+            raise ValueError("Cannot specify 'symbol' without 'provider'")
 
-        if self.md is not None and self.iid is None:
-            raise ValueError("Cannot specify 'md' without 'iid'")
+        if self.md is not None and self.symbol is None:
+            raise ValueError("Cannot specify 'md' without 'symbol'")
 
         if self.year is not None and self.md is None:
             raise ValueError("Cannot specify 'year' without 'md'")
@@ -59,33 +59,31 @@ class DataKey(msgspec.Struct, frozen=True):
                     )
                 return DataKey(other)
 
-            case InstrumentId():
+            case Symbol():
                 if not self.is_provider:
-                    raise ValueError(
-                        f"Cannot add InstrumentId to DataKey '{self}'"
-                    )
+                    raise ValueError(f"Cannot add Symbol to DataKey '{self}'")
                 return DataKey(self.provider, other)
 
             case MarketData():
-                if not self.is_instrument:
+                if not self.is_symbol:
                     raise ValueError(
                         f"Cannot add MarketData to DataKey '{self}'"
                     )
-                return DataKey(self.provider, self.iid, other)
+                return DataKey(self.provider, self.symbol, other)
 
             case Year():
                 if not self.is_md:
                     raise ValueError(f"Cannot add Year to DataKey '{self}'")
-                return DataKey(self.provider, self.iid, self.md, other)
+                return DataKey(self.provider, self.symbol, self.md, other)
 
             case Day():
                 if self.is_md:
                     return DataKey(
-                        self.provider, self.iid, self.md, other.year, other
+                        self.provider, self.symbol, self.md, other.year, other
                     )
                 if self.is_year:
                     return DataKey(
-                        self.provider, self.iid, self.md, self.year, other
+                        self.provider, self.symbol, self.md, self.year, other
                     )
                 raise ValueError(f"Cannot add Day to DataKey '{self}'")
 
@@ -98,11 +96,11 @@ class DataKey(msgspec.Struct, frozen=True):
 
     @property
     def is_provider(self) -> bool:
-        return self.provider is not None and self.iid is None
+        return self.provider is not None and self.symbol is None
 
     @property
-    def is_instrument(self) -> bool:
-        return self.iid is not None and self.md is None
+    def is_symbol(self) -> bool:
+        return self.symbol is not None and self.md is None
 
     @property
     def is_md(self) -> bool:
@@ -127,43 +125,43 @@ class DataKey(msgspec.Struct, frozen=True):
     def is_dir(self) -> bool:
         return not self.is_file
 
-    def as_provider_iid(self) -> tuple[Provider, InstrumentId]:
-        if self.provider is None or self.iid is None:
+    def as_provider_symbol(self) -> tuple[Provider, Symbol]:
+        if self.provider is None or self.symbol is None:
             raise ValueError(f"Expected instrument DataKey, got '{self}'")
 
-        return self.provider, self.iid
+        return self.provider, self.symbol
 
-    def as_provider_iid_md(self) -> tuple[Provider, InstrumentId, MarketData]:
-        if self.provider is None or self.iid is None or self.md is None:
+    def as_provider_symbol_md(self) -> tuple[Provider, Symbol, MarketData]:
+        if self.provider is None or self.symbol is None or self.md is None:
             raise ValueError(f"Expected market data DataKey, got '{self}'")
 
-        return self.provider, self.iid, self.md
+        return self.provider, self.symbol, self.md
 
-    def as_provider_iid_md_year(
+    def as_provider_symbol_md_year(
         self,
-    ) -> tuple[Provider, InstrumentId, MarketData, Year]:
+    ) -> tuple[Provider, Symbol, MarketData, Year]:
         if (
             self.provider is None
-            or self.iid is None
+            or self.symbol is None
             or self.md is None
             or self.year is None
         ):
             raise ValueError(f"Expected year DataKey, got '{self}'")
 
-        return self.provider, self.iid, self.md, self.year
+        return self.provider, self.symbol, self.md, self.year
 
-    def as_provider_iid_md_day(
+    def as_provider_symbol_md_day(
         self,
-    ) -> tuple[Provider, InstrumentId, MarketData, Day]:
+    ) -> tuple[Provider, Symbol, MarketData, Day]:
         if (
             self.provider is None
-            or self.iid is None
+            or self.symbol is None
             or self.md is None
             or self.day is None
         ):
             raise ValueError(f"Expected day DataKey, got '{self}'")
 
-        return self.provider, self.iid, self.md, self.day
+        return self.provider, self.symbol, self.md, self.day
 
     def path(self) -> Path:
         if self.provider is None:
@@ -171,12 +169,12 @@ class DataKey(msgspec.Struct, frozen=True):
 
         p = Path(self.provider.key())
 
-        if self.iid is not None:
+        if self.symbol is not None:
             p = (
                 p
-                / self.iid.exchange.key()
-                / self.iid.category.key()
-                / self.iid.ticker.key()
+                / self.symbol.exchange.key()
+                / self.symbol.category.key()
+                / self.symbol.ticker.key()
             )
 
         if self.md is not None:
@@ -211,14 +209,14 @@ class DataKey(msgspec.Struct, frozen=True):
                 raise ValueError(
                     f"Invalid tick key path '{path}': expected day file"
                 )
-            iid = InstrumentId(
+            symbol = Symbol(
                 exchange=Exchange.from_key(e_key),
                 category=Category.from_key(c_key),
                 ticker=Ticker(t_key),
             )
             return cls(
                 provider=Provider.from_key(p_key),
-                iid=iid,
+                symbol=symbol,
                 md=md,
                 year=Year.from_key(y_file.removesuffix(".parquet")),
             )
@@ -232,14 +230,14 @@ class DataKey(msgspec.Struct, frozen=True):
                 )
             day = Day.from_key(d_file.removesuffix(".parquet"))
             year = Year.from_key(y_key)
-            iid = InstrumentId(
+            symbol = Symbol(
                 exchange=Exchange.from_key(e_key),
                 category=Category.from_key(c_key),
                 ticker=Ticker(t_key),
             )
             return cls(
                 provider=Provider.from_key(p_key),
-                iid=iid,
+                symbol=symbol,
                 md=md,
                 year=year,
                 day=day,

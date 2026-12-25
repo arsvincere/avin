@@ -9,20 +9,20 @@ from avin.domain.event.position import (
     PositionUpdated,
 )
 from tests._factories.account import make_position
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_position_events_creation_and_immutability() -> None:
     pos = make_position()
-    iid = make_iid()
+    symbol = make_symbol()
 
     ev_opened = PositionOpened(position=pos)
     ev_updated = PositionUpdated(position=pos)
-    ev_closed = PositionClosed(iid=iid)
+    ev_closed = PositionClosed(symbol=symbol)
 
     assert ev_opened.position == pos
     assert ev_updated.position == pos
-    assert ev_closed.iid == iid
+    assert ev_closed.symbol == symbol
 
     with pytest.raises(AttributeError):
-        ev_closed.iid = iid  # type: ignore[misc]
+        ev_closed.symbol = symbol  # type: ignore[misc]

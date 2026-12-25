@@ -4,7 +4,7 @@
 
 from avin.service.watchlist.service import WatchlistService
 from avin.storage.watchlist import WatchlistStorage
-from tests._factories.instrument import make_iid, make_watchlist
+from tests._factories.instrument import make_symbol, make_watchlist
 
 
 def test_watchlist_service_crud(watchlist_storage: WatchlistStorage) -> None:
@@ -16,8 +16,8 @@ def test_watchlist_service_crud(watchlist_storage: WatchlistStorage) -> None:
     wl = make_watchlist(
         "crypto",
         [
-            make_iid("BYBIT.PERPETUAL.BTCUSDT"),
-            make_iid("BYBIT.SPOT.ETHUSDT"),
+            make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
+            make_symbol("BYBIT.SPOT.ETHUSDT"),
         ],
     )
     svc.save(wl)
@@ -27,7 +27,7 @@ def test_watchlist_service_crud(watchlist_storage: WatchlistStorage) -> None:
 
     loaded = svc.load("crypto")
     assert loaded.name == "crypto"
-    assert loaded.iids == wl.iids
+    assert loaded.symbols == wl.symbols
 
     svc.delete("crypto")
     assert svc.is_exist("crypto") is False

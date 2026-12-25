@@ -1,4 +1,4 @@
-created,iid,md,year,rows,load_df_sec,df_to_bars_sec,add_bars_sec,total_sec,comment
+created,symbol,md,year,rows,load_df_sec,df_to_bars_sec,add_bars_sec,total_sec,comment
 2026-11-30 16:09:08,BYBIT.PERPETUAL.BTCUSDT,bar_1m,2025,525600,0.071,4.136,0.597,4.804,dataclass
 2026-11-30 16:09:21,BYBIT.PERPETUAL.BTCUSDT,bar_1m,2025,525600,0.070,4.257,0.609,4.935,dataclass
 2026-11-30 16:09:29,BYBIT.PERPETUAL.BTCUSDT,bar_1m,2025,525600,0.070,4.148,0.655,4.873,dataclass

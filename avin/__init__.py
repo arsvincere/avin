@@ -13,8 +13,8 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.exchange import Exchange
-from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.amount import Amount
 from avin.domain.market.side import Side
@@ -48,7 +48,7 @@ __all__ = [
     "Exchange",
     "Fill",
     "Id",
-    "InstrumentId",
+    "Symbol",
     "InstrumentInfo",
     "LimitOrder",
     "MarketData",

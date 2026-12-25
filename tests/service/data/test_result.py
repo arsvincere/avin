@@ -18,7 +18,7 @@ from avin.service.data.result import (
 )
 from avin.storage.data_key import DataKey
 from tests._factories.data import make_bar_pack, make_tick_pack
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_data_info_result_and_validation() -> None:
@@ -28,9 +28,9 @@ def test_data_info_result_and_validation() -> None:
     assert empty.total_size == 0
     assert empty.report() == "No market data found."
 
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    k2025 = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025))
-    k2026 = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H, Year(2026))
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    k2025 = DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, Year(2025))
+    k2026 = DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, Year(2026))
     res = DataInfoResult(((k2025, 1024), (k2026, 2048)))
 
     assert res.is_empty is False
@@ -41,7 +41,7 @@ def test_data_info_result_and_validation() -> None:
     assert "BTCUSDT" in report
     assert "2 files" in report
 
-    dir_key = DataKey(Provider.BYBIT, iid, MarketData.BAR_1H)
+    dir_key = DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H)
     with pytest.raises(ValueError, match="Expected file DataKey"):
         DataInfoResult(((dir_key, 100),))
 
@@ -50,8 +50,8 @@ def test_data_info_result_and_validation() -> None:
 
 
 def test_data_download_result_bars_and_ticks() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    empty = DataDownloadResult(Provider.BYBIT, iid, MarketData.BAR_1H, ())
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    empty = DataDownloadResult(Provider.BYBIT, symbol, MarketData.BAR_1H, ())
     assert empty.is_empty is True
     assert empty.total == 0
     assert empty.report() == (
@@ -60,7 +60,7 @@ def test_data_download_result_bars_and_ticks() -> None:
 
     bar_pack = make_bar_pack(year=2026)
     bar_res = DataDownloadResult(
-        Provider.BYBIT, iid, MarketData.BAR_1H, (bar_pack,)
+        Provider.BYBIT, symbol, MarketData.BAR_1H, (bar_pack,)
     )
     assert bar_res.is_empty is False
     assert bar_res.total == len(bar_pack)
@@ -71,7 +71,7 @@ def test_data_download_result_bars_and_ticks() -> None:
 
     tick_pack = make_tick_pack(day=Day.from_key("2026-01-01"))
     tick_res = DataDownloadResult(
-        Provider.BYBIT, iid, MarketData.TICK, (tick_pack,)
+        Provider.BYBIT, symbol, MarketData.TICK, (tick_pack,)
     )
     tick_report = tick_res.report()
     assert "Day" in tick_report
@@ -80,9 +80,9 @@ def test_data_download_result_bars_and_ticks() -> None:
 
 
 def test_data_convert_result_and_validation() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     empty = DataConvertResult(
-        Provider.BYBIT, iid, MarketData.BAR_1M, MarketData.BAR_5M, ()
+        Provider.BYBIT, symbol, MarketData.BAR_1M, MarketData.BAR_5M, ()
     )
     assert empty.is_empty is True
     assert empty.total == 0
@@ -90,7 +90,7 @@ def test_data_convert_result_and_validation() -> None:
 
     res = DataConvertResult(
         Provider.BYBIT,
-        iid,
+        symbol,
         MarketData.BAR_1M,
         MarketData.BAR_5M,
         ((Year(2025), 100), (Year(2026), 200)),
@@ -104,7 +104,7 @@ def test_data_convert_result_and_validation() -> None:
     with pytest.raises(ValueError, match="'count' must be > 0"):
         DataConvertResult(
             Provider.BYBIT,
-            iid,
+            symbol,
             MarketData.BAR_1M,
             MarketData.BAR_5M,
             ((Year(2025), 0),),
@@ -118,18 +118,18 @@ def test_data_update_prune_and_delete_results() -> None:
     assert empty_upd.total == 0
     assert empty_upd.report() == "All market data is up to date."
 
-    iid1 = make_iid("BYBIT.PERPETUAL.BTCUSDT")
-    iid2 = make_iid("BYBIT.PERPETUAL.ETHUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.ETHUSDT")
     upd = DataUpdateResult(
         (
             DataUpdateItem(
-                Provider.BYBIT, iid1, MarketData.BAR_1H, "2026", 10
+                Provider.BYBIT, symbol, MarketData.BAR_1H, "2026", 10
             ),
             DataUpdateItem(
-                Provider.BYBIT, iid1, MarketData.TICK, "2026-01-01", 50
+                Provider.BYBIT, symbol, MarketData.TICK, "2026-01-01", 50
             ),
             DataUpdateItem(
-                Provider.BYBIT, iid2, MarketData.BAR_1H, "2026", 5
+                Provider.BYBIT, symbol, MarketData.BAR_1H, "2026", 5
             ),
         )
     )
@@ -145,7 +145,7 @@ def test_data_update_prune_and_delete_results() -> None:
     assert empty_prune.total_size == 0
     assert empty_prune.report() == "Nothing to prune."
 
-    k2025 = DataKey(Provider.BYBIT, iid1, MarketData.BAR_1H, Year(2025))
+    k2025 = DataKey(Provider.BYBIT, symbol, MarketData.BAR_1H, Year(2025))
     prune = DataPruneResult(((k2025, 4096),))
     assert prune.total_files == 1
     assert prune.total_size == 4096

@@ -4,7 +4,7 @@
 
 import pytest
 from avin.domain.command.venue import SelectVenue
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 
 
 def test_session_commands_creation_and_immutability() -> None:

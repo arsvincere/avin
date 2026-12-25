@@ -3,7 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import pytest
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.service.terminal.service import (
     TerminalService,
@@ -12,7 +12,7 @@ from avin.service.terminal.service import (
 )
 from avin.storage.terminal import TerminalStorage
 from avin.workspace.terminal.session import TerminalSessionData
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_terminal_service_crud_and_hooks(
@@ -28,7 +28,7 @@ def test_terminal_service_crud_and_hooks(
         venue=Venue.BYBIT,
         account="Main",
         watchlist="crypto",
-        iid=make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        symbol=make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         tf=TimeFrame.M5,
         bars_count=300,
         tick_days=2,
@@ -41,7 +41,7 @@ def test_terminal_service_crud_and_hooks(
     loaded = svc.load("scalp")
     assert loaded == session
 
-    # Проверка сохранения сессии с iid=None
+    # Проверка сохранения сессии с symbol=None
     default_session = TerminalSessionData.default()
     svc.save(default_session)
     assert svc.load("default") == default_session

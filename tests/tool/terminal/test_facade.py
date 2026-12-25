@@ -6,7 +6,7 @@ import threading
 
 import pytest
 from avin.domain.command.chart import SelectTimeFrame
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.runtime.context import Context
 from avin.tool.facade import Live
@@ -29,7 +29,7 @@ def test_terminal_facade_lifecycle(
         venue=Venue.BYBIT,
         account=None,
         watchlist=None,
-        iid=None,
+        symbol=None,
         tf=TimeFrame.H1,
         bars_count=10,
         tick_days=0,

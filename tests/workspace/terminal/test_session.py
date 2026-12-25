@@ -4,10 +4,10 @@
 
 import msgspec
 import pytest
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.workspace.terminal.session import TerminalSessionData
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_default_and_normalization() -> None:
@@ -16,7 +16,7 @@ def test_default_and_normalization() -> None:
     assert default.venue is None
     assert default.account is None
     assert default.watchlist is None
-    assert default.iid is None
+    assert default.symbol is None
     assert default.tf is TimeFrame.DAY
     assert default.bars_count == 500
     assert default.tick_days == 3
@@ -26,7 +26,7 @@ def test_default_and_normalization() -> None:
         venue=Venue.BYBIT,
         account="Main",
         watchlist="crypto",
-        iid=make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        symbol=make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         tf=TimeFrame.M5,
         bars_count=500,
         tick_days=0,
@@ -54,7 +54,7 @@ def test_validation_errors(kwargs: dict[str, object], match: str) -> None:
         "venue": Venue.BYBIT,
         "account": None,
         "watchlist": None,
-        "iid": None,
+        "symbol": None,
         "tf": TimeFrame.H1,
         "bars_count": 100,
         "tick_days": 1,

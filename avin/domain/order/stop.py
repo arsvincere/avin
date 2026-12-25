@@ -25,7 +25,7 @@ class StopOrder(
     def __str__(self) -> str:
         amount = self.stop_price * self.qty
         return (
-            f"{self.kind} [{self.status}] {self.side} {self.iid.ticker} "
+            f"{self.kind} [{self.status}] {self.side} {self.symbol.ticker} "
             f"{self.stop_price} * {self.qty} ~ {amount}"
         )
 
@@ -65,7 +65,7 @@ class StopOrder(
             id=self.id,
             venue=self.venue,
             account_id=self.account_id,
-            iid=self.iid,
+            symbol=self.symbol,
             side=self.side,
             qty=self.qty,
             reduce_only=self.reduce_only,

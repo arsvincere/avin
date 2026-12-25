@@ -6,7 +6,7 @@ from pathlib import Path
 
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.time.time import Time
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.year import Year
@@ -15,7 +15,7 @@ from avin.storage.data_key import DataKey
 from avin.workspace.root import Workspace
 
 OUT_DIR = Path("tests/_dataset/data")
-IID = InstrumentId.parse("BYBIT.PERPETUAL.BTCUSDT")
+SYMBOL = Symbol.parse("BYBIT.PERPETUAL.BTCUSDT")
 
 RANGES: dict[MarketData, TimeRange] = {
     MarketData.BAR_1M: TimeRange(
@@ -50,7 +50,7 @@ def main() -> None:
     storage = DataStorage(ws.dirs.market_data)
 
     for md, time_range in RANGES.items():
-        md_key = DataKey(Provider.BYBIT, IID, md)
+        md_key = DataKey(Provider.BYBIT, SYMBOL, md)
         try:
             df = storage.load_range(md_key, time_range)
         except FileNotFoundError:

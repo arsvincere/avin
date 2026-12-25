@@ -3,11 +3,11 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.core.id import Id
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
 from avin.domain.market.side import Side
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.domain.order.limit import LimitOrder
 from avin.domain.order.market import MarketOrder
 from avin.domain.order.order_status import OrderStatus
@@ -23,7 +23,7 @@ class Order:
     def market(
         venue: Venue,
         account_id: Id,
-        iid: InstrumentId,
+        symbol: Symbol,
         side: Side,
         qty: Quantity,
         reduce_only: bool = False,
@@ -32,7 +32,7 @@ class Order:
             id=Id.new(),
             venue=venue,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             side=side,
             qty=qty,
             reduce_only=reduce_only,
@@ -45,7 +45,7 @@ class Order:
     def limit(
         venue: Venue,
         account_id: Id,
-        iid: InstrumentId,
+        symbol: Symbol,
         side: Side,
         qty: Quantity,
         price: Price,
@@ -56,7 +56,7 @@ class Order:
             id=Id.new(),
             venue=venue,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             side=side,
             qty=qty,
             price=price,
@@ -71,7 +71,7 @@ class Order:
     def stop(
         venue: Venue,
         account_id: Id,
-        iid: InstrumentId,
+        symbol: Symbol,
         side: Side,
         qty: Quantity,
         stop_price: Price,
@@ -81,7 +81,7 @@ class Order:
             id=Id.new(),
             venue=venue,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             side=side,
             qty=qty,
             stop_price=stop_price,
@@ -95,7 +95,7 @@ class Order:
     def stop_limit(
         venue: Venue,
         account_id: Id,
-        iid: InstrumentId,
+        symbol: Symbol,
         side: Side,
         qty: Quantity,
         stop_price: Price,
@@ -107,7 +107,7 @@ class Order:
             id=Id.new(),
             venue=venue,
             account_id=account_id,
-            iid=iid,
+            symbol=symbol,
             side=side,
             qty=qty,
             stop_price=stop_price,

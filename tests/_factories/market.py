@@ -5,12 +5,12 @@
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.footprint.tick import Tick
-from avin.domain.instrument.instrument_id import InstrumentId
+from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.market.side import Side
 from avin.domain.time.time import Time
 from avin.domain.time.timeframe import TimeFrame
 
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 from tests._factories.time import make_time
 
 
@@ -76,8 +76,8 @@ def make_tick(
 def make_chart(
     bars: list[Bar] | None = None,
     *,
-    iid: str | InstrumentId = "BYBIT.PERPETUAL.BTCUSDT",
+    symbol: str | Symbol = "BYBIT.PERPETUAL.BTCUSDT",
     tf: TimeFrame = TimeFrame.H1,
 ) -> Chart:
-    resolved_iid = iid if isinstance(iid, InstrumentId) else make_iid(iid)
-    return Chart(iid=resolved_iid, tf=tf, bars=bars)
+    resolved_symbol = symbol if isinstance(symbol, Symbol) else make_symbol(symbol)
+    return Chart(symbol=resolved_symbol, tf=tf, bars=bars)

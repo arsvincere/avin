@@ -12,7 +12,7 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.time.year import Year
 from click.testing import CliRunner
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 @pytest.fixture
@@ -76,7 +76,7 @@ def test_info_all_and_by_provider(
 def test_download_all_years_and_specific_year(
     runner: CliRunner, mock_data_service: MagicMock
 ) -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
 
     res = runner.invoke(
         cli,
@@ -97,7 +97,7 @@ def test_download_all_years_and_specific_year(
     )
     assert "DOWNLOAD REPORT" in res.output
     mock_data_service.download.assert_awaited_once_with(
-        Provider.BYBIT, iid, MarketData.BAR_1H, None
+        Provider.BYBIT, symbol, MarketData.BAR_1H, None
     )
 
     res_year = runner.invoke(
@@ -117,7 +117,7 @@ def test_download_all_years_and_specific_year(
     )
     assert res_year.exit_code == 0
     mock_data_service.download.assert_awaited_with(
-        Provider.BYBIT, iid, MarketData.BAR_1H, Year(2025)
+        Provider.BYBIT, symbol, MarketData.BAR_1H, Year(2025)
     )
 
 
@@ -127,7 +127,7 @@ def test_download_all_years_and_specific_year(
 def test_convert_all_years_and_specific_year(
     runner: CliRunner, mock_data_service: MagicMock
 ) -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
 
     res = runner.invoke(
         cli,
@@ -148,7 +148,7 @@ def test_convert_all_years_and_specific_year(
     assert "Converting Bar 1M -> Bar 5M" in res.output
     assert "CONVERT REPORT" in res.output
     mock_data_service.convert.assert_called_once_with(
-        Provider.BYBIT, iid, MarketData.BAR_1M, MarketData.BAR_5M, None
+        Provider.BYBIT, symbol, MarketData.BAR_1M, MarketData.BAR_5M, None
     )
 
     res_year = runner.invoke(
@@ -170,7 +170,7 @@ def test_convert_all_years_and_specific_year(
     )
     assert res_year.exit_code == 0
     mock_data_service.convert.assert_called_with(
-        Provider.BYBIT, iid, MarketData.BAR_1M, MarketData.BAR_5M, Year(2024)
+        Provider.BYBIT, symbol, MarketData.BAR_1M, MarketData.BAR_5M, Year(2024)
     )
 
 
@@ -201,7 +201,7 @@ def test_update_all_and_with_filters(
     assert res_filtered.exit_code == 0
     mock_data_service.update.assert_awaited_with(
         Provider.BYBIT,
-        make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         MarketData.BAR_1H,
     )
 
@@ -247,7 +247,7 @@ def test_delete_specific_and_all_with_confirm(
     assert "DELETE REPORT" in res.output
     mock_data_service.delete.assert_called_once_with(
         Provider.BYBIT,
-        make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         MarketData.BAR_1H,
         Year(2025),
     )

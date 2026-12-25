@@ -5,7 +5,7 @@
 import enum
 
 from avin.domain.data.provider import Provider
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 
 
 class Exchange(enum.StrEnum):

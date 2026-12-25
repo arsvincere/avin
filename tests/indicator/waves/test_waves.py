@@ -33,7 +33,7 @@ def _make_bars(
 
 
 def test_waves_empty_chart_and_bounds() -> None:
-    chart = Chart(btcusdt.PERPETUAL_IID, TimeFrame.H1, [])
+    chart = Chart(btcusdt.PERPETUAL_SYMBOL, TimeFrame.H1, [])
     waves = Waves(chart)
 
     assert waves.name == "Waves"
@@ -60,7 +60,7 @@ def test_waves_initial_bear_bar_and_r0_extrema_and_trends() -> None:
             (110.0, 111.0, 98.0, 99.0),
         ]
     )
-    chart = Chart(btcusdt.PERPETUAL_IID, TimeFrame.H1, bars)
+    chart = Chart(btcusdt.PERPETUAL_SYMBOL, TimeFrame.H1, bars)
     waves = Waves(chart)
 
     cur = waves.extr(Rank.R0, 0)
@@ -103,7 +103,7 @@ def test_waves_initial_bear_bar_and_r0_extrema_and_trends() -> None:
 
 def test_waves_hierarchy_sub_trends_waves_count_and_live_updates() -> None:
     all_bars = btcusdt.bars(TimeFrame.H1)
-    chart = Chart(btcusdt.PERPETUAL_IID, TimeFrame.H1, all_bars[:140])
+    chart = Chart(btcusdt.PERPETUAL_SYMBOL, TimeFrame.H1, all_bars[:140])
     waves = Waves(chart)
 
     for bar in all_bars[140:]:

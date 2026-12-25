@@ -15,7 +15,7 @@ from avin.domain.market.side import Side
 from avin.domain.time.time import MILLI, SECOND, Time
 from avin.domain.time.timeframe import TimeFrame
 from avin.gateway.bybit.bak.mapper.market import MarketMapper
-from tests._factories.instrument import make_iid
+from tests._factories.instrument import make_symbol
 
 
 def test_side_roundtrip_and_error() -> None:
@@ -29,21 +29,21 @@ def test_side_roundtrip_and_error() -> None:
 
 
 def test_topics_formatting() -> None:
-    iid = make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    symbol = make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert (
-        MarketMapper.to_bybit_bar_topic(SubBars(iid=iid, tf=TimeFrame.H1))
+        MarketMapper.to_bybit_bar_topic(SubBars(symbol=symbol, tf=TimeFrame.H1))
         == "kline.60.BTCUSDT"
     )
     assert (
-        MarketMapper.to_bybit_bar_topic(UnsubBars(iid=iid, tf=TimeFrame.M5))
+        MarketMapper.to_bybit_bar_topic(UnsubBars(symbol=symbol, tf=TimeFrame.M5))
         == "kline.5.BTCUSDT"
     )
     assert (
-        MarketMapper.to_bybit_tick_topic(SubTicks(iid=iid))
+        MarketMapper.to_bybit_tick_topic(SubTicks(symbol=symbol))
         == "publicTrade.BTCUSDT"
     )
     assert (
-        MarketMapper.to_bybit_tick_topic(UnsubTicks(iid=iid))
+        MarketMapper.to_bybit_tick_topic(UnsubTicks(symbol=symbol))
         == "publicTrade.BTCUSDT"
     )
 
@@ -151,7 +151,7 @@ def test_from_bybit_ws_bars_and_ticks() -> None:
     }
     bar_events = MarketMapper.from_bybit_ws_bars("linear", bar_msg)
     assert len(bar_events) == 1
-    assert bar_events[0].iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert bar_events[0].symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert bar_events[0].tf is TimeFrame.H1
     assert bar_events[0].bar.c == 50500.0
 
@@ -176,7 +176,7 @@ def test_from_bybit_ws_bars_and_ticks() -> None:
     }
     tick_events = MarketMapper.from_bybit_ws_ticks("spot", tick_msg)
     assert len(tick_events) == 1
-    assert tick_events[0].iid == make_iid("BYBIT.SPOT.ETHUSDT")
+    assert tick_events[0].symbol == make_symbol("BYBIT.SPOT.ETHUSDT")
     assert tick_events[0].tick.side is Side.SELL
     assert tick_events[0].tick.amount == 6000.0
 

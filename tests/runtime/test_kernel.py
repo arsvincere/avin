@@ -14,11 +14,11 @@ from avin.domain.event.venue import VenueChanged
 from avin.domain.market.amount import Amount
 from avin.domain.market.currency import Currency
 from avin.domain.market.money import Money
-from avin.domain.market.venue import Venue
+from avin.domain.order.venue import Venue
 from avin.runtime.context import Context
 from avin.runtime.kernel.facade import Kernel
 from tests._factories.account import make_account
-from tests._factories.instrument import make_iid, make_perp_info
+from tests._factories.instrument import make_perp_info, make_symbol
 from tests._fixtures.gateway import FakeGateway
 
 
@@ -37,7 +37,7 @@ async def test_kernel_before_start_and_without_venue(
         kernel.send_command(SyncBalances())
 
     # send_event до старта безопасно игнорируется
-    kernel.send_event(PositionClosed(make_iid("BYBIT.PERPETUAL.BTCUSDT")))
+    kernel.send_event(PositionClosed(make_symbol("BYBIT.PERPETUAL.BTCUSDT")))
 
     started = False
 
@@ -92,14 +92,14 @@ async def test_kernel_run_loop_commands_events_and_venue_switch(
     kernel.send_command(SyncBalances())
     await asyncio.to_thread(
         kernel.send_event,
-        PositionClosed(make_iid("BYBIT.PERPETUAL.SOLUSDT")),
+        PositionClosed(make_symbol("BYBIT.PERPETUAL.SOLUSDT")),
     )
     await asyncio.sleep(0.02)
     assert len(bal_events) == 1
 
     # Вытеснение актива вызывает callback в DataEngine
     kernel._on_asset_evict(
-        make_iid("BYBIT.PERPETUAL.BTCUSDT"),
+        make_symbol("BYBIT.PERPETUAL.BTCUSDT"),
         Perpetual(make_perp_info("BTCUSDT")),
     )
 
@@ -126,7 +126,7 @@ async def test_kernel_run_loop_commands_events_and_venue_switch(
 
     kernel.stop()
     # Будим loop_task отправкой валидного события после stop()
-    kernel.send_event(PositionClosed(make_iid("BYBIT.PERPETUAL.SOLUSDT")))
+    kernel.send_event(PositionClosed(make_symbol("BYBIT.PERPETUAL.SOLUSDT")))
     await asyncio.wait_for(loop_task, timeout=1.0)
     await kernel.shutdown()
     assert flushes >= 1

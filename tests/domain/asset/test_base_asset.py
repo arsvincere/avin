@@ -17,9 +17,9 @@ from avin.domain.market.quantity import Quantity
 from avin.domain.time.time_range import TimeRange
 from avin.domain.time.timeframe import TimeFrame
 from tests._factories.instrument import (
-    make_iid,
     make_perp_info,
     make_spot_info,
+    make_symbol,
 )
 from tests._factories.market import make_bars, make_chart, make_tick
 from tests._factories.time import make_range
@@ -65,7 +65,7 @@ def test_base_asset_properties_and_str() -> None:
     assert str(asset) == "BYBIT.PERPETUAL.BTCUSDT"
     assert asset.info is info
     assert asset.provider is Provider.BYBIT
-    assert asset.iid == make_iid("BYBIT.PERPETUAL.BTCUSDT")
+    assert asset.symbol == make_symbol("BYBIT.PERPETUAL.BTCUSDT")
     assert asset.exchange is Exchange.BYBIT
     assert asset.category is Category.PERPETUAL
     assert asset.ticker == Ticker("BTCUSDT")
@@ -91,7 +91,7 @@ def test_base_asset_set_chart_and_cache_lookup() -> None:
     asset = Perpetual(make_perp_info("BTCUSDT"))
     chart_h1 = make_chart(
         make_bars(2),
-        iid="BYBIT.PERPETUAL.BTCUSDT",
+        symbol="BYBIT.PERPETUAL.BTCUSDT",
         tf=TimeFrame.H1,
     )
 
@@ -110,20 +110,20 @@ def test_base_asset_set_chart_and_cache_lookup() -> None:
     copied.clear()
     assert asset.has_chart(TimeFrame.H1) is True
 
-    wrong_chart = make_chart(iid="BYBIT.SPOT.BTCUSDT", tf=TimeFrame.H1)
-    with pytest.raises(ValueError, match="does not match asset iid"):
+    wrong_chart = make_chart(symbol="BYBIT.SPOT.BTCUSDT", tf=TimeFrame.H1)
+    with pytest.raises(ValueError, match="does not match asset symbol"):
         asset.set_chart(wrong_chart)
 
 
 def test_base_asset_loads_charts_via_loader() -> None:
     chart_h1 = make_chart(
         make_bars(2),
-        iid="BYBIT.PERPETUAL.BTCUSDT",
+        symbol="BYBIT.PERPETUAL.BTCUSDT",
         tf=TimeFrame.H1,
     )
     chart_m5 = make_chart(
         make_bars(2),
-        iid="BYBIT.PERPETUAL.BTCUSDT",
+        symbol="BYBIT.PERPETUAL.BTCUSDT",
         tf=TimeFrame.M5,
     )
     loader = _FakeLoader(chart_h1, chart_m5)
