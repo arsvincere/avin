@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from avin.core.id import Id
+from avin.core.types import unpack_types
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,12 @@ class Bus:
             )
 
         del self._handlers[msg_type]
+
+    def check_group(self, group: Any) -> None:
+        expected = set(unpack_types(group))
+        missing = [t.__name__ for t in expected if t not in self._handlers]
+        if missing:
+            raise ValueError(f"Missing handlers for {group}: {missing}")
 
     def subscribe[T](
         self,

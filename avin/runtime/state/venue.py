@@ -10,45 +10,21 @@ from avin.gateway.protocol import Gateway
 
 class VenueState:
     def __init__(self) -> None:
-        self._gateway: Gateway | None = None
+        self._gateways: dict[Venue, Gateway] = {}
         self._accounts: dict[Id, Account] = {}
 
-    @property
-    def current_venue(self) -> Venue | None:
-        if self._gateway is None:
-            return None
+    def gateway(self, venue: Venue) -> Gateway:
+        return self._gateways[venue]
 
-        return self._gateway.venue
+    def account(self, account_id: Id) -> Account:
+        return self._accounts[account_id]
 
-    @property
-    def single_account(self) -> Account | None:
-        if len(self._accounts) != 1:
-            return None
+    def put_gateway(self, gateway: Gateway) -> None:
+        self._gateways[gateway.venue] = gateway
 
-        return next(iter(self._accounts.values()))
-
-    @property
-    def gateway(self) -> Gateway | None:
-        return self._gateway
-
-    @property
-    def accounts(self) -> tuple[Account, ...]:
-        return tuple(self._accounts.values())
-
-    def set_gateway(self, gateway: Gateway) -> None:
-        if self.current_venue is not gateway.venue:
-            self._accounts.clear()
-
-        self._gateway = gateway
-
-    def set_accounts(self, accounts: list[Account]) -> None:
-        self._accounts.clear()
-        for account in accounts:
-            self._accounts[account.id] = account
-
-    def get_account(self, id: Id) -> Account:
-        return self._accounts[id]
+    def put_accout(self, account: Account) -> None:
+        self._accounts[account.id] = account
 
     def clear(self) -> None:
-        self._gateway = None
+        self._gateways.clear()
         self._accounts.clear()

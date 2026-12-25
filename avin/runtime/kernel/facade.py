@@ -13,7 +13,7 @@ from avin.domain.command.any import AnyCommand
 from avin.domain.event.any import AnyEvent
 from avin.runtime.context import Context
 from avin.runtime.engine.venue import VenueEngine
-from avin.runtime.engine.watchlist import WatchlistEngine
+from avin.runtime.handler.watchlist import WatchlistEngine
 from avin.runtime.kernel.task import TaskManager
 from avin.runtime.state.facade import State
 
