@@ -32,7 +32,7 @@ class WatchlistHandler:
 
         self._register_handlers()
 
-    async def shutdown(self) -> None:
+    def shutdown(self) -> None:
         commands = unpack_types(WatchlistCommand)
         for cmd in commands:
             self._bus.unregister(cmd)

@@ -38,7 +38,7 @@ class ChartLoaded(msgspec.Struct, frozen=True):
     chart: Chart
 
 
-class ChartBackFilled(msgspec.Struct, frozen=True):
+class ChartBackfilled(msgspec.Struct, frozen=True):
     chart: Chart
     bars: Sequence[Bar]
 
@@ -53,7 +53,7 @@ class ChartUpdBar(msgspec.Struct, frozen=True):
     bar: Bar
 
 
-type ChartEvent = ChartLoaded | ChartBackFilled | ChartNewBar | ChartUpdBar
+type ChartEvent = ChartLoaded | ChartBackfilled | ChartNewBar | ChartUpdBar
 
 
 # ── Indicator ───────────────────────────────────────────────────────────────

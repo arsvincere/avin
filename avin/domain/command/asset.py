@@ -46,7 +46,7 @@ class LoadChart(msgspec.Struct, frozen=True):
             )
 
 
-class BackFillBars(msgspec.Struct, frozen=True):
+class BackfillBars(msgspec.Struct, frozen=True):
     iid: InstrumentId
     tf: TimeFrame
     bars_count: int
@@ -58,7 +58,7 @@ class BackFillBars(msgspec.Struct, frozen=True):
             )
 
 
-type ChartCommand = LoadChart | BackFillBars
+type ChartCommand = LoadChart | BackfillBars
 
 
 # ── Indicator ───────────────────────────────────────────────────────────────

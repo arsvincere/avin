@@ -6,19 +6,15 @@ import logging
 
 from avin.core.bus import Bus
 from avin.core.types import unpack_types
-from avin.domain.account.account import Account
 from avin.domain.command.asset import (
     AssetCommand,
     LoadAsset,
 )
 from avin.domain.event.asset import AssetLoaded
-from avin.gateway.protocol import Gateway
 from avin.runtime.context import Context
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
-
-type Connection = tuple[Gateway, tuple[Account, ...]]
 
 
 class AssetHandler:
@@ -34,7 +30,7 @@ class AssetHandler:
 
         self._register_handlers()
 
-    async def shutdown(self) -> None:
+    def shutdown(self) -> None:
         commands = unpack_types(AssetCommand)
         for cmd in commands:
             self._bus.unregister(cmd)
@@ -48,5 +44,6 @@ class AssetHandler:
         asset = self._state.asset.get(cmd.iid)
         if asset is None:
             asset = self._ctx.svc.assets.asset(cmd.iid, make_loader=False)
+            self._state.asset.put(asset)
 
         self._bus.publish(AssetLoaded(asset))
