@@ -10,7 +10,6 @@ from avin.domain.account.account import Account
 from avin.domain.command.asset import (
     AssetCommand,
     LoadAsset,
-    WatchlistCommand,
 )
 from avin.domain.event.asset import AssetLoaded
 from avin.gateway.protocol import Gateway
@@ -36,7 +35,7 @@ class AssetHandler:
         self._register_handlers()
 
     async def shutdown(self) -> None:
-        commands = unpack_types(WatchlistCommand)
+        commands = unpack_types(AssetCommand)
         for cmd in commands:
             self._bus.unregister(cmd)
 
@@ -45,12 +44,9 @@ class AssetHandler:
         self._bus.check_group(AssetCommand)
 
     def _on_load_asset(self, cmd: LoadAsset) -> None:
-        log.debug(f"AssetHandlerHandler: {cmd}")
-        asset = self._state.asset.get(cmd.provider, cmd.iid)
+        log.debug(f"AssetHandler: {cmd}")
+        asset = self._state.asset.get(cmd.iid)
         if asset is None:
-            gate = self._state.venue.gateway(cmd.provider)
-            info = gate.
-            ...
-            return
+            asset = self._ctx.svc.assets.asset(cmd.iid, make_loader=False)
 
         self._bus.publish(AssetLoaded(asset))

@@ -4,8 +4,9 @@
 
 from avin.core.id import Id
 from avin.domain.account.account import Account
+from avin.domain.data.provider import Provider
 from avin.domain.order.venue import Venue
-from avin.gateway.protocol import Gateway
+from avin.gateway.protocol import Gateway, HistoryGate
 
 
 class VenueState:
@@ -15,6 +16,13 @@ class VenueState:
 
     def gateway(self, venue: Venue) -> Gateway:
         return self._gateways[venue]
+
+    def provider(self, provider: Provider) -> HistoryGate:
+        for _venue, gate in self._gateways.items():
+            if gate.provider == provider:
+                return gate
+
+        raise LookupError(f"Gateway for {provider} not found")
 
     def account(self, account_id: Id) -> Account:
         return self._accounts[account_id]
