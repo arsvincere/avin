@@ -14,9 +14,6 @@ class VenueState:
         self._gateways: dict[Venue, Gateway] = {}
         self._accounts: dict[Id, Account] = {}
 
-    def gateway(self, venue: Venue) -> Gateway:
-        return self._gateways[venue]
-
     def history_gate(self, provider: Provider) -> HistoryGate:
         for _venue, gate in self._gateways.items():
             if gate.provider == provider:
@@ -32,6 +29,9 @@ class VenueState:
         raise LookupError(f"Gateway for {provider} not found")
 
     def exec_gate(self, venue: Venue) -> ExecGate:
+        return self._gateways[venue]
+
+    def gate(self, venue: Venue) -> Gateway:
         return self._gateways[venue]
 
     def account(self, account_id: Id) -> Account:

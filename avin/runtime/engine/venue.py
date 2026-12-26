@@ -42,7 +42,7 @@ class VenueEngine:
         self._register_handlers()
 
     async def shutdown(self) -> None:
-        gateway = self._state.venue.gateway
+        gateway = self._state.venue.gate
         if gateway is not None:
             await gateway.disconnect()
 
@@ -55,7 +55,7 @@ class VenueEngine:
             log.warning("Another venue operation is in progress")
             return
 
-        gateway = self._state.venue.gateway
+        gateway = self._state.venue.gate
         if gateway is not None:
             log.warning("Already connected to %s", gateway.venue)
             return
@@ -68,7 +68,7 @@ class VenueEngine:
             log.warning("Another venue operation is in progress")
             return
 
-        gateway = self._state.venue.gateway
+        gateway = self._state.venue.gate
         if gateway is None:
             log.warning("No venue connected")
             return
