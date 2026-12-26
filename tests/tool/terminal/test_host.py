@@ -11,7 +11,7 @@ from avin.domain.event.account import AccountChanged
 from avin.domain.order.venue import Venue
 from avin.domain.time.timeframe import TimeFrame
 from avin.runtime.context import Context
-from avin.tool.live import LiveHost
+from avin.tool.live import Live
 from avin.workspace.terminal.session import TerminalSessionData
 from tests._fixtures.gateway import FakeGateway
 
@@ -39,7 +39,7 @@ def test_terminal_host_lifecycle_commands_and_notifications(
         bars_count=10,
         tick_days=1,
     )
-    host = LiveHost(tmp_ctx, session_data=data)
+    host = Live(tmp_ctx, session_data=data)
 
     # stop() до start() — безопасный no-op
     host.stop()
@@ -102,6 +102,6 @@ def test_terminal_host_with_default_data(
         lambda venue, sink: FakeGateway(venue=venue),
     )
 
-    host = LiveHost(tmp_ctx, session_data=TerminalSessionData.default())
+    host = Live(tmp_ctx, session_data=TerminalSessionData.default())
     assert host.session.name == "default"
     assert host.state.account.current is None

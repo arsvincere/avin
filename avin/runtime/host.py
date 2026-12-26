@@ -11,8 +11,6 @@ from concurrent.futures import Future
 
 import uvloop
 
-from avin.domain.command.protocol import CommandSink
-from avin.domain.event.protocol import EventSource
 from avin.runtime.context import Context
 from avin.runtime.inbox import Inbox
 from avin.runtime.kernel.facade import Kernel
@@ -46,11 +44,11 @@ class Host:
         self._stop_called = False
 
     @property
-    def inbox(self) -> CommandSink:
+    def inbox(self) -> Inbox:
         return self._inbox
 
     @property
-    def outbox(self) -> EventSource:
+    def outbox(self) -> Outbox:
         return self._outbox
 
     @property

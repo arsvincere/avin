@@ -142,6 +142,11 @@ class BybitSpotInfoItem(msgspec.Struct, frozen=True):
         if self.status != "Trading":
             return None
 
+        # скипаем всякую экзотику, расчеты в африканских тугриках и тп.
+        currency = Currency.from_str(self.quote_coin)
+        if currency is None:
+            return None
+
         symbol = Symbol(Exchange.BYBIT, Category.SPOT, Ticker(self.symbol))
 
         return InstrumentInfo(
@@ -180,6 +185,11 @@ class BybitPerpInfoItem(msgspec.Struct, frozen=True):
         if self.symbol_type in _EXCLUDED_PERPETUAL_TYPES:
             return None
 
+        # скипаем всякую экзотику, расчеты в африканских тугриках и тп.
+        currency = Currency.from_str(self.quote_coin)
+        if currency is None:
+            return None
+
         symbol = Symbol(
             Exchange.BYBIT, Category.PERPETUAL, Ticker(self.symbol)
         )
@@ -187,7 +197,7 @@ class BybitPerpInfoItem(msgspec.Struct, frozen=True):
         return InstrumentInfo(
             iid=InstrumentId(Provider.BYBIT, symbol),
             name=self.symbol,
-            currency=Currency(self.quote_coin),
+            currency=currency,
             price_step=Price.from_str(self.price_filter.tick_size),
             qty_step=Quantity.from_str(self.lot_size_filter.qty_step),
             raw_info=raw_item,
@@ -198,7 +208,7 @@ class BybitHttpInstrumentResponse(msgspec.Struct, frozen=True):
     # Категория инструмента ("spot" или "linear")
     category: str
     # Список словарей инструментов (сохраняется в InstrumentInfo.raw_info)
-    list: list[dict[str, Any]]
+    items: list[dict[str, Any]] = msgspec.field(name="list")
     # Курсор для пагинации следующей страницы (пустая строка если страниц нет)
     next_page_cursor: str = msgspec.field(name="nextPageCursor", default="")
 
@@ -206,7 +216,7 @@ class BybitHttpInstrumentResponse(msgspec.Struct, frozen=True):
         result: list[InstrumentInfo] = []
 
         if self.category == "spot":
-            for raw_item in self.list:
+            for raw_item in self.items:
                 item = msgspec.convert(raw_item, type=BybitSpotInfoItem)
                 info = item.to_info(raw_item)
                 if info is not None:
@@ -214,7 +224,7 @@ class BybitHttpInstrumentResponse(msgspec.Struct, frozen=True):
             return result
 
         if self.category == "linear":
-            for raw_item in self.list:
+            for raw_item in self.items:
                 item = msgspec.convert(raw_item, type=BybitPerpInfoItem)
                 info = item.to_info(raw_item)
                 if info is not None:

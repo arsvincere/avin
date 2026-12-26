@@ -111,8 +111,8 @@ class InstrumentsService:
             else list(self._wsp.data.providers)
         )
         results: list[InstrumentCacheResult] = []
-        for item in providers:
-            results.append(await self._cache_provider(item))
+        for provider in providers:
+            results.append(await self._cache_provider(provider))
 
         return results
 

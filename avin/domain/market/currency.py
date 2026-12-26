@@ -8,6 +8,7 @@ import enum
 class Currency(enum.StrEnum):
     USDT = "USDT"
     USDC = "USDC"
+    USDE = "USDE"
     BTC = "BTC"
     ETH = "ETH"
     SOL = "SOL"

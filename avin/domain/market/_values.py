@@ -226,10 +226,6 @@ Price.ZERO = Price(0)
 Quantity.ZERO = Quantity(0)
 
 
-_SCALE = 1_000_000_000
-_SCALE_DEC = Decimal(_SCALE)
-
-
 def _to_raw(val: float | int | str | Decimal, kind: str) -> int:
     try:
         dec = val if isinstance(val, Decimal) else Decimal(str(val))
@@ -251,7 +247,7 @@ def _format_raw(raw: int) -> str:
     if frac == 0:
         return f"{sign}{whole}"
 
-    frac_str = f"{frac:09d}".rstrip("0")
+    frac_str = f"{frac:018d}".rstrip("0")
     return f"{sign}{whole}.{frac_str}"
 
 
@@ -272,3 +268,7 @@ def _div_scaled(a: int, b: int) -> int:
         return (abs(num) + abs(b) // 2) // abs(b)
 
     return -((abs(num) + abs(b) // 2) // abs(b))
+
+
+_SCALE = 1_000_000_000_000_000_000
+_SCALE_DEC = Decimal(_SCALE)

@@ -12,8 +12,6 @@ from avin.core.bus import Bus
 from avin.domain.command.any import AnyCommand
 from avin.domain.event.any import AnyEvent
 from avin.runtime.context import Context
-from avin.runtime.engine.venue import VenueEngine
-from avin.runtime.handler.watchlist import WatchlistEngine
 from avin.runtime.kernel.task import TaskManager
 from avin.runtime.state.facade import State
 
@@ -37,16 +35,6 @@ class Kernel:
         self._ctx = ctx
         self._bus = Bus()
         self._state = State(max_assets=2000)  # TODO: 2000 -> workspace
-
-        self._venue_engine = VenueEngine(
-            bus=self._bus,
-            state=self._state,
-            spawn=self.spawn,
-            sink=self,
-            svc=ctx.svc.gateway,
-        )
-        self._watchlist_engine = WatchlistEngine(self._ctx, self._bus)
-
         self._task = TaskManager()
         self._queue: asyncio.Queue[AnyCommand | AnyEvent] = asyncio.Queue()
         self._status = KernelStatus.CREATED
@@ -134,7 +122,6 @@ class Kernel:
             # Resource cleanup.
             self._queue.shutdown(immediate=True)
             await self._task.shutdown()
-            await self._venue_engine.shutdown()
             self._state.clear()
 
         except BaseException:

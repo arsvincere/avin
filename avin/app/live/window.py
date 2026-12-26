@@ -20,7 +20,7 @@ from avin.app.widget.account.widget import AccountWidget
 from avin.app.widget.watchlist.widget import WatchlistWidget
 from avin.core.bus import Bus
 from avin.runtime.context import Context
-from avin.tool.live import LiveHost
+from avin.tool.live import Live
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ class LiveMainWindow(QMainWindow):
         super().__init__(parent)
 
         self._dir = ctx.wsp.dirs.live
-        self._host = LiveHost(ctx)
+        self._host = Live(ctx)
         self._host.start(self._wakeup.emit)
         self._ui = UiContext(ctx=ctx, bus=Bus(), sink=self._host.inbox)
         self._wakeup.connect(self._on_wakeup)  # need connect before widgets
