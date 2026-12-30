@@ -100,7 +100,8 @@ class Dist(msgspec.Struct, frozen=True):
         # │ g     ┆ 1     │
         # │ b     ┆ 3     │
         # └───────┴───────┘
-        values_counts = values.value_counts(sort=False).sort(values.name)
+        values_counts = values.value_counts(sort=False)
+        values_counts = values_counts.sort(values.name)  # pyright: ignore
         total = values.len()
 
         # s = pl.Series("amp", [0.2, 0.5, 0.5, 1.0])
@@ -116,16 +117,16 @@ class Dist(msgspec.Struct, frozen=True):
         # │ 1.0 ┆ 1     ┆ 0.25 ┆ 1.0  ┆ 0.25 │
         # └─────┴───────┴──────┴──────┴──────┘
         dist_df = (
-            values_counts.rename({values_counts.columns[0]: "val"})
+            values_counts.rename({values_counts.columns[0]: "val"})  # pyright: ignore
             .with_columns((pl.col("count") / total).alias("pdf"))
             .with_columns(
-                pl.when(pl.int_range(0, pl.len()) == pl.len() - 1)
+                pl.when(pl.int_range(0, pl.len()) == pl.len() - 1)  # pyright: ignore
                 .then(1.0)
-                .otherwise(pl.col("pdf").cum_sum().clip(0.0, 1.0))
+                .otherwise(pl.col("pdf").cum_sum().clip(0.0, 1.0))  # pyright: ignore
                 .alias("cdf")
             )
             .with_columns(
-                (1.0 - pl.col("cdf").shift(1, fill_value=0.0))
+                (1.0 - pl.col("cdf").shift(1, fill_value=0.0))  # pyright: ignore
                 .clip(0.0, 1.0)
                 .alias("ccdf"),
             )

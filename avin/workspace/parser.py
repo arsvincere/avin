@@ -3,6 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from pathlib import Path
+from typing import Any
 
 import tomli as tomllib
 
@@ -19,12 +20,12 @@ class Parser:
     @staticmethod
     def section(
         data: dict[str, object], name: str, file: str
-    ) -> dict[str, object]:
+    ) -> dict[str, Any]:
         raw = data.get(name)
         if not isinstance(raw, dict):
             raise ValueError(f"Missing or invalid [{name}] section in {file}")
 
-        return raw
+        return raw  # pyright: ignore
 
     @staticmethod
     def string(section: dict[str, object], key: str, file: str) -> str:

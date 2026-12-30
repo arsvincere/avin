@@ -36,10 +36,10 @@ class Watchlist:
     def __iter__(self) -> Iterator[InstrumentId]:
         return iter(self._iids)
 
-    def __getitem__(self, index) -> InstrumentId:
+    def __getitem__(self, index: int) -> InstrumentId:
         return self._iids[index]
 
-    def __contains__(self, item: object) -> bool:
+    def __contains__(self, item: InstrumentId) -> bool:
         return item in self._iids
 
     @property

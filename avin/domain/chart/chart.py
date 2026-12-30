@@ -7,6 +7,7 @@ import weakref
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterator
 from types import MethodType
+from typing import Any, overload
 
 from avin.core.id import Id
 from avin.domain.chart.bar import Bar
@@ -247,10 +248,21 @@ class Chart:
         self._bf_hooks = tuple(bf_hooks)
 
 
-def _make_weak[T: Callable[..., None]](callback: T) -> weakref.ref[T]:
+type _Callback = BarCallback | BackfillCallback
+
+
+@overload
+def _make_weak(callback: BarCallback) -> _WeakBarCallback: ...
+
+
+@overload
+def _make_weak(callback: BackfillCallback) -> _WeakBackfillCallback: ...
+
+
+def _make_weak(callback: _Callback) -> weakref.ref[Any]:
     match callback:
-        case MethodType():
-            return weakref.WeakMethod(callback)  # type: ignore[return-value]
+        case MethodType():  # pyright: ignore
+            return weakref.WeakMethod(callback)
         case _:
             return weakref.ref(callback)
 

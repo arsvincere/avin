@@ -114,10 +114,10 @@ class SyncPlan:
         watchlists = self._load_watchlists(spec)
         symbols = collect_symbols(spec, watchlists)
 
-        dl_bar_tasks = []
-        dl_tick_tasks = []
-        upd_tasks = []
-        conv_tasks = []
+        dl_bar_tasks: list[DownloadBarTask] = []
+        dl_tick_tasks: list[DownloadTickTask] = []
+        upd_tasks: list[UpdateTask] = []
+        conv_tasks: list[ConvertBarTask] = []
         for symbol in symbols:
             tasks = await self._plan_bar(port, spec, symbol, now)
             dl_bar_tasks.extend(tasks)
@@ -146,7 +146,7 @@ class SyncPlan:
         symbol: Symbol,
         now: Time,
     ) -> list[DownloadBarTask]:
-        result = []
+        result: list[DownloadBarTask] = []
         provider = spec.provider
         current_year = Year.from_time(now)
 
@@ -171,7 +171,7 @@ class SyncPlan:
         symbol: Symbol,
         now: Time,
     ) -> list[DownloadTickTask]:
-        result = []
+        result: list[DownloadTickTask] = []
         provider = spec.provider
         current_day = Day.from_time(now)
 
@@ -195,7 +195,7 @@ class SyncPlan:
         symbol: Symbol,
         now: Time,
     ) -> list[UpdateTask]:
-        result = []
+        result: list[UpdateTask] = []
         provider = spec.provider
 
         for rule in spec.download_bar:
@@ -217,7 +217,7 @@ class SyncPlan:
         symbol: Symbol,
         now: Time,
     ) -> list[ConvertBarTask]:
-        result = []
+        result: list[ConvertBarTask] = []
         provider = spec.provider
         current_year = Year.from_time(now)
 
@@ -272,7 +272,7 @@ class SyncPlan:
         return effective.to_days() if effective is not None else []
 
     def _load_watchlists(self, spec: GroupSpec) -> list[Watchlist]:
-        result = []
+        result: list[Watchlist] = []
         for name in spec.watchlist_names:
             wl = self._wl_svc.load(name)
             result.append(wl)

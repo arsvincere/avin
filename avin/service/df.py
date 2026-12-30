@@ -70,7 +70,7 @@ class DfMapper:
 
     @staticmethod
     def to_bars(df: pl.DataFrame) -> list[Bar]:
-        rows = df.select(
+        rows = df.select(  # pyright: ignore
             "open", "high", "low", "close", "volume", "timestamp"
         ).iter_rows()
 
@@ -107,7 +107,7 @@ class DfMapper:
 
     @staticmethod
     def to_ticks(df: pl.DataFrame) -> list[Tick]:
-        rows = df.select(
+        rows = df.select(  # pyright: ignore
             "side", "price", "quantity", "amount", "timestamp"
         ).iter_rows()
 

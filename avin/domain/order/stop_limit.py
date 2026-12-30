@@ -67,7 +67,7 @@ class StopLimitOrder(
                 f"Cannot trigger StopLimitOrder in status {self.status}"
             )
 
-        if new_ext_id is not None and not new_ext_id.strip():
+        if not new_ext_id.strip():
             raise ValueError("New external ID cannot be empty")
 
         return LimitOrder(
@@ -82,5 +82,5 @@ class StopLimitOrder(
             tif=self.tif,
             fills=(),
             status=OrderStatus.POSTED,
-            ext_id=new_ext_id if new_ext_id is not None else self.ext_id,
+            ext_id=new_ext_id,
         )

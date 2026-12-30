@@ -123,7 +123,7 @@ class DataStorage:
         path = self._root / last_key.path()
         last_ts = (
             pl.scan_parquet(path)
-            .select(pl.col("timestamp").max())
+            .select(pl.col("timestamp").max())  # pyright: ignore
             .collect()
             .item()
         )
@@ -174,7 +174,7 @@ class DataStorage:
             return None
 
         scans = [
-            pl.scan_parquet(path).filter(
+            pl.scan_parquet(path).filter(  # pyright: ignore
                 (pl.col("timestamp") >= time_range.begin.ts)
                 & (pl.col("timestamp") < time_range.end.ts)
             )

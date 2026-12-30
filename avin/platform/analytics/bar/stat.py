@@ -102,7 +102,7 @@ class BarStat:
         for feat in selected:
             exprs.append(_feat_expr(feat, decimals, sig))
 
-        return bars_df.select(exprs)
+        return bars_df.select(exprs)  # pyright: ignore
 
     @staticmethod
     def eval_dist(feat_df: pl.DataFrame, feat: BarFeat) -> Dist:
@@ -138,7 +138,7 @@ def _round_sig_expr(expr: pl.Expr, sig: int) -> pl.Expr:
     power = (sig - 1 - expr.abs().log10().floor()).cast(pl.Int32)
     scale = pl.lit(10.0).pow(power)
     return (
-        pl.when(expr == 0.0)
+        pl.when(expr == 0.0)  # pyright: ignore
         .then(0.0)
         .otherwise((expr * scale).round(0) / scale)
     )
@@ -157,10 +157,10 @@ def _feat_expr(feat: BarFeat, decimals: int, sig: int) -> pl.Expr:
         case BarFeat.BODY:
             return ((c - o).abs() / o * 100.0).round(decimals).alias(feat)
         case BarFeat.UPPER:
-            top = pl.max_horizontal(o, c)
+            top = pl.max_horizontal(o, c)  # pyright: ignore
             return ((h - top) / o * 100.0).round(decimals).alias(feat)
         case BarFeat.LOWER:
-            bot = pl.min_horizontal(o, c)
+            bot = pl.min_horizontal(o, c)  # pyright: ignore
             return ((bot - l) / o * 100.0).round(decimals).alias(feat)
         case BarFeat.VOL:
             return _round_sig_expr(v, sig).alias(feat)

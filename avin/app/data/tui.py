@@ -7,7 +7,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import DataTable, Footer, Header, Log, Sparkline, Static
 
 
-class MarketDataTui(App):
+class MarketDataTui(App[None]):
     CSS = """
     Screen { layout: vertical; }
     #body { height: 1fr; }
@@ -34,5 +34,5 @@ class MarketDataTui(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        table = self.query_one("#instruments", DataTable)
+        table = self.query_one("#instruments", DataTable[str])
         table.add_columns("Provider", "Exchange", "Category", "Cached")

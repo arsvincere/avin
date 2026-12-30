@@ -70,41 +70,41 @@ class LiveMainWindow(QMainWindow):
     def _setup_dock_manager(self) -> None:
         # Включает живую перерисовку виджетов прямо во время перетаскивания
         # сплиттера между панелями
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.OpaqueSplitterResize, True
         )
         # Отслеживает, в какой именно док-панели сейчас находится фокус ввода
         # QApplication.focusWidget(), и помечает её активной
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.FocusHighlighting, True
         )
         # Убирает кнопку закрытия [X] с активной вкладки
         # (закрытие остаётся доступным через контекстное меню вкладки)
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.ActiveTabHasCloseButton, False
         )
         # Убирает кнопку закрытия области [X] из заголовка дока
         # (закрытие остаётся доступным через контекстное меню вкладки)
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.DockAreaHasCloseButton, False
         )
         # Убирает кнопку открепления (undock) из заголовка дока
         # (открепить панель можно перетаскиванием или через контекстное меню)
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.DockAreaHasUndockButton, False
         )
         # Убирает выпадающую стрелку списка вкладок (▼) из заголовка дока
-        QtAds.CDockManager.setConfigFlag(
+        QtAds.CDockManager.setConfigFlag(  # pyright: ignore
             QtAds.CDockManager.eConfigFlag.DockAreaHasTabsMenuButton, False
         )
         # Включает механизм автоскрытия панелей (pin/unpin к краям окна,
         # как в IDE/VS Code), но без добавления кнопки-булавки в заголовок
-        QtAds.CDockManager.setAutoHideConfigFlags(
+        QtAds.CDockManager.setAutoHideConfigFlags(  # pyright: ignore
             QtAds.CDockManager.eAutoHideFlag.AutoHideFeatureEnabled
         )
 
         self._dock_manager = QtAds.CDockManager(self)
-        self._dock_manager.setStyleSheet("")
+        self._dock_manager.setStyleSheet("")  # pyright: ignore
 
     def _setup_central_widget(self) -> None:
         label = QLabel("Hello, AVIN!", parent=self)
@@ -112,8 +112,8 @@ class LiveMainWindow(QMainWindow):
 
         dock = QtAds.CDockWidget("Chart", self)
         dock.setObjectName("ChartDock")
-        dock.setWidget(label)
-        self._dock_manager.setCentralWidget(dock)
+        dock.setWidget(label)  # pyright: ignore
+        self._dock_manager.setCentralWidget(dock)  # pyright: ignore
 
     def _setup_watchlist_dock(self) -> None:
         widget = WatchlistWidget(self._ui, parent=self)
@@ -124,7 +124,7 @@ class LiveMainWindow(QMainWindow):
         #     QtAds.DockWidgetArea.LeftDockWidgetArea, dock
         # )
         dock = self._create_dock("Watchlist", "WatchlistDock", widget)
-        self._dock_manager.addDockWidget(
+        self._dock_manager.addDockWidget(  # pyright: ignore
             QtAds.DockWidgetArea.LeftDockWidgetArea, dock
         )
 
@@ -132,8 +132,8 @@ class LiveMainWindow(QMainWindow):
         widget = AccountWidget(self._ui, parent=self)
         dock = QtAds.CDockWidget("Account", self)
         dock.setObjectName("AccountDock")
-        dock.setWidget(widget)
-        self._dock_manager.addDockWidget(
+        dock.setWidget(widget)  # pyright: ignore
+        self._dock_manager.addDockWidget(  # pyright: ignore
             QtAds.DockWidgetArea.BottomDockWidgetArea, dock
         )
 
@@ -143,8 +143,8 @@ class LiveMainWindow(QMainWindow):
 
         dock = QtAds.CDockWidget("Order Book", self)
         dock.setObjectName("RightDock")
-        dock.setWidget(label)
-        self._dock_manager.addDockWidget(
+        dock.setWidget(label)  # pyright: ignore
+        self._dock_manager.addDockWidget(  # pyright: ignore
             QtAds.DockWidgetArea.RightDockWidgetArea, dock
         )
 
@@ -157,9 +157,9 @@ class LiveMainWindow(QMainWindow):
     ) -> QtAds.CDockWidget:
         dock = QtAds.CDockWidget(title, self)
         dock.setObjectName(object_name)
-        dock.setWidget(widget)
+        dock.setWidget(widget)  # pyright: ignore
         if closable:
-            dock.setFeature(_DELETE_ON_CLOSE, True)
+            dock.setFeature(_DELETE_ON_CLOSE, True)  # pyright: ignore
 
         return dock
 

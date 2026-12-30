@@ -26,15 +26,9 @@ class TimeRange(msgspec.Struct, frozen=True):
         return self.begin <= value < self.end
 
     def __and__(self, other: TimeRange) -> TimeRange | None:
-        if not isinstance(other, TimeRange):
-            return NotImplemented
-
         return self.intersect(other)
 
     def __or__(self, other: TimeRange) -> TimeRange | None:
-        if not isinstance(other, TimeRange):
-            return NotImplemented
-
         return self.union(other)
 
     @property

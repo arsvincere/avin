@@ -156,7 +156,7 @@ class Bus:
             self._dispatching = False
 
     def _dispatch(self, kind: _Kind, item: Any) -> None:
-        item_type = type(item)
+        item_type: type[Any] = type(item)  # pyright: ignore
         match kind:
             case _Kind.SEND:
                 handler = self._handlers.get(item_type)

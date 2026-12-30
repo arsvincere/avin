@@ -22,12 +22,12 @@ class _KeyedEnum(Protocol):
     def from_key(cls, key: str) -> Self: ...
 
 
-class EnumKeyChoice[E: _KeyedEnum](click.Choice):
+class EnumKeyChoice[E: _KeyedEnum](click.Choice):  # pyright: ignore
     def __init__(self, enum_cls: type[E]) -> None:
         self._enum_cls = enum_cls
         members = cast(Iterable[E], enum_cls)
         choices = [m.key() for m in members]
-        super().__init__(choices, case_sensitive=False)
+        super().__init__(choices, case_sensitive=False)  # pyright: ignore
 
     def convert(
         self,
@@ -37,11 +37,11 @@ class EnumKeyChoice[E: _KeyedEnum](click.Choice):
     ) -> E:
         if isinstance(value, self._enum_cls):
             return value
-        key = super().convert(value, param, ctx)
-        return self._enum_cls.from_key(key)
+        key = super().convert(value, param, ctx)  # pyright: ignore
+        return self._enum_cls.from_key(key)  # pyright: ignore
 
 
-class InstrumentIdType(click.ParamType):
+class InstrumentIdType(click.ParamType):  # pyright: ignore
     name = "instrument"
 
     def convert(
@@ -59,7 +59,7 @@ class InstrumentIdType(click.ParamType):
             self.fail(str(exc), param, ctx)
 
 
-class YearType(click.ParamType):
+class YearType(click.ParamType):  # pyright: ignore
     name = "year"
 
     def convert(

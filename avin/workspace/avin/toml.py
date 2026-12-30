@@ -6,6 +6,8 @@ from pathlib import Path
 
 import tomli as tomllib
 
+from avin.workspace.parser import Parser
+
 
 class AvinToml:
     def __init__(self, path: Path) -> None:
@@ -76,17 +78,11 @@ class AvinToml:
         return self._dirs["lab"]
 
     def _parse_dirs(self, data: dict[str, object]) -> dict[str, Path]:
-        dirs_section = data.get("dirs")
-        if not isinstance(dirs_section, dict):
-            raise ValueError("Missing or invalid [dirs] section in AVIN.toml")
+        dirs_section = Parser.section(data, "dirs", "AVIN.toml")
 
         resolved: dict[str, Path] = {}
         for key in _REQUIRED_DIRS:
-            raw = dirs_section.get(key)
-            if not isinstance(raw, str) or not raw.strip():
-                raise ValueError(
-                    f"Missing or invalid path for 'dirs.{key}' in AVIN.toml"
-                )
+            raw = Parser.string(dirs_section, f"dirs.{key}", "AVIN.toml")
 
             if raw.startswith("~") or "$" in raw:
                 raise ValueError(

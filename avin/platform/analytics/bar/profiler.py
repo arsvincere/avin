@@ -142,7 +142,7 @@ class BarProfiler:
     ) -> None:
         md = MarketData.from_tf(tf)
         bars_df = self._svc.asset.load_df_range(asset, md, time_range)
-        bars_df = bars_df.filter(pl.col("volume") > 0)
+        bars_df = bars_df.filter(pl.col("volume") > 0)  # pyright: ignore
         if bars_df.is_empty():
             log.warning(f"No bars with volume > 0 for {asset.iid} {tf}")
             return
