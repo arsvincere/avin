@@ -4,7 +4,7 @@
 
 import msgspec
 
-from avin.core.fmt import Align, format_int, format_table
+from avin.core.fmt import Align, Fmt
 from avin.service.data.syncer.task import (
     ConvertBarTask,
     DownloadBarTask,
@@ -61,16 +61,14 @@ class DataSyncResult(msgspec.Struct, frozen=True):
         headers = ("Action", "Tasks")
         aligns: tuple[Align, ...] = ("left", "right")
         rows = [
-            (label, format_int(len(tasks)))
-            for label, tasks in labels
-            if tasks
+            (label, Fmt.int(len(tasks))) for label, tasks in labels if tasks
         ]
         summary_label = (
             "Total planned:" if self.is_status else "Total synced:"
         )
-        summary = (summary_label, f"{format_int(self.total)} tasks")
+        summary = (summary_label, f"{Fmt.int(self.total)} tasks")
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,

@@ -7,7 +7,7 @@ from enum import IntEnum
 
 import msgspec
 
-from avin.core.fmt import format_compact, format_table
+from avin.core.fmt import Fmt
 from avin.platform.analytics.dist import Dist
 from avin.platform.analytics.sz import Sz
 
@@ -77,12 +77,12 @@ class SizeBins(msgspec.Struct, frozen=True):
 
     def __str__(self) -> str:
         rows = [
-            (str(s), format_compact(b), format_compact(e))
+            (str(s), Fmt.compact(b), Fmt.compact(e))
             for s, b, e in zip(
                 self.sizes, self.begins, self.ends, strict=True
             )
         ]
-        return format_table(("size", "begin", "end"), rows)
+        return Fmt.table(("size", "begin", "end"), rows)
 
     def size(self, val: float) -> Size:
         """Return quantile bucket Size for a given feature value."""

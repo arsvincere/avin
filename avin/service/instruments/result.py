@@ -4,7 +4,7 @@
 
 import msgspec
 
-from avin.core.fmt import Align, format_file_size, format_int, format_table
+from avin.core.fmt import Align, Fmt
 from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
 from avin.storage.instruments_key import InstrumentsKey
@@ -39,13 +39,13 @@ class InstrumentCacheResult(msgspec.Struct, frozen=True):
             (
                 str(pack.exchange),
                 str(pack.category),
-                format_int(len(pack)),
+                Fmt.int(len(pack)),
             )
             for pack in self.packs
         ]
-        summary = ("Total cached:", format_int(self.total))
+        summary = ("Total cached:", Fmt.int(self.total))
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,
@@ -90,18 +90,17 @@ class InstrumentInfoResult(msgspec.Struct, frozen=True):
                 str(key.provider),
                 str(key.exchange),
                 str(key.category),
-                format_int(count),
-                format_file_size(size),
+                Fmt.int(count),
+                Fmt.file_size(size),
             )
             for key, count, size in self.items
         ]
         summary = (
             "Total:",
-            f"{format_int(self.total_count)} "
-            f"({format_file_size(self.total_size)})",
+            f"{Fmt.int(self.total_count)} ({Fmt.file_size(self.total_size)})",
         )
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,

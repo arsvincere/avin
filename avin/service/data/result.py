@@ -4,13 +4,7 @@
 
 import msgspec
 
-from avin.core.fmt import (
-    Align,
-    format_file_size,
-    format_int,
-    format_table,
-    format_years,
-)
+from avin.core.fmt import Align, Fmt
 from avin.domain.chrono.day import Day
 from avin.domain.chrono.year import Year
 from avin.domain.data.bar_pack import BarPack
@@ -69,18 +63,18 @@ class DataInfoResult(msgspec.Struct, frozen=True):
                     str(provider),
                     str(symbol),
                     str(md),
-                    format_years(years),
-                    format_file_size(group_size),
+                    Fmt.years(years),
+                    Fmt.file_size(group_size),
                 )
             )
 
         summary = (
             "Total:",
-            f"{format_int(self.total_files)} files "
-            f"({format_file_size(self.total_size)})",
+            f"{Fmt.int(self.total_files)} files "
+            f"({Fmt.file_size(self.total_size)})",
         )
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,
@@ -147,13 +141,13 @@ class DataDownloadResult:
             (
                 str(period),
                 str(self._md),
-                format_int(count),
+                Fmt.int(count),
             )
             for period, count in self._items
         ]
-        summary = ("Total downloaded:", format_int(self.total))
+        summary = ("Total downloaded:", Fmt.int(self.total))
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,
@@ -195,13 +189,13 @@ class DataConvertResult(msgspec.Struct, frozen=True):
                 str(year),
                 str(self.source),
                 str(self.target),
-                format_int(count),
+                Fmt.int(count),
             )
             for year, count in self.items
         ]
-        summary = ("Total converted:", format_int(self.total))
+        summary = ("Total converted:", Fmt.int(self.total))
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,
@@ -244,17 +238,17 @@ class DataUpdateResult(msgspec.Struct, frozen=True):
                 str(item.symbol),
                 str(item.md),
                 item.period,
-                format_int(item.count),
+                Fmt.int(item.count),
             )
             for item in self.items
         ]
         summary = (
             "Total updated:",
-            f"{format_int(self.instruments_count)} instruments "
-            f"({format_int(self.total)} records)",
+            f"{Fmt.int(self.instruments_count)} instruments "
+            f"({Fmt.int(self.total)} records)",
         )
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,

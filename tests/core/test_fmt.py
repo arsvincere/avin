@@ -3,30 +3,22 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import pytest
-from avin.core.fmt import (
-    format_compact,
-    format_file_size,
-    format_float,
-    format_int,
-    format_table,
-    format_years,
-    truncate,
-)
+from avin.core.fmt import Fmt
 
 
 def test_truncate() -> None:
-    assert truncate("BTCUSDT", max_len=10) == "BTCUSDT"
-    assert truncate("1234567890", max_len=10) == "1234567890"
-    assert truncate("12345678901", max_len=10) == "1234567..."
+    assert Fmt.truncate("BTCUSDT", max_len=10) == "BTCUSDT"
+    assert Fmt.truncate("1234567890", max_len=10) == "1234567890"
+    assert Fmt.truncate("12345678901", max_len=10) == "1234567..."
 
 
 def test_format_int_and_float() -> None:
-    assert format_int(0) == "0"
-    assert format_int(12345) == "12 345"
-    assert format_int(-1_234_567) == "-1 234 567"
+    assert Fmt.int(0) == "0"
+    assert Fmt.int(12345) == "12 345"
+    assert Fmt.int(-1_234_567) == "-1 234 567"
 
-    assert format_float(12.5) == "12.5"
-    assert format_float(1.2e-5) == "0.000012"
+    assert Fmt.float(12.5) == "12.5"
+    assert Fmt.float(1.2e-5) == "0.000012"
 
 
 @pytest.mark.parametrize(
@@ -45,7 +37,7 @@ def test_format_int_and_float() -> None:
     ],
 )
 def test_format_compact(value: float, expected: str) -> None:
-    assert format_compact(value) == expected
+    assert Fmt.compact(value) == expected
 
 
 @pytest.mark.parametrize(
@@ -62,19 +54,19 @@ def test_format_compact(value: float, expected: str) -> None:
     ],
 )
 def test_format_file_size(num_bytes: int, expected: str) -> None:
-    assert format_file_size(num_bytes) == expected
+    assert Fmt.file_size(num_bytes) == expected
 
 
 def test_format_years() -> None:
-    assert format_years([2025]) == "2025"
-    assert format_years([2026, 2024, 2025, 2025]) == "2024-2026"
-    assert format_years([2020, 2022, 2023, 2024, 2026]) == (
+    assert Fmt.years([2025]) == "2025"
+    assert Fmt.years([2026, 2024, 2025, 2025]) == "2024-2026"
+    assert Fmt.years([2020, 2022, 2023, 2024, 2026]) == (
         "2020, 2022-2024, 2026"
     )
 
 
 def test_format_table_with_border_and_summary() -> None:
-    table = format_table(
+    table = Fmt.table(
         headers=["Name", "Count"],
         rows=[["BTC", "10"], ["ETH", "200"]],
         alignments=["left", "right"],
@@ -87,7 +79,7 @@ def test_format_table_with_border_and_summary() -> None:
     assert lines[4] == "│ ETH  │   200 │"
     assert lines[5] == "└──────┴───────┘"
 
-    with_summary = format_table(
+    with_summary = Fmt.table(
         headers=["A", "B"],
         rows=[["1", "2"]],
         summary=("Total cached instruments:", "123 456"),
@@ -99,7 +91,7 @@ def test_format_table_with_border_and_summary() -> None:
 
 
 def test_format_table_without_border() -> None:
-    plain = format_table(
+    plain = Fmt.table(
         headers=["Name", "Val"],
         rows=[["BTC", "10"], ["ETH", "200"]],
         alignments=["left", "right"],

@@ -7,7 +7,7 @@ from bisect import bisect_right
 import msgspec
 import polars as pl
 
-from avin.core.fmt import format_compact, format_table
+from avin.core.fmt import Fmt
 
 
 class Dist(msgspec.Struct, frozen=True):
@@ -23,14 +23,14 @@ class Dist(msgspec.Struct, frozen=True):
             ("...", "...", "...", "...")
             if i < 0
             else (
-                format_compact(self.vals[i]),
+                Fmt.compact(self.vals[i]),
                 f"{self.pdf_vals[i]:.4f}",
                 f"{self.cdf_vals[i]:.4f}",
                 f"{self.ccdf_vals[i]:.4f}",
             )
             for i in idxs
         ]
-        return format_table(("val", "pdf", "cdf", "ccdf"), rows)
+        return Fmt.table(("val", "pdf", "cdf", "ccdf"), rows)
 
     def pdf(self, value: float) -> float:
         """Probability Density Function (PDF) / Probability Mass Function

@@ -7,7 +7,7 @@ from enum import IntEnum
 
 import msgspec
 
-from avin.core.fmt import format_compact, format_table
+from avin.core.fmt import Fmt
 from avin.platform.analytics.dist import Dist
 
 
@@ -64,10 +64,10 @@ class SzBins(msgspec.Struct, frozen=True):
 
     def __str__(self) -> str:
         rows = [
-            (s.name, format_compact(b), format_compact(e))
+            (s.name, Fmt.compact(b), Fmt.compact(e))
             for s, b, e in zip(self.szs, self.begins, self.ends, strict=True)
         ]
-        return format_table(("sz", "begin", "end"), rows)
+        return Fmt.table(("sz", "begin", "end"), rows)
 
     def sz(self, val: float) -> Sz:
         """Return quantile bucket Sz for a given feature value."""

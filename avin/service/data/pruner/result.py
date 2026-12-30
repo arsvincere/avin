@@ -4,13 +4,7 @@
 
 import msgspec
 
-from avin.core.fmt import (
-    Align,
-    format_file_size,
-    format_int,
-    format_table,
-    format_years,
-)
+from avin.core.fmt import Align, Fmt
 from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
@@ -65,18 +59,18 @@ class DataPruneResult(msgspec.Struct, frozen=True):
                     str(provider),
                     str(symbol),
                     str(md),
-                    format_years(years),
-                    format_file_size(group_size),
+                    Fmt.years(years),
+                    Fmt.file_size(group_size),
                 )
             )
 
         summary = (
             "Total removed:",
-            f"{format_int(self.total_files)} files "
-            f"({format_file_size(self.total_size)})",
+            f"{Fmt.int(self.total_files)} files "
+            f"({Fmt.file_size(self.total_size)})",
         )
 
-        return format_table(
+        return Fmt.table(
             headers,
             rows,
             alignments=aligns,

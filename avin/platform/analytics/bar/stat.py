@@ -7,15 +7,13 @@ from enum import StrEnum
 
 import msgspec
 import polars as pl
-from avin.core.fmt import format_compact, format_int, format_table
+from avin.core.fmt import Fmt
 from avin.domain.chrono.time import Time
 from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.platform.analytics.dist import Dist
 from avin.platform.analytics.size import SizeBins
 from avin.platform.analytics.sz import SzBins
-
-# TODO: кажется это все уезжает в avin/feature/bar
 
 
 class BarFeat(StrEnum):
@@ -45,13 +43,13 @@ class BarFeatSummary(msgspec.Struct, frozen=True):
         headers = ("feat", "min", "max", "avg", "median", "mode")
         row = (
             self.feat.value,
-            format_compact(self.min),
-            format_compact(self.max),
-            format_compact(self.avg),
-            format_compact(self.median),
-            format_compact(self.mode),
+            Fmt.compact(self.min),
+            Fmt.compact(self.max),
+            Fmt.compact(self.avg),
+            Fmt.compact(self.median),
+            Fmt.compact(self.mode),
         )
-        return format_table(headers, [row], border=False)
+        return Fmt.table(headers, [row], border=False)
 
 
 class BarSummary(msgspec.Struct, frozen=True):
@@ -68,23 +66,23 @@ class BarSummary(msgspec.Struct, frozen=True):
     def __str__(self) -> str:
         title = (
             f"{self.iid} [{self.tf}]  "
-            f"bars={format_int(self.count)}  "
+            f"bars={Fmt.int(self.count)}  "
             f"({self.begin} - {self.end})"
         )
         headers = ("feat", "min", "max", "avg", "median", "mode")
         rows = [
             (
                 fs.feat.value,
-                format_compact(fs.min),
-                format_compact(fs.max),
-                format_compact(fs.avg),
-                format_compact(fs.median),
-                format_compact(fs.mode),
+                Fmt.compact(fs.min),
+                Fmt.compact(fs.max),
+                Fmt.compact(fs.avg),
+                Fmt.compact(fs.median),
+                Fmt.compact(fs.mode),
             )
             for fs in self.feats.values()
         ]
         aligns = ("left", "right", "right", "right", "right", "right")
-        table = format_table(headers, rows, alignments=aligns, border=False)
+        table = Fmt.table(headers, rows, alignments=aligns, border=False)
         return f"{title}\n{table}"
 
     def get(self, feat: BarFeat) -> BarFeatSummary | None:

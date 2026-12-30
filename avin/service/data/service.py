@@ -10,12 +10,12 @@ from avin.domain.instrument.symbol import Symbol
 from avin.service.data.converter import DataConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.pruner.pruner import DataPruner
+from avin.service.data.pruner.result import DataPruneResult
 from avin.service.data.result import (
     DataConvertResult,
     DataDeleteResult,
     DataDownloadResult,
     DataInfoResult,
-    DataPruneResult,
     DataUpdateItem,
     DataUpdateResult,
 )
