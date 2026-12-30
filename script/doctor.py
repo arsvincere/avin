@@ -3,10 +3,10 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import subprocess
-import tomllib
 from pathlib import Path
 
 import msgspec
+import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"

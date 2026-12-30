@@ -17,7 +17,7 @@ class Service:
     def __init__(self, wsp: Workspace) -> None:
         self._wsp = wsp
 
-        self._gateway: PortService | None = None
+        self._port: PortService | None = None
         self._instruments: InstrumentsService | None = None
         self._data: DataService | None = None
         self._assets: AssetService | None = None
@@ -27,10 +27,10 @@ class Service:
 
     @property
     def port(self) -> PortService:
-        if self._gateway is None:
-            self._gateway = PortService(self._wsp)
+        if self._port is None:
+            self._port = PortService(self._wsp)
 
-        return self._gateway
+        return self._port
 
     @property
     def instruments(self) -> InstrumentsService:
@@ -46,7 +46,9 @@ class Service:
     def data(self) -> DataService:
         if self._data is None:
             storage = Storage.market_data(self._wsp.dirs.market_data)
-            self._data = DataService(self._wsp, storage, self.port)
+            self._data = DataService(
+                self._wsp, storage, self.port, self.watchlist
+            )
 
         return self._data
 

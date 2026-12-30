@@ -2,8 +2,9 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import tomllib
 from pathlib import Path
+
+import tomli as tomllib
 
 
 class AvinToml:

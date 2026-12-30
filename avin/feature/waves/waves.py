@@ -229,32 +229,34 @@ class Waves:
 
         cum_vol = self._cum_vol
         prev_vol = cum_vol[-1] if cum_vol else 0.0
-        cum_vol.append(prev_vol + bar.v)
+        cum_vol.append(prev_vol + bar.volume)
 
         cum_val = self._cum_val
         prev_val = cum_val[-1] if cum_val else 0.0
-        cum_val.append(prev_val + bar.v * bar.c)
+        cum_val.append(prev_val + bar.volume * bar.close)
 
         prev = self._prev_bar
         extrs = self._extr[0]
         if prev is None:
             self._prev_bar = bar
-            if bar.c >= bar.o:
-                extrs.append(Extr(bar.t, R0, MAX, bar.h, idx))
+            if bar.close >= bar.open:
+                extrs.append(Extr(bar.time, R0, MAX, bar.high, idx))
             else:
-                extrs.append(Extr(bar.t, R0, MIN, bar.l, idx))
+                extrs.append(Extr(bar.time, R0, MIN, bar.low, idx))
             return
 
         now = extrs[-1]
         if now.kind is MAX:
-            if bar.h > prev.h:
-                extrs[-1] = Extr(bar.t, R0, MAX, bar.h, idx)
+            if bar.high > prev.high:
+                extrs[-1] = Extr(bar.time, R0, MAX, bar.high, idx)
             else:
-                self._commit_extr(0, now, Extr(bar.t, R0, MIN, bar.l, idx))
-        elif bar.l < prev.l:
-            extrs[-1] = Extr(bar.t, R0, MIN, bar.l, idx)
+                self._commit_extr(
+                    0, now, Extr(bar.time, R0, MIN, bar.low, idx)
+                )
+        elif bar.low < prev.low:
+            extrs[-1] = Extr(bar.time, R0, MIN, bar.low, idx)
         else:
-            self._commit_extr(0, now, Extr(bar.t, R0, MAX, bar.h, idx))
+            self._commit_extr(0, now, Extr(bar.time, R0, MAX, bar.high, idx))
 
         self._prev_bar = bar
 

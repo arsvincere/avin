@@ -115,7 +115,7 @@ class ChartHandler:
         assert chart is not None
 
         history_port = self._state.port.history_port(iid.provider)
-        end = chart.first.t  # type: ignore
+        end = chart.first.time  # type: ignore
         begin = Time(end.ts - bars_count * tf.nanos)
         time_range = TimeRange(begin, end)
         bars = await history_port.fetch_bars(iid.symbol, tf, time_range)

@@ -54,6 +54,16 @@ class DataStorage:
 
         return sum(p.stat().st_size for p in target.rglob("*") if p.is_file())
 
+    def available_providers(self) -> list[Provider]:
+        if not self._root.is_dir():
+            return []
+
+        return [
+            provider
+            for provider in Provider
+            if (self._root / provider.key()).is_dir()
+        ]
+
     def available_years(self, md_key: DataKey) -> list[Year]:
         if not md_key.is_md:
             raise ValueError(

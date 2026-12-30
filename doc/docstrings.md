@@ -1,3 +1,5 @@
+До релиза докстринги не пишем. Заметки на будущее:
+
 # Docstrings
 
 * Type: назначение, смысл объекта, invariants, happy path examples.
@@ -32,9 +34,7 @@
 
 # Comments
 
-Comment объясняет неочевидную причину, constraint, risk, workaround или trade-off.
-
-Не должен пересказывать то, что и так видно из кода.
+Comment объясняет неочевидную причину, constraint, risk, workaround или trade-off. Не пересказывать то, что и так очевидно из кода.
 
 # No docs
 
@@ -44,52 +44,33 @@ Comment объясняет неочевидную причину, constraint, ri
 
 # File header
 
-Code files в AVIN используют единый project header:
+Code files в AVIN используют единый project header. После header должна находиться одна пустая строка.
 
 ```rust
-// ───────────────────────────────────────────────────────────────────────────
-// AVIN
-// Understand the market before trading it.
-//
-// https://avin.info
-// ───────────────────────────────────────────────────────────────────────────
+// ┌─  AVIN ────────────────────────────────────────────────────────────────┐
+// │  Understand the market before trading it.                               │
+// └───────────────────────────────────────────────────── https://avin.info ─┘
 ```
 
 ```python
-# ────────────────────────────────────────────────────────────────────────────
-#  AVIN
-#  Understand the market before trading it.
-#
-#  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
 ```
 
-Header располагается в начале Rust/Python file.
+## Critical File Header!
 
-После header должна находиться одна пустая строка.
-
-## Critical Empty Line
-
-The empty line in the file header comment is mandatory.
-
-Do not remove it.
+The file header is mandatory. Do not remove it.
 
 Historical context:
-During the development of AVIN, the team spent about an hour discussing whether this empty line should exist.
+During the development of AVIN, the team spent about an hour discussing whether this header should exist. The conclusion was unanimous: it looks better. Therefore the file header became part of the project culture.
 
-The conclusion was unanimous:
-
-It looks better.
-
-Therefore the empty line became part of the project culture.
-
-WARNING
-
-Attempts to remove the empty line may lead to:
+WARNING:
+Attempts to remove the file header may lead to:
 * reduced code beauty;
 * angry technical director;
 * disappointed corporate culture director;
 * undefined behavior.
 
-CRITICAL
-Understand the empty line before deleting it.
+CRITICAL:
+Understand the file header before deleting it.

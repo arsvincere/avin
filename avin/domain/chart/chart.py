@@ -96,7 +96,7 @@ class Chart:
         if bar is None:
             return None
 
-        return bar.c
+        return bar.close
 
     @property
     def is_empty(self) -> bool:
@@ -110,14 +110,14 @@ class Chart:
         if from_t > till_t:
             raise ValueError("Chart select from_t > till_t")
 
-        left = bisect_left(self._bars, from_t, key=lambda b: b.t)
-        right = bisect_right(self._bars, till_t, key=lambda b: b.t)
+        left = bisect_left(self._bars, from_t, key=lambda b: b.time)
+        right = bisect_right(self._bars, till_t, key=lambda b: b.time)
 
         return self._bars[left:right]
 
     def select_range(self, time_range: TimeRange) -> list[Bar]:
-        left = bisect_left(self._bars, time_range.begin, key=lambda b: b.t)
-        right = bisect_left(self._bars, time_range.end, key=lambda b: b.t)
+        left = bisect_left(self._bars, time_range.begin, key=lambda b: b.time)
+        right = bisect_left(self._bars, time_range.end, key=lambda b: b.time)
 
         return self._bars[left:right]
 
@@ -131,20 +131,20 @@ class Chart:
         last_bar = self._bars[-1]
 
         # 2. Самый частый случай — обновление текущего последнего бара.
-        if bar.t == last_bar.t:
+        if bar.time == last_bar.time:
             self._bars[-1] = bar
             self._notify_upd(bar)
             return BarAddResult.UPDATED
 
         # 3. Новый правый бар — добавляем в конец.
-        if bar.t > last_bar.t:
+        if bar.time > last_bar.time:
             self._bars.append(bar)
             self._notify_new(bar)
             return BarAddResult.NEW
 
         # 4. Редкий случай — бар из прошлого: ищем позицию через bisect.
-        index = bisect_left(self._bars, bar.t, key=lambda b: b.t)
-        if self._bars[index].t == bar.t:
+        index = bisect_left(self._bars, bar.time, key=lambda b: b.time)
+        if self._bars[index].time == bar.time:
             if self._bars[index] == bar:
                 return BarAddResult.IGNORED
             self._bars[index] = bar
@@ -165,13 +165,13 @@ class Chart:
             self._notify_backfill(bars)
             return bars
 
-        first_t = self._bars[0].t
-        if bars[-1].t < first_t:
+        first_t = self._bars[0].time
+        if bars[-1].time < first_t:
             self._bars = [*bars, *self._bars]
             self._notify_backfill(bars)
             return bars
 
-        cut = bisect_left(bars, first_t, key=lambda b: b.t)
+        cut = bisect_left(bars, first_t, key=lambda b: b.time)
         added = list(bars[:cut])
         if not added:
             return []

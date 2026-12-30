@@ -87,12 +87,12 @@ class BybitWsBarItem(msgspec.Struct, frozen=True):
 
     def to_bar(self) -> Bar:
         return Bar(
-            t=Time(self.start * MILLI),
-            o=float(self.open),
-            h=float(self.high),
-            l=float(self.low),
-            c=float(self.close),
-            v=float(self.volume),
+            time=Time(self.start * MILLI),
+            open=float(self.open),
+            high=float(self.high),
+            low=float(self.low),
+            close=float(self.close),
+            volume=float(self.volume),
         )
 
 
@@ -148,12 +148,12 @@ class BybitHttpBarResponse(msgspec.Struct, frozen=True):
 def _parse_http_bars(raw_bars: list[list[str]]) -> list[Bar]:
     bars = [
         Bar(
-            t=Time(int(item[0]) * MILLI),
-            o=float(item[1]),
-            h=float(item[2]),
-            l=float(item[3]),
-            c=float(item[4]),
-            v=float(item[5]),
+            time=Time(int(item[0]) * MILLI),
+            open=float(item[1]),
+            high=float(item[2]),
+            low=float(item[3]),
+            close=float(item[4]),
+            volume=float(item[5]),
         )
         for item in raw_bars
     ]

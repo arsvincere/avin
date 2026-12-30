@@ -2,7 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from collections.abc import Sequence
+import logging
 
 import msgspec
 
@@ -13,252 +13,325 @@ from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.symbol import Symbol
+from avin.domain.instrument.watchlist import Watchlist
 from avin.domain.port.history import HistoryPort
+from avin.service.data.helper import collect_symbols
 from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.task import (
-    ConvertTask,
-    DownloadTask,
+    ConvertBarTask,
+    DownloadBarTask,
+    DownloadTickTask,
     UpdateTask,
 )
 from avin.service.port.service import PortService
+from avin.service.watchlist.service import WatchlistService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
-from avin.workspace.data.toml import DataToml, ProviderConfig
+from avin.workspace.data.toml import DataToml, GroupSpec
+
+log = logging.getLogger(__name__)
 
 
-class ProviderPlan(msgspec.Struct, frozen=True):
+class GroupPlan(msgspec.Struct, frozen=True):
     provider: Provider
-    downloads: tuple[DownloadTask, ...]
+    download_bars: tuple[DownloadBarTask, ...]
+    download_ticks: tuple[DownloadTickTask, ...]
     updates: tuple[UpdateTask, ...]
-    converts: tuple[ConvertTask, ...]
+    converts: tuple[ConvertBarTask, ...]
 
 
 class SyncPlan:
-    def __init__(self, plans: Sequence[ProviderPlan]) -> None:
-        self._plans = tuple(plans)
+    def __init__(
+        self,
+        config: DataToml,
+        storage: DataStorage,
+        port_svc: PortService,
+        wl_svc: WatchlistService,
+        force: bool,
+    ) -> None:
+        self._config = config
+        self._storage = storage
+        self._port_svc = port_svc
+        self._wl_svc = wl_svc
+        self._force = force
+        self._plans: list[GroupPlan] = []
 
     @property
-    def plans(self) -> tuple[ProviderPlan, ...]:
+    def group_plans(self) -> list[GroupPlan]:
         return self._plans
 
     @property
-    def download_tasks(self) -> tuple[DownloadTask, ...]:
-        return tuple(t for p in self._plans for t in p.downloads)
+    def download_bar_tasks(self) -> list[DownloadBarTask]:
+        return [task for plan in self._plans for task in plan.download_bars]
 
     @property
-    def update_tasks(self) -> tuple[UpdateTask, ...]:
-        return tuple(t for p in self._plans for t in p.updates)
+    def download_tick_tasks(self) -> list[DownloadTickTask]:
+        return [task for plan in self._plans for task in plan.download_ticks]
 
     @property
-    def convert_tasks(self) -> tuple[ConvertTask, ...]:
-        return tuple(t for p in self._plans for t in p.converts)
+    def update_tasks(self) -> list[UpdateTask]:
+        return [task for plan in self._plans for task in plan.updates]
+
+    @property
+    def convert_tasks(self) -> list[ConvertBarTask]:
+        return [task for plan in self._plans for task in plan.converts]
+
+    async def build(self) -> None:
+        now = Time.now()
+
+        for spec in self._config.groups:
+            port = self._port_svc.history_port(spec.provider)
+            await port.connect()
+            try:
+                group_plan = await self._plan_group(port, spec, now)
+                self._plans.append(group_plan)
+            finally:
+                await port.disconnect()
 
     def to_status_result(self) -> DataSyncResult:
         return DataSyncResult(
-            downloaded=self.download_tasks,
-            updated=self.update_tasks,
-            converted=self.convert_tasks,
+            bars_downloaded=tuple(self.download_bar_tasks),
+            ticks_downloaded=tuple(self.download_tick_tasks),
+            updated=tuple(self.update_tasks),
+            converted=tuple(self.convert_tasks),
             is_status=True,
         )
 
-    @classmethod
-    async def build(
-        cls,
-        manifest: DataToml,
-        storage: DataStorage,
-        gateway_service: PortService,
-        force: bool = False,
-    ) -> SyncPlan:
-        now = Time.now()
-        current_year = Year.from_time(now)
-        plans: list[ProviderPlan] = []
-
-        for cfg in manifest.configs:
-            gate = gateway_service.history_port(cfg.provider)
-            await gate.connect()
-            try:
-                plan = await _plan_provider(
-                    cfg=cfg,
-                    gate=gate,
-                    storage=storage,
-                    now=now,
-                    current_year=current_year,
-                    force=force,
+    async def _plan_group(
+        self,
+        port: HistoryPort,
+        spec: GroupSpec,
+        now: Time,
+    ) -> GroupPlan:
+        available = port.available_data
+        for rule in spec.download_bar:
+            if rule.data not in available:
+                raise ValueError(
+                    f"Cannot sync {rule.data} for {spec.provider}: "
+                    "not supported by provider"
                 )
-                plans.append(plan)
-            finally:
-                await gate.disconnect()
 
-        return cls(plans)
+        watchlists = self._load_watchlists(spec)
+        symbols = collect_symbols(spec, watchlists)
 
+        dl_bar_tasks = []
+        dl_tick_tasks = []
+        upd_tasks = []
+        conv_tasks = []
+        for symbol in symbols:
+            tasks = await self._plan_bar(port, spec, symbol, now)
+            dl_bar_tasks.extend(tasks)
 
-async def _plan_provider(
-    cfg: ProviderConfig,
-    gate: HistoryPort,
-    storage: DataStorage,
-    now: Time,
-    current_year: Year,
-    force: bool,
-) -> ProviderPlan:
-    available = gate.available_data
-    for md in cfg.download:
-        if md not in available:
-            raise ValueError(
-                f"Cannot sync {md} for {cfg.provider}: "
-                "not supported by provider"
+            tasks = await self._plan_tick(port, spec, symbol, now)
+            dl_tick_tasks.extend(tasks)
+
+            tasks = await self._plan_update(spec, symbol, now)
+            upd_tasks.extend(tasks)
+
+            tasks = await self._plan_convert(port, spec, symbol, now)
+            conv_tasks.extend(tasks)
+
+        return GroupPlan(
+            provider=spec.provider,
+            download_bars=tuple(dl_bar_tasks),
+            download_ticks=tuple(dl_tick_tasks),
+            updates=tuple(upd_tasks),
+            converts=tuple(conv_tasks),
+        )
+
+    async def _plan_bar(
+        self,
+        port: HistoryPort,
+        spec: GroupSpec,
+        symbol: Symbol,
+        now: Time,
+    ) -> list[DownloadBarTask]:
+        result = []
+        provider = spec.provider
+        current_year = Year.from_time(now)
+
+        for rule in spec.download_bar:
+            md = rule.data
+            first_year = rule.begin
+
+            years = await self._target_years(
+                port, symbol, md, first_year, current_year
             )
+            for y in years:
+                task = DownloadBarTask(provider, symbol, md, y)
+                if self._need_download(task):
+                    result.append(task)
 
-    downloads: list[DownloadTask] = []
-    updates: list[UpdateTask] = []
-    converts: list[ConvertTask] = []
+        return result
 
-    for symbol in cfg.instruments:
-        await _plan_downloads(
-            symbol=symbol,
-            cfg=cfg,
-            gate=gate,
-            storage=storage,
-            now=now,
-            current_year=current_year,
-            force=force,
-            downloads=downloads,
-            updates=updates,
-        )
-        await _plan_converts(
-            symbol=symbol,
-            cfg=cfg,
-            gate=gate,
-            storage=storage,
-            current_year=current_year,
-            force=force,
-            converts=converts,
-        )
+    async def _plan_tick(
+        self,
+        port: HistoryPort,
+        spec: GroupSpec,
+        symbol: Symbol,
+        now: Time,
+    ) -> list[DownloadTickTask]:
+        result = []
+        provider = spec.provider
+        current_day = Day.from_time(now)
 
-    return ProviderPlan(
-        provider=cfg.provider,
-        downloads=tuple(downloads),
-        updates=tuple(updates),
-        converts=tuple(converts),
-    )
+        for rule in spec.download_tick:
+            md = rule.data
+            first_day = rule.begin
 
+            days = await self._target_days(
+                port, symbol, md, first_day, current_day
+            )
+            for day in days:
+                task = DownloadTickTask(provider, symbol, day)
+                if self._need_download(task):
+                    result.append(task)
 
-async def _plan_downloads(
-    symbol: Symbol,
-    cfg: ProviderConfig,
-    gate: HistoryPort,
-    storage: DataStorage,
-    now: Time,
-    current_year: Year,
-    force: bool,
-    downloads: list[DownloadTask],
-    updates: list[UpdateTask],
-) -> None:
-    provider = cfg.provider
-    for md in cfg.download:
-        first_year = cfg.first_year(md)
-        assert first_year is not None
+        return result
 
-        years = await _target_years(
-            gate, symbol, md, first_year, current_year
-        )
-        for y in years:
-            task = DownloadTask(provider, symbol, md, y)
-            if _need_download(storage, task, force):
-                downloads.append(task)
+    async def _plan_update(
+        self,
+        spec: GroupSpec,
+        symbol: Symbol,
+        now: Time,
+    ) -> list[UpdateTask]:
+        result = []
+        provider = spec.provider
 
-        if _need_update(storage, provider, symbol, md, now, force):
-            updates.append(UpdateTask(provider, symbol, md))
+        for rule in spec.download_bar:
+            md = rule.data
+            if self._need_update(provider, symbol, md, now):
+                result.append(UpdateTask(provider, symbol, md))
 
+        for rule in spec.download_tick:
+            md = rule.data
+            if self._need_update(provider, symbol, md, now):
+                result.append(UpdateTask(provider, symbol, md))
 
-async def _plan_converts(
-    symbol: Symbol,
-    cfg: ProviderConfig,
-    gate: HistoryPort,
-    storage: DataStorage,
-    current_year: Year,
-    force: bool,
-    converts: list[ConvertTask],
-) -> None:
-    provider = cfg.provider
-    for source, target in cfg.convert:
-        first_year = cfg.first_year(source)
-        assert first_year is not None
+        return result
 
-        years = await _target_years(
-            gate, symbol, source, first_year, current_year
-        )
-        for y in years:
-            task = ConvertTask(provider, symbol, source, target, y)
-            if _need_convert(storage, task, force):
-                converts.append(task)
+    async def _plan_convert(
+        self,
+        port: HistoryPort,
+        spec: GroupSpec,
+        symbol: Symbol,
+        now: Time,
+    ) -> list[ConvertBarTask]:
+        result = []
+        provider = spec.provider
+        current_year = Year.from_time(now)
 
+        for rule in spec.convert_bar:
+            source = rule.source
+            target = rule.target
+            first_year = spec.first_bar_year(source)
+            assert first_year is not None
 
-def _need_download(
-    storage: DataStorage,
-    task: DownloadTask,
-    force: bool,
-) -> bool:
-    if force:
-        return True
+            years = await self._target_years(
+                port, symbol, source, first_year, current_year
+            )
+            for y in years:
+                task = ConvertBarTask(provider, symbol, source, target, y)
+                if self._need_convert(task):
+                    result.append(task)
 
-    return not storage.is_exist(task.key)
+        return result
 
+    async def _target_years(
+        self,
+        port: HistoryPort,
+        symbol: Symbol,
+        md: MarketData,
+        first_year: Year,
+        current_year: Year,
+    ) -> list[Year]:
+        avail = await port.available_range(symbol, md)
+        if avail is None:
+            return []
 
-def _need_update(
-    storage: DataStorage,
-    provider: Provider,
-    symbol: Symbol,
-    md: MarketData,
-    now: Time,
-    force: bool,
-) -> bool:
-    if force:
-        return False
+        wanted = TimeRange.from_years(first_year, current_year)
+        effective = avail.intersect(wanted)
 
-    md_key = DataKey(provider, symbol, md)
-    last_t = storage.last_time(md_key)
-    if last_t is None:
-        return False
+        return effective.to_years() if effective is not None else []
 
-    if md.is_bar:
-        tf = md.to_tf()
-        return tf.end_frame(last_t) < tf.begin_frame(now)
+    async def _target_days(
+        self,
+        port: HistoryPort,
+        symbol: Symbol,
+        md: MarketData,
+        first_day: Day,
+        current_day: Day,
+    ) -> list[Day]:
+        avail = await port.available_range(symbol, md)
+        if avail is None:
+            return []
 
-    return Day.from_time(last_t).next().begin < Day.from_time(now).begin
+        wanted = TimeRange.from_days(first_day, current_day)
+        effective = avail.intersect(wanted)
 
+        return effective.to_days() if effective is not None else []
 
-def _need_convert(
-    storage: DataStorage,
-    task: ConvertTask,
-    force: bool,
-) -> bool:
-    if force:
-        return True
+    def _load_watchlists(self, spec: GroupSpec) -> list[Watchlist]:
+        result = []
+        for name in spec.watchlist_names:
+            wl = self._wl_svc.load(name)
+            result.append(wl)
 
-    if not storage.is_exist(task.target_key):
-        return True
+        return result
 
-    src_last = storage.last_time(task.source_key)
-    dst_last = storage.last_time(task.target_key)
-    assert src_last is not None
-    assert dst_last is not None
+    def _need_download(
+        self,
+        task: DownloadBarTask | DownloadTickTask,
+    ) -> bool:
+        if self._force:
+            return True
 
-    target_tf = task.target_md.to_tf()
-    return dst_last < target_tf.begin_frame(src_last)
+        return not self._storage.is_exist(task.key)
 
+    def _need_update(
+        self,
+        provider: Provider,
+        symbol: Symbol,
+        md: MarketData,
+        now: Time,
+    ) -> bool:
+        if self._force:
+            return False
 
-async def _target_years(
-    gate: HistoryPort,
-    symbol: Symbol,
-    md: MarketData,
-    first_year: Year,
-    current_year: Year,
-) -> list[Year]:
-    avail = await gate.available_range(symbol, md)
-    if avail is None:
-        return []
+        md_key = DataKey(provider, symbol, md)
+        last_t = self._storage.last_time(md_key)
+        if last_t is None:
+            return False
 
-    wanted = TimeRange.from_years(first_year, current_year)
-    effective = avail.intersect(wanted)
+        if md.is_bar:
+            tf = md.to_tf()
+            begin = tf.end_frame(last_t)
+            return begin < tf.begin_frame(now)
 
-    return effective.to_years() if effective is not None else []
+        # TODO: overload day_1 < day_2
+        if md.is_tick:
+            begin = Day.from_time(last_t).next().begin
+            return begin < Day.from_time(now).begin
+
+        raise NotImplementedError(f"{md} not implemented")
+
+    def _need_convert(
+        self,
+        task: ConvertBarTask,
+    ) -> bool:
+        if self._force:
+            return True
+
+        if not self._storage.is_exist(task.target_key):
+            return True
+
+        src_last = self._storage.last_time(task.source_key)
+        if src_last is None:
+            return True
+
+        dst_last = self._storage.last_time(task.target_key)
+        if dst_last is None:
+            return True
+
+        target_tf = task.target_md.to_tf()
+        return dst_last < target_tf.begin_frame(src_last)

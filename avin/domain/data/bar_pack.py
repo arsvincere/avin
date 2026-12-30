@@ -28,18 +28,20 @@ class BarPack:
         for bar in bars:
             _check_ohlcv(bar)
             if items:
-                prev_t = items[-1].t
-                if bar.t < prev_t:
+                prev_t = items[-1].time
+                if bar.time < prev_t:
                     raise ValueError("Bars must be sorted by time")
-                if bar.t == prev_t:
+                if bar.time == prev_t:
                     raise ValueError("Bars contain duplicate times")
 
-            if bar.t not in year_range:
-                raise ValueError(f"Bar time {bar.t} is outside year {year}")
-
-            if tf.begin_frame(bar.t) != bar.t:
+            if bar.time not in year_range:
                 raise ValueError(
-                    f"Bar time {bar.t} is not aligned to timeframe {tf}"
+                    f"Bar time {bar.time} is outside year {year}"
+                )
+
+            if tf.begin_frame(bar.time) != bar.time:
+                raise ValueError(
+                    f"Bar time {bar.time} is not aligned to timeframe {tf}"
                 )
 
             items.append(bar)
@@ -68,8 +70,8 @@ class BarPack:
     @property
     def time_range(self) -> TimeRange:
         return TimeRange(
-            self._bars[0].t,
-            self._tf.end_frame(self._bars[-1].t),
+            self._bars[0].time,
+            self._tf.end_frame(self._bars[-1].time),
         )
 
     @property
@@ -85,12 +87,12 @@ class BarPack:
         if not bars:
             return []
 
-        full_range = TimeRange(bars[0].t, tf.end_frame(bars[-1].t))
+        full_range = TimeRange(bars[0].time, tf.end_frame(bars[-1].time))
         packs: list[BarPack] = []
 
         for year in full_range.to_years():
-            left = bisect_left(bars, year.begin, key=lambda b: b.t)
-            right = bisect_left(bars, year.end, key=lambda b: b.t)
+            left = bisect_left(bars, year.begin, key=lambda b: b.time)
+            right = bisect_left(bars, year.end, key=lambda b: b.time)
             year_bars = bars[left:right]
             if not year_bars:
                 continue
@@ -102,20 +104,20 @@ class BarPack:
 
 def _check_ohlcv(bar: Bar) -> None:
     for name, value in (
-        ("open", bar.o),
-        ("high", bar.h),
-        ("low", bar.l),
-        ("close", bar.c),
-        ("volume", bar.v),
+        ("open", bar.open),
+        ("high", bar.high),
+        ("low", bar.low),
+        ("close", bar.close),
+        ("volume", bar.volume),
     ):
         if not math.isfinite(value):
             raise ValueError(f"Bar '{name}' must be finite, got {value!r}")
 
-    if not bar.l <= bar.o <= bar.h:
+    if not bar.low <= bar.open <= bar.high:
         raise ValueError("Bar open is outside range")
 
-    if not bar.l <= bar.c <= bar.h:
+    if not bar.low <= bar.close <= bar.high:
         raise ValueError("Bar close is outside range")
 
-    if bar.v < 0:
+    if bar.volume < 0:
         raise ValueError("Bar volume is negative")

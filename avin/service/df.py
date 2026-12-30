@@ -47,13 +47,13 @@ class DfMapper:
         timestamps: list[int] = []
 
         for bar in bars:
-            datetimes.append(str(bar.t))
-            opens.append(bar.o)
-            highs.append(bar.h)
-            lows.append(bar.l)
-            closes.append(bar.c)
-            volumes.append(bar.v)
-            timestamps.append(bar.t.ts)
+            datetimes.append(str(bar.time))
+            opens.append(bar.open)
+            highs.append(bar.high)
+            lows.append(bar.low)
+            closes.append(bar.close)
+            volumes.append(bar.volume)
+            timestamps.append(bar.time.ts)
 
         return pl.DataFrame(
             {

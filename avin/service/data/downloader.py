@@ -24,41 +24,72 @@ class DataDownloader:
     def __init__(
         self,
         storage: DataStorage,
-        gate: HistoryPort,
+        port: HistoryPort,
     ) -> None:
         self._storage = storage
-        self._gate = gate
+        self._port = port
 
-    async def download(
+    async def download_bar(
         self,
         symbol: Symbol,
         md: MarketData,
-        year: Year | None = None,
+        year: Year | None,
     ) -> DataDownloadResult:
-        provider = self._gate.provider
-        avail_data = self._gate.available_data
-        if md not in avail_data:
+        assert md.is_bar
+        provider = self._port.provider
+        tr = TimeRange.from_year(year) if year is not None else None
+        effective = await self._effective_range(symbol, md, tr)
+        if effective is None:
+            return DataDownloadResult(provider, symbol, md)
+
+        return await self._download_bars(symbol, md, effective)
+
+    async def download_tick_year(
+        self,
+        symbol: Symbol,
+        year: Year | None,
+    ) -> DataDownloadResult:
+        provider = self._port.provider
+        md = MarketData.TICK
+        tr = TimeRange.from_year(year) if year is not None else None
+        effective = await self._effective_range(symbol, md, tr)
+        if effective is None:
+            return DataDownloadResult(provider, symbol, md)
+
+        return await self._download_tick(symbol, md, effective)
+
+    async def download_tick_day(
+        self,
+        symbol: Symbol,
+        day: Day | None,
+    ) -> DataDownloadResult:
+        provider = self._port.provider
+        md = MarketData.TICK
+        tr = TimeRange.from_day(day) if day is not None else None
+        effective = await self._effective_range(symbol, md, tr)
+        if effective is None:
+            return DataDownloadResult(provider, symbol, md)
+
+        return await self._download_tick(symbol, md, effective)
+
+    async def _effective_range(
+        self,
+        symbol: Symbol,
+        md: MarketData,
+        tr: TimeRange | None,
+    ) -> TimeRange | None:
+        provider = self._port.provider
+        if md not in self._port.available_data:
             raise ValueError(f"{provider} does not support {md}")
 
-        full_range = await self._gate.available_range(symbol, md)
+        full_range = await self._port.available_range(symbol, md)
         if full_range is None:
-            return DataDownloadResult(provider, symbol, md, ())
+            return None
 
-        if year is not None:
-            effective = full_range.intersect(TimeRange.from_year(year))
-        else:
-            effective = full_range
+        if tr is None:
+            return full_range
 
-        if effective is None:
-            return DataDownloadResult(provider, symbol, md, ())
-
-        if md.is_bar:
-            return await self._download_bars(symbol, md, effective)
-
-        if md.is_tick:
-            return await self._download_ticks(symbol, md, effective)
-
-        raise NotImplementedError(f"Download for {md} is not implemented")
+        return full_range.intersect(tr)
 
     async def _download_bars(
         self,
@@ -66,12 +97,12 @@ class DataDownloader:
         md: MarketData,
         time_range: TimeRange,
     ) -> DataDownloadResult:
-        provider = self._gate.provider
+        provider = self._port.provider
         tf = md.to_tf()
-        saved_packs: list[BarPack] = []
+        result = DataDownloadResult(provider, symbol, md)
 
         for tr in time_range.split_by_years():
-            bars = await self._gate.fetch_bars(symbol, tf, tr)
+            bars = await self._port.fetch_bars(symbol, tf, tr)
             if not bars:
                 log.warning(f"No data for {provider} {symbol} {tf} {tr}")
                 continue
@@ -81,21 +112,21 @@ class DataDownloader:
             key = DataKey(provider, symbol, md, year)
             self._storage.save_file(key, DfMapper.from_bars(pack))
 
-            saved_packs.append(pack)
+            result.add_bar_pack(pack)
 
-        return DataDownloadResult(provider, symbol, md, tuple(saved_packs))
+        return result
 
-    async def _download_ticks(
+    async def _download_tick(
         self,
         symbol: Symbol,
         md: MarketData,
         time_range: TimeRange,
     ) -> DataDownloadResult:
-        provider = self._gate.provider
-        saved_packs: list[TickPack] = []
+        provider = self._port.provider
+        result = DataDownloadResult(provider, symbol, md)
 
         for tr in time_range.split_by_days():
-            ticks = await self._gate.fetch_ticks(symbol, tr)
+            ticks = await self._port.fetch_ticks(symbol, tr)
             if not ticks:
                 log.warning(f"No data for {provider} {symbol} {md} {tr}")
                 continue
@@ -105,6 +136,6 @@ class DataDownloader:
             key = DataKey(provider, symbol, md, day.year, day)
             self._storage.save_file(key, DfMapper.from_ticks(pack))
 
-            saved_packs.append(pack)
+            result.add_tick_pack(pack)
 
-        return DataDownloadResult(provider, symbol, md, tuple(saved_packs))
+        return result

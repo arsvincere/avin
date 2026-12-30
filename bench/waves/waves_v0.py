@@ -18,13 +18,13 @@ import msgspec
 import plotly.graph_objects as go
 from avin import Asset
 from avin.domain.chart.bar import Bar
+from avin.domain.chrono.time import Time
+from avin.domain.chrono.time_range import TimeRange
+from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.ticker import Ticker
 from avin.domain.market.price import Price
 from avin.domain.market.price_range import PriceRange
-from avin.domain.chrono.time import Time
-from avin.domain.chrono.time_range import TimeRange
-from avin.domain.chrono.timeframe import TimeFrame
 
 SYMBOL = "BYBIT.PERPETUAL.BTCUSDT"
 TF = TimeFrame.M5
@@ -107,7 +107,7 @@ class Chart:
         if bar is None:
             return None
 
-        return bar.c
+        return bar.close
 
     @property
     def is_empty(self) -> bool:
@@ -117,14 +117,14 @@ class Chart:
         if from_t > till_t:
             raise ValueError("Chart select from_t > till_t")
 
-        left = bisect_left(self._bars, from_t, key=lambda b: b.t)
-        right = bisect_right(self._bars, till_t, key=lambda b: b.t)
+        left = bisect_left(self._bars, from_t, key=lambda b: b.time)
+        right = bisect_right(self._bars, till_t, key=lambda b: b.time)
 
         return self._bars[left:right]
 
     def select_range(self, time_range: TimeRange) -> list[Bar]:
-        left = bisect_left(self._bars, time_range.begin, key=lambda b: b.t)
-        right = bisect_left(self._bars, time_range.end, key=lambda b: b.t)
+        left = bisect_left(self._bars, time_range.begin, key=lambda b: b.time)
+        right = bisect_left(self._bars, time_range.end, key=lambda b: b.time)
 
         return self._bars[left:right]
 
@@ -163,20 +163,20 @@ class Chart:
         last_bar = self._bars[-1]
 
         # 2. Самый частый случай — обновление текущего последнего бара.
-        if bar.t == last_bar.t:
+        if bar.time == last_bar.time:
             self._bars[-1] = bar
             self._notify_upd(bar)
             return
 
         # 3. Новый правый бар — добавляем в конец.
-        if bar.t > last_bar.t:
+        if bar.time > last_bar.time:
             self._bars.append(bar)
             self._notify_new(bar)
             return
 
         # 4. Редкий случай — бар из прошлого: ищем позицию через bisect.
-        index = bisect_left(self._bars, bar.t, key=lambda b: b.t)
-        if self._bars[index].t == bar.t:
+        index = bisect_left(self._bars, bar.time, key=lambda b: b.time)
+        if self._bars[index].time == bar.time:
             if self._bars[index] == bar:
                 return
             self._bars[index] = bar
@@ -361,7 +361,7 @@ class Trend(msgspec.Struct, frozen=True):
     def from_bars(
         cls, e1: Extremum, e2: Extremum, bars: Sequence[Bar]
     ) -> Trend:
-        vol = sum(b.v for b in bars)
+        vol = sum(b.volume for b in bars)
         kind = TrendKind.BULL if e1.price < e2.price else TrendKind.BEAR
         return cls(
             begin=e1,
@@ -494,24 +494,24 @@ class Waves(BaseIndicator):
 
         prev = bars[0]
         if prev.is_bull:
-            now = Extremum(prev.t, R1, MAX, prev.h)
+            now = Extremum(prev.time, R1, MAX, prev.high)
         else:
-            now = Extremum(prev.t, R1, MIN, prev.l)
+            now = Extremum(prev.time, R1, MIN, prev.low)
 
         result: list[Extremum] = []
         for cur in bars[1:]:
             if now.is_max:
-                if cur.h > prev.h:
-                    now = Extremum(cur.t, R1, MAX, cur.h)
+                if cur.high > prev.high:
+                    now = Extremum(cur.time, R1, MAX, cur.high)
                 else:
                     result.append(now)
-                    now = Extremum(cur.t, R1, MIN, cur.l)
+                    now = Extremum(cur.time, R1, MIN, cur.low)
             else:
-                if cur.l < prev.l:
-                    now = Extremum(cur.t, R1, MIN, cur.l)
+                if cur.low < prev.low:
+                    now = Extremum(cur.time, R1, MIN, cur.low)
                 else:
                     result.append(now)
-                    now = Extremum(cur.t, R1, MAX, cur.h)
+                    now = Extremum(cur.time, R1, MAX, cur.high)
             prev = cur
 
         self._extr[R1] = result
@@ -598,11 +598,11 @@ def build_figure(chart: Chart, waves: Waves) -> go.Figure:
     fig = go.Figure()
     fig.add_trace(
         go.Ohlc(
-            x=[b.t.dt() for b in bars],
-            open=[b.o for b in bars],
-            high=[b.h for b in bars],
-            low=[b.l for b in bars],
-            close=[b.c for b in bars],
+            x=[b.time.dt() for b in bars],
+            open=[b.open for b in bars],
+            high=[b.high for b in bars],
+            low=[b.low for b in bars],
+            close=[b.close for b in bars],
             name=str(chart.ticker),
             increasing_line_color="#26a69a",
             decreasing_line_color="#ef5350",

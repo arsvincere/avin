@@ -22,42 +22,42 @@ core        - foundational primitives: bus, cache, id, math, formats
 
 ```text
 avin
- 
+ 󰁅
 app
- 
+ 󰁅
 platform
- 
+ 󰁅
 runtime
- 
+ 󰁅
 service
- 
+ 󰁅
 workspace | transport | storage
- 
+ 󰁅
 feature
- 
+ 󰁅
 domain
- 
+ 󰁅
 core
 ```
 
 # Flows
 
 ```text
-User commands   Inbox   Kernel   Bus   Engine   State   Port     net
+User commands 󰁔 Inbox 󰁔 Kernel 󰁔 Bus 󰁔 Engine 󰁔 State 󰁔 Port   󰁔 net
 
-Market events   Port    Kernel   Bus   Engine   State   Outbox   app
+Market events 󰁔 Port  󰁔 Kernel 󰁔 Bus 󰁔 Engine 󰁔 State 󰁔 Outbox 󰁔 app
 ```
 
 # Asset
 
 ```text
 Symbol                - exchange listing key 'Exchange.Category.Ticker'
-                       paired with Venue in orders, fills, and positions
+ 󰁅                      paired with Venue in orders, fills, and positions
 InstrumentId          - provider-scoped identity 'Provider:Symbol'
-                       needed because market data and specs differ by provider
+ 󰁅                      needed because market data and specs differ by provider
 InstrumentInfo        - InstrumentId + reference metadata: name, currency,
-                       price/quantity steps, and raw provider payload
+ 󰁅                      price/quantity steps, and raw provider payload
 Spot, Perpetual, ...  - concrete asset types, mutable runtime containers
-                       for loaded market data (charts, ticks, etc.)
+ 󰁅                      for loaded market data (charts, ticks, etc.)
 AnyAsset              - type union of all tradable asset classes
 ```

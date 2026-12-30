@@ -19,7 +19,7 @@ dependencies = [
     "pyside6==6.12.0",
     "pyside6-qtads>=5.1.1,<6",
     "textual>=8.2.8,<9",
-    # "tomli>=2.5.0,<3",
+    "tomli>=2.5.0,<3",
     "uvloop>=0.23.0,<1",
     "websockets>=17,<18",
 ]

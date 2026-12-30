@@ -123,7 +123,7 @@ class FakeGateway:
         tf: TimeFrame,
         time_range: TimeRange,
     ) -> list[Bar]:
-        return [b for b in self.bars if b.t in time_range]
+        return [b for b in self.bars if b.time in time_range]
 
     async def fetch_ticks(
         self, symbol: Symbol, time_range: TimeRange

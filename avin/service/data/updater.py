@@ -27,46 +27,48 @@ class DataUpdater:
     def __init__(
         self,
         storage: DataStorage,
-        gate: HistoryPort,
+        port: HistoryPort,
     ) -> None:
         self._storage = storage
-        self._gate = gate
+        self._port = port
 
     async def update(self, prefix: DataKey | None = None) -> DataUpdateResult:
-        provider = self._gate.provider
+        provider = self._port.provider
         if prefix is not None and prefix.provider is not provider:
             raise ValueError(
-                f"Gate provider {provider} does not match prefix '{prefix}'"
+                f"Port provider {provider} does not match prefix '{prefix}'"
             )
 
         effective_prefix = DataKey(provider) if prefix is None else prefix
         file_keys = self._storage.keys(effective_prefix)
         md_keys = _collect_md_keys(file_keys)
-        avail_data = self._gate.available_data
+        avail_data = self._port.available_data
         items: list[DataUpdateItem] = []
 
         for md_key in md_keys:
-            p, symbol, md = md_key.as_provider_symbol_md()
+            provider, symbol, md = md_key.as_provider_symbol_md()
             if md not in avail_data:
                 log.info(
-                    f"Skipped update for {p} {symbol} {md}: "
+                    f"Skipped update for {provider} {symbol} {md}: "
                     "not supported directly by provider"
                 )
                 continue
 
             if md.is_bar:
-                items.extend(await self._update_bars(symbol, md))
+                items.extend(await self._update_bar(symbol, md))
             elif md.is_tick:
-                items.extend(await self._update_ticks(symbol, md))
+                items.extend(await self._update_tick(symbol))
             else:
                 raise NotImplementedError(f"Update {md} is not implemented")
 
         return DataUpdateResult(tuple(items))
 
-    async def _update_bars(
-        self, symbol: Symbol, md: MarketData
+    async def _update_bar(
+        self,
+        symbol: Symbol,
+        md: MarketData,
     ) -> list[DataUpdateItem]:
-        provider = self._gate.provider
+        provider = self._port.provider
         md_key = DataKey(provider, symbol, md)
         last_t = self._storage.last_time(md_key)
         assert last_t is not None
@@ -80,7 +82,7 @@ class DataUpdater:
 
         items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_years():
-            bars = await self._gate.fetch_bars(symbol, tf, tr)
+            bars = await self._port.fetch_bars(symbol, tf, tr)
             if not bars:
                 log.warning(f"No new data for {provider} {symbol} {tf} {tr}")
                 continue
@@ -101,10 +103,9 @@ class DataUpdater:
 
         return items
 
-    async def _update_ticks(
-        self, symbol: Symbol, md: MarketData
-    ) -> list[DataUpdateItem]:
-        provider = self._gate.provider
+    async def _update_tick(self, symbol: Symbol) -> list[DataUpdateItem]:
+        provider = self._port.provider
+        md = MarketData.TICK
         md_key = DataKey(provider, symbol, md)
         last_t = self._storage.last_time(md_key)
         assert last_t is not None
@@ -116,7 +117,7 @@ class DataUpdater:
 
         items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_days():
-            ticks = await self._gate.fetch_ticks(symbol, tr)
+            ticks = await self._port.fetch_ticks(symbol, tr)
             if not ticks:
                 log.warning(f"No new ticks for {provider} {symbol} {tr}")
                 continue

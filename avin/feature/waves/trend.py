@@ -26,8 +26,8 @@ class Trend(msgspec.Struct, frozen=True):
 
     @classmethod
     def from_bars(cls, e1: Extr, e2: Extr, bars: Sequence[Bar]) -> Trend:
-        vol = sum(b.v for b in bars)
-        val = sum(b.v * b.c for b in bars)
+        vol = sum(b.volume for b in bars)
+        val = sum(b.volume * b.close for b in bars)
         kind = TrendKind.BULL if e1.price < e2.price else TrendKind.BEAR
         return cls(
             begin=e1,

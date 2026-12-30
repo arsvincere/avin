@@ -13,12 +13,12 @@ import msgspec
 from avin import Asset
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
-from avin.domain.feature.base_indicator import BaseIndicator
-from avin.domain.market.price import Price
-from avin.domain.market.price_range import PriceRange
 from avin.domain.chrono.time import Time
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.feature.base_indicator import BaseIndicator
+from avin.domain.market.price import Price
+from avin.domain.market.price_range import PriceRange
 
 SYMBOL = "BYBIT.PERPETUAL.BTCUSDT"
 TF = TimeFrame.M5
@@ -262,30 +262,30 @@ class Waves(BaseIndicator):
         idx = self._bar_idx
         cum_vol = self._cum_vol
         prev_vol = cum_vol[-1] if cum_vol else 0.0
-        cum_vol.append(prev_vol + bar.v)
+        cum_vol.append(prev_vol + bar.volume)
 
         prev = self._prev_bar
         if prev is None:
             self._prev_bar = bar
             kind = MAX if bar.is_bull else MIN
-            price = bar.h if bar.is_bull else bar.l
-            self._extr_now[0] = Extremum(bar.t, R1, kind, price, idx)
+            price = bar.high if bar.is_bull else bar.low
+            self._extr_now[0] = Extremum(bar.time, R1, kind, price, idx)
             return
 
         now = self._extr_now[0]
         assert now is not None
 
         if now.kind is MAX:
-            if bar.h > prev.h:
-                self._extr_now[0] = Extremum(bar.t, R1, MAX, bar.h, idx)
+            if bar.high > prev.high:
+                self._extr_now[0] = Extremum(bar.time, R1, MAX, bar.high, idx)
             else:
                 self._commit_extr(0, now)
-                self._extr_now[0] = Extremum(bar.t, R1, MIN, bar.l, idx)
-        elif bar.l < prev.l:
-            self._extr_now[0] = Extremum(bar.t, R1, MIN, bar.l, idx)
+                self._extr_now[0] = Extremum(bar.time, R1, MIN, bar.low, idx)
+        elif bar.low < prev.low:
+            self._extr_now[0] = Extremum(bar.time, R1, MIN, bar.low, idx)
         else:
             self._commit_extr(0, now)
-            self._extr_now[0] = Extremum(bar.t, R1, MAX, bar.h, idx)
+            self._extr_now[0] = Extremum(bar.time, R1, MAX, bar.high, idx)
 
         self._prev_bar = bar
 

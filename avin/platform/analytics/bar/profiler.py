@@ -176,22 +176,22 @@ class BarProfiler:
 
 
 def _bar_feat_value(bar: Bar, feat: BarFeat) -> float:
-    if bar.o == 0.0:
+    if bar.open == 0.0:
         return 0.0
 
     match feat:
         case BarFeat.RANGE:
-            return (bar.h - bar.l) / bar.o * 100.0
+            return (bar.high - bar.low) / bar.open * 100.0
         case BarFeat.BODY:
-            return abs(bar.c - bar.o) / bar.o * 100.0
+            return abs(bar.close - bar.open) / bar.open * 100.0
         case BarFeat.UPPER:
-            return (bar.h - max(bar.o, bar.c)) / bar.o * 100.0
+            return (bar.high - max(bar.open, bar.close)) / bar.open * 100.0
         case BarFeat.LOWER:
-            return (min(bar.o, bar.c) - bar.l) / bar.o * 100.0
+            return (min(bar.open, bar.close) - bar.low) / bar.open * 100.0
         case BarFeat.VOL:
-            return bar.v
+            return bar.volume
         case BarFeat.VAL:
-            return bar.v * bar.c
+            return bar.volume * bar.close
 
 
 @lru_cache(maxsize=100)

@@ -11,6 +11,7 @@ from avin.core.fmt import (
     format_table,
     format_years,
 )
+from avin.domain.chrono.day import Day
 from avin.domain.chrono.year import Year
 from avin.domain.data.bar_pack import BarPack
 from avin.domain.data.market_data import MarketData
@@ -18,8 +19,6 @@ from avin.domain.data.provider import Provider
 from avin.domain.data.tick_pack import TickPack
 from avin.domain.instrument.symbol import Symbol
 from avin.storage.data_key import DataKey
-
-type DataPack = BarPack | TickPack
 
 
 class DataInfoResult(msgspec.Struct, frozen=True):
@@ -89,40 +88,68 @@ class DataInfoResult(msgspec.Struct, frozen=True):
         )
 
 
-class DataDownloadResult(msgspec.Struct, frozen=True):
-    provider: Provider
-    symbol: Symbol
-    md: MarketData
-    packs: tuple[DataPack, ...]
+class DataDownloadResult:
+    def __init__(
+        self,
+        provider: Provider,
+        symbol: Symbol,
+        md: MarketData,
+    ) -> None:
+        self._provider = provider
+        self._symbol = symbol
+        self._md = md
+        self._items: list[tuple[Year | Day, int]] = []
+
+    @property
+    def provider(self) -> Provider:
+        return self._provider
+
+    @property
+    def symbol(self) -> Symbol:
+        return self._symbol
+
+    @property
+    def md(self) -> MarketData:
+        return self._md
+
+    @property
+    def items(self) -> tuple[tuple[Year | Day, int], ...]:
+        return tuple(self._items)
 
     @property
     def is_empty(self) -> bool:
-        return not self.packs
+        return not self._items
 
     @property
     def total(self) -> int:
-        return sum(len(pack) for pack in self.packs)
+        return sum(count for _, count in self._items)
+
+    def add_bar_pack(self, pack: BarPack) -> None:
+        assert self.md.is_bar
+        self._items.append((pack.year, len(pack)))
+
+    def add_tick_pack(self, pack: TickPack) -> None:
+        assert self.md.is_tick
+        self._items.append((pack.day, len(pack)))
 
     def report(self) -> str:
         if self.is_empty:
             return (
-                f"No {self.md} data found for "
-                f"{self.symbol} ({self.provider})."
+                f"No {self._md} data found for "
+                f"{self._symbol} ({self._provider})."
             )
 
-        period_col = "Day" if self.md is MarketData.TICK else "Year"
-        count_col = "Ticks" if self.md is MarketData.TICK else "Bars"
+        period_col = "Day" if self._md is MarketData.TICK else "Year"
+        count_col = "Ticks" if self._md is MarketData.TICK else "Bars"
         headers = (period_col, "MarketData", count_col)
         aligns: tuple[Align, ...] = ("left", "left", "right")
         rows = [
             (
-                str(pack.day)
-                if isinstance(pack, TickPack)
-                else str(pack.year),
-                str(self.md),
-                format_int(len(pack)),
+                str(period),
+                str(self._md),
+                format_int(count),
             )
-            for pack in self.packs
+            for period, count in self._items
         ]
         summary = ("Total downloaded:", format_int(self.total))
 
@@ -225,72 +252,6 @@ class DataUpdateResult(msgspec.Struct, frozen=True):
             "Total updated:",
             f"{format_int(self.instruments_count)} instruments "
             f"({format_int(self.total)} records)",
-        )
-
-        return format_table(
-            headers,
-            rows,
-            alignments=aligns,
-            summary=summary,
-        )
-
-
-class DataPruneResult(msgspec.Struct, frozen=True):
-    removed: tuple[tuple[DataKey, int], ...]
-
-    def __post_init__(self) -> None:
-        for key, size in self.removed:
-            if not key.is_file:
-                raise ValueError(f"Expected file DataKey, got '{key}'")
-            if size < 0:
-                raise ValueError(f"'size' must be >= 0, got {size}")
-
-    @property
-    def is_empty(self) -> bool:
-        return not self.removed
-
-    @property
-    def total_files(self) -> int:
-        return len(self.removed)
-
-    @property
-    def total_size(self) -> int:
-        return sum(size for _, size in self.removed)
-
-    def report(self) -> str:
-        if self.is_empty:
-            return "Nothing to prune."
-
-        grouped: dict[
-            tuple[Provider, Symbol, MarketData],
-            list[tuple[Year, int]],
-        ] = {}
-        for key, size in self.removed:
-            provider, symbol, md = key.as_provider_symbol_md()
-            assert key.year is not None
-            group_key = (provider, symbol, md)
-            grouped.setdefault(group_key, []).append((key.year, size))
-
-        headers = ("Provider", "Instrument", "Data", "Years", "Size")
-        aligns: tuple[Align, ...] = ("left", "left", "left", "left", "right")
-        rows: list[tuple[str, str, str, str, str]] = []
-        for (provider, symbol, md), entries in grouped.items():
-            years = [y.value for y, _ in entries]
-            group_size = sum(s for _, s in entries)
-            rows.append(
-                (
-                    str(provider),
-                    str(symbol),
-                    str(md),
-                    format_years(years),
-                    format_file_size(group_size),
-                )
-            )
-
-        summary = (
-            "Total removed:",
-            f"{format_int(self.total_files)} files "
-            f"({format_file_size(self.total_size)})",
         )
 
         return format_table(

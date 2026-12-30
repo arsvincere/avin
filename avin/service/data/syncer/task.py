@@ -4,6 +4,7 @@
 
 import msgspec
 
+from avin.domain.chrono.day import Day
 from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
@@ -11,7 +12,7 @@ from avin.domain.instrument.symbol import Symbol
 from avin.storage.data_key import DataKey
 
 
-class DownloadTask(msgspec.Struct, frozen=True):
+class DownloadBarTask(msgspec.Struct, frozen=True):
     provider: Provider
     symbol: Symbol
     md: MarketData
@@ -22,17 +23,23 @@ class DownloadTask(msgspec.Struct, frozen=True):
         return DataKey(self.provider, self.symbol, self.md, self.year)
 
 
-class UpdateTask(msgspec.Struct, frozen=True):
+class DownloadTickTask(msgspec.Struct, frozen=True):
     provider: Provider
     symbol: Symbol
-    md: MarketData
+    day: Day
 
     @property
-    def md_key(self) -> DataKey:
-        return DataKey(self.provider, self.symbol, self.md)
+    def key(self) -> DataKey:
+        return DataKey(
+            self.provider,
+            self.symbol,
+            MarketData.TICK,
+            self.day.year,
+            self.day,
+        )
 
 
-class ConvertTask(msgspec.Struct, frozen=True):
+class ConvertBarTask(msgspec.Struct, frozen=True):
     provider: Provider
     symbol: Symbol
     source_md: MarketData
@@ -46,3 +53,13 @@ class ConvertTask(msgspec.Struct, frozen=True):
     @property
     def target_key(self) -> DataKey:
         return DataKey(self.provider, self.symbol, self.target_md, self.year)
+
+
+class UpdateTask(msgspec.Struct, frozen=True):
+    provider: Provider
+    symbol: Symbol
+    md: MarketData
+
+    @property
+    def md_key(self) -> DataKey:
+        return DataKey(self.provider, self.symbol, self.md)

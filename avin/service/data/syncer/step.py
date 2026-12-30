@@ -8,8 +8,9 @@ from avin.domain.port.history import HistoryPort
 from avin.service.data.converter import DataConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.syncer.task import (
-    ConvertTask,
-    DownloadTask,
+    ConvertBarTask,
+    DownloadBarTask,
+    DownloadTickTask,
     UpdateTask,
 )
 from avin.service.data.updater import DataUpdater
@@ -20,15 +21,31 @@ class DownloadStep:
     def __init__(self, storage: DataStorage) -> None:
         self._storage = storage
 
-    async def apply(
+    async def bar(
         self,
-        gate: HistoryPort,
-        tasks: Iterable[DownloadTask],
-    ) -> list[DownloadTask]:
-        downloader = DataDownloader(self._storage, gate)
-        done: list[DownloadTask] = []
+        port: HistoryPort,
+        tasks: Iterable[DownloadBarTask],
+    ) -> list[DownloadBarTask]:
+        downloader = DataDownloader(self._storage, port)
+        done: list[DownloadBarTask] = []
         for task in tasks:
-            res = await downloader.download(task.symbol, task.md, task.year)
+            res = await downloader.download_bar(
+                task.symbol, task.md, task.year
+            )
+            if not res.is_empty:
+                done.append(task)
+
+        return done
+
+    async def tick(
+        self,
+        port: HistoryPort,
+        tasks: Iterable[DownloadTickTask],
+    ) -> list[DownloadTickTask]:
+        downloader = DataDownloader(self._storage, port)
+        done: list[DownloadTickTask] = []
+        for task in tasks:
+            res = await downloader.download_tick_day(task.symbol, task.day)
             if not res.is_empty:
                 done.append(task)
 
@@ -58,10 +75,10 @@ class ConvertStep:
     def __init__(self, storage: DataStorage) -> None:
         self._converter = DataConverter(storage)
 
-    def apply(self, tasks: Iterable[ConvertTask]) -> list[ConvertTask]:
-        done: list[ConvertTask] = []
+    def apply(self, tasks: Iterable[ConvertBarTask]) -> list[ConvertBarTask]:
+        done: list[ConvertBarTask] = []
         for task in tasks:
-            res = self._converter.convert(
+            res = self._converter.convert_bar(
                 task.provider,
                 task.symbol,
                 task.source_md,

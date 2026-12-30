@@ -27,7 +27,7 @@ def make_bar(
     high = h if h is not None else max(o, c) + 5.0
     low = l if l is not None else min(o, c) - 5.0
 
-    return Bar(t=t, o=o, h=high, l=low, c=c, v=v)
+    return Bar(time=t, open=o, high=high, low=low, close=c, volume=v)
 
 
 def make_bars(
@@ -46,12 +46,12 @@ def make_bars(
         close_p = open_p + step
         result.append(
             Bar(
-                t=t,
-                o=open_p,
-                h=max(open_p, close_p) + 2.0,
-                l=min(open_p, close_p) - 2.0,
-                c=close_p,
-                v=10.0 + i,
+                time=t,
+                open=open_p,
+                high=max(open_p, close_p) + 2.0,
+                low=min(open_p, close_p) - 2.0,
+                close=close_p,
+                volume=10.0 + i,
             )
         )
         t = tf.end_frame(t)

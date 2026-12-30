@@ -9,6 +9,7 @@ from avin.domain.data.provider import Provider
 from avin.domain.instrument.symbol import Symbol
 from avin.service.data.converter import DataConverter
 from avin.service.data.downloader import DataDownloader
+from avin.service.data.pruner.pruner import DataPruner
 from avin.service.data.result import (
     DataConvertResult,
     DataDeleteResult,
@@ -22,6 +23,7 @@ from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.syncer import DataSyncer
 from avin.service.data.updater import DataUpdater
 from avin.service.port.service import PortService
+from avin.service.watchlist.service import WatchlistService
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 from avin.workspace.root import Workspace
@@ -33,10 +35,12 @@ class DataService:
         wsp: Workspace,
         storage: DataStorage,
         port_service: PortService,
+        watchlist_service: WatchlistService,
     ) -> None:
         self._wsp = wsp
         self._storage = storage
         self._port_svc = port_service
+        self._wl_svc = watchlist_service
 
     def info(
         self,
@@ -59,13 +63,18 @@ class DataService:
         md: MarketData,
         year: Year | None = None,
     ) -> DataDownloadResult:
-        gate = self._port_svc.history_port(provider)
-        await gate.connect()
+        port = self._port_svc.history_port(provider)
+        await port.connect()
+        downloader = DataDownloader(self._storage, port)
+
         try:
-            downloader = DataDownloader(self._storage, gate)
-            return await downloader.download(symbol, md, year)
+            if md.is_bar:
+                return await downloader.download_bar(symbol, md, year)
+            if md.is_tick:
+                return await downloader.download_tick_year(symbol, year)
+            raise NotImplementedError(f"Downloading {md} not implemented")
         finally:
-            await gate.disconnect()
+            await port.disconnect()
 
     def convert(
         self,
@@ -75,9 +84,12 @@ class DataService:
         target: MarketData,
         year: Year | None = None,
     ) -> DataConvertResult:
-        converter = DataConverter(self._storage)
+        c = DataConverter(self._storage)
 
-        return converter.convert(provider, symbol, source, target, year)
+        if source.is_bar:
+            return c.convert_bar(provider, symbol, source, target, year)
+
+        raise NotImplementedError(f"Converting {source} not implemented")
 
     async def update(
         self,
@@ -85,52 +97,25 @@ class DataService:
         symbol: Symbol | None = None,
         md: MarketData | None = None,
     ) -> DataUpdateResult:
+        _ = DataKey(provider, symbol, md)  # check correctness
         if provider is not None:
             providers = [provider]
         else:
-            if symbol is not None or md is not None:
-                raise ValueError(
-                    "Cannot specify 'symbol' or 'md' without 'provider'"
-                )
-            providers = self._stored_providers()
+            providers = self._storage.available_providers()
 
         updated: list[DataUpdateItem] = []
-        for item in providers:
-            prefix = DataKey(item, symbol, md)
-            gate = self._port_svc.history_port(item)
-            await gate.connect()
+        for provider in providers:
+            prefix = DataKey(provider, symbol, md)
+            port = self._port_svc.history_port(provider)
+            await port.connect()
             try:
-                updater = DataUpdater(self._storage, gate)
+                updater = DataUpdater(self._storage, port)
                 res = await updater.update(prefix)
                 updated.extend(res.items)
             finally:
-                await gate.disconnect()
+                await port.disconnect()
 
         return DataUpdateResult(tuple(updated))
-
-    async def sync(
-        self,
-        force: bool = False,
-        status: bool = False,
-    ) -> DataSyncResult:
-        syncer = DataSyncer(self._storage, self._port_svc)
-
-        return await syncer.sync(self._wsp.data, force=force, status=status)
-
-    def prune(self) -> DataPruneResult:
-        allowed = set(self._wsp.data.providers)
-
-        removed = tuple(
-            (key, self._storage.size(key))
-            for key in self._storage.keys()
-            if key.provider not in allowed
-        )
-
-        for provider in self._stored_providers():
-            if provider not in allowed:
-                self._storage.delete(DataKey(provider))
-
-        return DataPruneResult(removed)
 
     def delete(
         self,
@@ -147,13 +132,16 @@ class DataService:
 
         return DataDeleteResult(key, existed)
 
-    def _stored_providers(self) -> list[Provider]:
-        # TODO: обходить 1700 ключей чтобы получить список из 1-2 провайдеров
-        # это дичь, надо завести в сторедже метод более эффективный
-        unique = dict.fromkeys(
-            key.provider
-            for key in self._storage.keys()
-            if key.provider is not None
-        )
+    async def sync(
+        self,
+        force: bool = False,
+        status: bool = False,
+    ) -> DataSyncResult:
+        syncer = DataSyncer(self._storage, self._port_svc, self._wl_svc)
 
-        return list(unique)
+        return await syncer.sync(self._wsp.data, force=force, status=status)
+
+    def prune(self) -> DataPruneResult:
+        pruner = DataPruner(self._storage, self._wl_svc)
+
+        return pruner.prune(self._wsp.data)

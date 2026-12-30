@@ -16,6 +16,7 @@ from avin.workspace.root import Workspace
 @click.option(
     "--debug",
     is_flag=True,
+    default=True,
     help="Show full traceback on errors.",
 )
 @click.pass_context

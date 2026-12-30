@@ -2,17 +2,9 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import tomllib
 from pathlib import Path
 
-_SECRET_KEYS = (
-    "bybit_api_key",
-    "bybit_api_secret",
-    "tbank_token",
-    "moex_login",
-    "moex_password",
-    "moex_api_key",
-)
+import tomli as tomllib
 
 
 class SecretToml:
@@ -80,3 +72,13 @@ def _parse_secrets(data: dict[str, object]) -> dict[str, str | None]:
         parsed[key] = cleaned if cleaned else None
 
     return parsed
+
+
+_SECRET_KEYS = (
+    "bybit_api_key",
+    "bybit_api_secret",
+    "tbank_token",
+    "moex_login",
+    "moex_password",
+    "moex_api_key",
+)

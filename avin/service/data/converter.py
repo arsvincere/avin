@@ -21,7 +21,7 @@ class DataConverter:
     def __init__(self, storage: DataStorage) -> None:
         self._storage = storage
 
-    def convert(
+    def convert_bar(
         self,
         provider: Provider,
         symbol: Symbol,
@@ -42,18 +42,9 @@ class DataConverter:
         if not years:
             return DataConvertResult(provider, symbol, source, target, ())
 
-        if source.is_bar and target.is_bar:
-            return self._convert_bars(provider, symbol, source, target, years)
-        if source.is_tick:
-            return self._convert_ticks(
-                provider, symbol, source, target, years
-            )
+        return self._convert_bar(provider, symbol, source, target, years)
 
-        raise NotImplementedError(
-            f"Conversion from {source} to {target} is not implemented"
-        )
-
-    def _convert_bars(
+    def _convert_bar(
         self,
         provider: Provider,
         symbol: Symbol,
@@ -61,14 +52,13 @@ class DataConverter:
         target: MarketData,
         years: list[Year],
     ) -> DataConvertResult:
-        in_tf = source.to_tf()
         out_tf = target.to_tf()
 
         converted: list[tuple[Year, int]] = []
         for y in years:
             src_key = DataKey(provider, symbol, source, y)
             bars = DfMapper.to_bars(self._storage.load_file(src_key))
-            out_bars = _convert_bars(bars, in_tf, out_tf)
+            out_bars = _convert_bar(bars, out_tf)
 
             pack = BarPack(out_tf, y, out_bars)
             dst_key = DataKey(provider, symbol, target, y)
@@ -79,7 +69,7 @@ class DataConverter:
             provider, symbol, source, target, tuple(converted)
         )
 
-    def _convert_ticks(
+    def _convert_tick(
         self,
         provider: Provider,
         symbol: Symbol,
@@ -90,15 +80,48 @@ class DataConverter:
         raise NotImplementedError("Ticks conversion is not implemented yet")
 
 
-def _convert_bars(
-    bars: Iterable[Bar],
-    in_tf: TimeFrame,
+def _convert_bar(
+    bars: list[Bar],
     out_tf: TimeFrame,
 ) -> list[Bar]:
-    raise NotImplementedError("Bar conversion is not implemented yet")
+    iterator = iter(bars)
+    first = next(iterator, None)
+    assert first is not None
+
+    result: list[Bar] = []
+    frame_begin = out_tf.begin_frame(first.time)
+    frame_end = out_tf.end_frame(first.time)
+    current = Bar(
+        time=frame_begin,
+        open=first.open,
+        high=first.high,
+        low=first.low,
+        close=first.close,
+        volume=first.volume,
+    )
+
+    for bar in iterator:
+        if bar.time < frame_end:
+            current = Bar.join(current, bar)
+            continue
+
+        result.append(current)
+        frame_begin = out_tf.begin_frame(bar.time)
+        frame_end = out_tf.end_frame(bar.time)
+        current = Bar(
+            time=frame_begin,
+            open=bar.open,
+            high=bar.high,
+            low=bar.low,
+            close=bar.close,
+            volume=bar.volume,
+        )
+
+    result.append(current)
+    return result
 
 
-def _convert_ticks(
+def _convert_tick(
     ticks: Iterable[object],
     out_md: MarketData,
 ) -> list[object]:
