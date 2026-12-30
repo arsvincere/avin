@@ -30,6 +30,7 @@ from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.money import Money
 from avin.domain.order.fill import Fill
 from avin.domain.order.order import AnyOrder
+from avin.domain.port.cache import InstrumentsCache
 from avin.transport.bybit.inbound.balance import BybitWsBalanceMsg
 from avin.transport.bybit.inbound.bar import BybitWsBarMsg
 from avin.transport.bybit.inbound.fill import BybitWsFillMsg
@@ -54,13 +55,13 @@ log = logging.getLogger(__name__)
 class BybitPort:
     def __init__(
         self,
-        # cache_path: Path,
         api_key: str | None,
         api_secret: str | None,
         sink: EventSink | None,
-        # adapter: Adapter: | None,
+        cache: InstrumentsCache | None,
     ) -> None:
         self._sink = sink
+        self._cache = cache
         self._http = BybitHttp(api_key, api_secret)
         self._ws = BybitWs(
             api_key=api_key,
@@ -72,8 +73,8 @@ class BybitPort:
         self._connected = False
 
         # init history
-        self._instrument = BybitInstrument(self._http)
-        self._data = BybitData(self._http)
+        self._instrument = BybitInstrument(self._http, cache)
+        self._data = BybitData(self._http, cache)
         self._mode = PortMode.HISTORY
 
         # init stream
@@ -112,12 +113,20 @@ class BybitPort:
         if self._connected:
             return
 
-        await self._http.open()
-        await self._ws.open()
-        self._connected = True
+        try:
+            await self._http.open()
+            await self._ws.open()
+            if self._cache is not None:
+                await self._instrument.update_cache()
+        except Exception:
+            await self._ws.close()
+            await self._http.close()
+            raise
 
+        self._connected = True
         if self._sink is not None:
             self._sink.send_event(PortConnected(Venue.BYBIT))
+            log.info(f"{self.venue} connected")
 
     async def disconnect(self) -> None:
         if not self._connected:
@@ -130,6 +139,7 @@ class BybitPort:
 
         if self._sink is not None:
             self._sink.send_event(PortConnected(Venue.BYBIT))
+            log.info(f"{self.venue} disconnected")
 
     # ── HistoryGate ─────────────────────────────────────────────────────────
 

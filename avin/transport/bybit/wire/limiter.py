@@ -45,8 +45,7 @@ class BybitRateLimiter:
     ) -> None:
         delay = self._retry_delay(endpoint, attempt)
         log.warning(
-            f"Bybit rate limit ({reason}) on {endpoint}, "
-            f"retry in {delay:.2f}s"
+            f"Bybit rate limit: {reason} on {endpoint}, retry in {delay:.2f}s"
         )
         await asyncio.sleep(delay)
 
@@ -66,7 +65,9 @@ class BybitRateLimiter:
 
         now_ms = int(time.time() * 1000)
         if reset_ms > now_ms:
-            await asyncio.sleep((reset_ms - now_ms) / 1000.0)
+            sleep_sec = (reset_ms - now_ms) / 1000.0
+            log.debug(f"limit endpoint {endpoint}, sleep {sleep_sec} sec")
+            await asyncio.sleep(sleep_sec)
 
         self._endpoint_reset_ms.pop(endpoint, None)
 
@@ -81,11 +82,12 @@ class BybitRateLimiter:
                 self._timestamps.append(now)
                 return
 
-            sleep_for = self._timestamps[0] + self._window_sec - now
-            if sleep_for > 0:
-                await asyncio.sleep(sleep_for)
+            sleep_sec = self._timestamps[0] + self._window_sec - now
+            if sleep_sec > 0:
+                log.debug(f"limit ip, sleep {sleep_sec} sec")
+                await asyncio.sleep(sleep_sec)
 
 
 _IP_MAX_REQUESTS = 500
 _IP_WINDOW_SEC = 5.0
-_RETRY_BASE_DELAY = 0.5
+_RETRY_BASE_DELAY = 1.0

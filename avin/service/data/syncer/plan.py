@@ -77,6 +77,7 @@ class SyncPlan:
         return [task for plan in self._plans for task in plan.converts]
 
     async def build(self) -> None:
+        log.info("Building sync plan")
         now = Time.now()
 
         for spec in self._config.groups:
@@ -103,6 +104,7 @@ class SyncPlan:
         spec: GroupSpec,
         now: Time,
     ) -> GroupPlan:
+        log.info(f"Planing group {spec.provider}")
         available = port.available_data
         for rule in spec.download_bar:
             if rule.data not in available:
@@ -119,6 +121,8 @@ class SyncPlan:
         upd_tasks: list[UpdateTask] = []
         conv_tasks: list[ConvertBarTask] = []
         for symbol in symbols:
+            log.debug(f"Planing symbol {symbol}")
+
             tasks = await self._plan_bar(port, spec, symbol, now)
             dl_bar_tasks.extend(tasks)
 

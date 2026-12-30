@@ -411,7 +411,7 @@ def _decompress_csv(raw: bytes) -> str:
 _BASE_URL = "https://api.bybit.com"
 _REQUEST_TIMEOUT_SEC = 10
 _RECV_WINDOW = 5000
-_MAX_RATE_LIMIT_RETRIES = 3
+_MAX_RATE_LIMIT_RETRIES = 5
 _HTTP_OK = 200
 _HTTP_NOT_FOUND = 404
 _HTTP_TOO_MANY_REQUESTS = 429

@@ -7,10 +7,13 @@ from avin.domain.chrono.time import DAY, Time
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.data.market_data import MarketData
+from avin.domain.data.provider import Provider
 from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.category import Category
+from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.instrument.symbol import Symbol
+from avin.domain.port.cache import InstrumentsCache
 from avin.transport.bybit.inbound._mapper import InMapper
 from avin.transport.bybit.inbound.bar import BybitHttpBarResponse
 from avin.transport.bybit.inbound.tick import BybitHttpTickCsv
@@ -19,8 +22,11 @@ from avin.transport.bybit.wire.http import BybitHttp
 
 
 class BybitData:
-    def __init__(self, http: BybitHttp) -> None:
+    def __init__(
+        self, http: BybitHttp, cache: InstrumentsCache | None
+    ) -> None:
         self._http = http
+        self._cache = cache
 
     @property
     def available_data(self) -> frozenset[MarketData]:
@@ -29,9 +35,6 @@ class BybitData:
     async def available_range(
         self, symbol: Symbol, md: MarketData
     ) -> TimeRange | None:
-        # TODO: это станет синхронным методом def available_range
-        # когда появится внутренний кеш
-
         if md not in _AVAILABLE_DATA:
             raise ValueError(f"Unsupported Bybit market data: {md}")
 
@@ -114,9 +117,6 @@ class BybitData:
         return ticks
 
     async def _first_available_time(self, symbol: Symbol) -> Time:
-        # TODO: это станет синхронным методом
-        # когда появится внутренний кеш
-
         info = await self._fetch_info(symbol)
         if info is not None and symbol.category is Category.PERPETUAL:
             launch_ms = info.raw_info.get("launchTime")
@@ -129,7 +129,12 @@ class BybitData:
         return _BYBIT_SPOT_LAUNCH_TIME
 
     async def _fetch_info(self, symbol: Symbol) -> InstrumentInfo | None:
-        # TODO: это выпилится когда появится внутренний кеш InstruemtnsService
+        if self._cache is not None:
+            iid = InstrumentId(Provider.BYBIT, symbol)
+            try:
+                return self._cache.get_info(iid)
+            except LookupError:
+                pass
 
         bybit_cat = OutMapper.category(symbol.category)
         resp = await self._http.fetch_instruments(

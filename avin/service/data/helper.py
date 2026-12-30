@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 def collect_symbols(
     group: GroupSpec,
     watchlists: list[Watchlist],
-) -> set[Symbol]:
+) -> list[Symbol]:
     symbols = set(group.symbols)
 
     for wl in watchlists:
@@ -27,4 +27,7 @@ def collect_symbols(
                 continue
             symbols.add(iid.symbol)
 
-    return symbols
+    result = list(symbols)
+    result.sort(key=lambda symbol: symbol.ticker.value)
+
+    return result

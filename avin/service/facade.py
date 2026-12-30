@@ -28,18 +28,17 @@ class Service:
     @property
     def port(self) -> PortService:
         if self._port is None:
-            self._port = PortService(self._wsp)
+            self._init_port_and_instruments()
 
+        assert self._port is not None
         return self._port
 
     @property
     def instruments(self) -> InstrumentsService:
         if self._instruments is None:
-            storage = Storage.instrument(self._wsp.dirs.instruments)
-            self._instruments = InstrumentsService(
-                self._wsp, storage, self.port
-            )
+            self._init_port_and_instruments()
 
+        assert self._instruments is not None
         return self._instruments
 
     @property
@@ -83,3 +82,12 @@ class Service:
             self._terminal = TerminalService(storage)
 
         return self._terminal
+
+    def _init_port_and_instruments(self) -> None:
+        port_svc = PortService(self._wsp)
+        storage = Storage.instrument(self._wsp.dirs.instruments)
+        inst_svc = InstrumentsService(self._wsp, storage, port_svc)
+        port_svc.set_cache(inst_svc)
+
+        self._port = port_svc
+        self._instruments = inst_svc

@@ -2,6 +2,8 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import logging
+
 from avin.service.data.syncer.plan import GroupPlan, SyncPlan
 from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.step import (
@@ -19,6 +21,8 @@ from avin.service.port.service import PortService
 from avin.service.watchlist.service import WatchlistService
 from avin.storage.data import DataStorage
 from avin.workspace.data.toml import DataToml
+
+log = logging.getLogger(__name__)
 
 
 class DataSyncer:
@@ -60,6 +64,7 @@ class DataSyncer:
 
         try:
             for plan in sync_plan.group_plans:
+                log.info(f"Apply plan for group {plan.provider}")
                 await self._apply_group_plan(plan)
 
             return DataSyncResult(

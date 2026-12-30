@@ -3,16 +3,29 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 r"""
-Open source analytical trading platform
-        __   _    _  ___  __   _
-       /__\   \  /    |   | \  |
-      |    |   \/    _|_  |  \_|
+AVIN - Ars Vincere (lat. the art of winning) open source analytical trading
+platform.
 
+A unified workstation for professional algorithmic and discretionary traders,
+providing an end-to-end toolset:
+    - Historical market data ingestion and management
+    - Statistical profiling & empirical distributions (PDF / CDF / CCDF)
+    - High-speed pattern search
+    - Lookahead-free backtesting engine
+    - Market simulator
+    - Custom condition anomaly scanner
+    - Terminal with advanced feature visualizations
+    - Live algorithmic execution mode
 
-AVIN - Ars Vincere (лат. искусство побеждать)
+Built on a strictly typed Domain-Driven Design (DDD) core and an event-driven
+actor architecture. The single-threaded synchronous kernel runs isolated from
+the GUI thread, while asynchronous Ports & Adapters decouple exchanges and
+brokers from domain logic.
 
-...
+The system is configured via declarative TOML manifests and backed by Parquet
+storage for market data and DuckDB for trades and backtest results.
 
+Enjoy. Conquer the market.
 """
 
 from avin.core.id import Id

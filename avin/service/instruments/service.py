@@ -39,6 +39,20 @@ class InstrumentsService:
             dict[InstrumentId, InstrumentInfo],
         ] = {}
 
+    async def cache(
+        self, provider: Provider | None = None
+    ) -> list[InstrumentCacheResult]:
+        providers = (
+            [provider]
+            if provider is not None
+            else list(self._wsp.data.providers)
+        )
+        results: list[InstrumentCacheResult] = []
+        for provider in providers:
+            results.append(await self._cache_provider(provider))
+
+        return results
+
     def get_info(self, iid: InstrumentId) -> InstrumentInfo:
         key = InstrumentsKey(iid.provider, iid.exchange, iid.category)
         bucket = self._get_bucket(key)
@@ -111,20 +125,6 @@ class InstrumentsService:
 
         return Day.from_time(cached_at) == Day.from_time(Time.now())
 
-    async def cache(
-        self, provider: Provider | None = None
-    ) -> list[InstrumentCacheResult]:
-        providers = (
-            [provider]
-            if provider is not None
-            else list(self._wsp.data.providers)
-        )
-        results: list[InstrumentCacheResult] = []
-        for provider in providers:
-            results.append(await self._cache_provider(provider))
-
-        return results
-
     def info(self) -> InstrumentInfoResult:
         items = tuple(
             (key, len(self._get_bucket(key)), self._storage.size(key))
@@ -164,6 +164,13 @@ class InstrumentsService:
 
         return InstrumentDeleteResult(key, existed)
 
+    def save_instruments(
+        self,
+        provider: Provider,
+        infos: list[InstrumentInfo],
+    ) -> None:
+        self._save_instruments(provider, infos)
+
     async def _cache_provider(
         self, provider: Provider
     ) -> InstrumentCacheResult:
@@ -174,7 +181,16 @@ class InstrumentsService:
         finally:
             await port.disconnect()
 
-        packs = InstrumentPack.from_instruments(instruments)
+        packs = self._save_instruments(provider, instruments)
+
+        return InstrumentCacheResult(provider, tuple(packs))
+
+    def _save_instruments(
+        self,
+        provider: Provider,
+        infos: list[InstrumentInfo],
+    ) -> list[InstrumentPack]:
+        packs = InstrumentPack.from_instruments(infos)
         self._evict_provider(provider)
 
         for pack in packs:
@@ -183,7 +199,7 @@ class InstrumentsService:
             self._storage.save(key, raw)
             self._cache[key] = {info.iid: info for info in pack}
 
-        return InstrumentCacheResult(provider, tuple(packs))
+        return packs
 
     def _get_bucket(
         self, key: InstrumentsKey

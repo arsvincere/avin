@@ -2,7 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import logging
 import shutil
 from pathlib import Path
 
@@ -16,8 +15,6 @@ from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.storage.data_key import DataKey
-
-log = logging.getLogger(__name__)
 
 
 class DataStorage:
@@ -141,8 +138,6 @@ class DataStorage:
 
         path = self._root / file_key.path()
         helper.atomic_write_parquet(df, path)
-
-        log.debug(f"Saved {path}")
 
     def load_file(self, file_key: DataKey) -> pl.DataFrame:
         if not file_key.is_file:

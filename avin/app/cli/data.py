@@ -310,5 +310,5 @@ def prune(ctx: Context) -> None:
     click.echo(result.report())
 
 
-_ATTEMPTS = range(1, 11)
+_ATTEMPTS = range(1, 101)
 _DELAY = 60
