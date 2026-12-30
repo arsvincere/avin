@@ -4,6 +4,8 @@
 
 import msgspec
 
+from avin.domain.chrono.day import Day
+from avin.domain.chrono.time import Time
 from avin.domain.data.instrument_pack import InstrumentPack
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.category import Category
@@ -32,7 +34,7 @@ class InstrumentsService:
         self._wsp = wsp
         self._storage = storage
         self._port_svc = port_service
-        self._cache: dict[  # TODO: use core LruCache
+        self._cache: dict[  # TODO: use core LruCache?
             InstrumentsKey,
             dict[InstrumentId, InstrumentInfo],
         ] = {}
@@ -102,6 +104,13 @@ class InstrumentsService:
 
         return [*by_id, *by_name]
 
+    def is_fresh(self, provider: Provider) -> bool:
+        cached_at = self._storage.mtime(InstrumentsKey(provider))
+        if cached_at is None:
+            return False
+
+        return Day.from_time(cached_at) == Day.from_time(Time.now())
+
     async def cache(
         self, provider: Provider | None = None
     ) -> list[InstrumentCacheResult]:
@@ -158,12 +167,12 @@ class InstrumentsService:
     async def _cache_provider(
         self, provider: Provider
     ) -> InstrumentCacheResult:
-        gate = self._port_svc.history_port(provider)
-        await gate.connect()
+        port = self._port_svc.history_port(provider)
+        await port.connect()
         try:
-            instruments = await gate.fetch_instruments()
+            instruments = await port.fetch_instruments()
         finally:
-            await gate.disconnect()
+            await port.disconnect()
 
         packs = InstrumentPack.from_instruments(instruments)
         self._evict_provider(provider)

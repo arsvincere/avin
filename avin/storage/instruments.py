@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 import avin.storage.helper as helper
+from avin import Time
 from avin.domain.data.provider import Provider
 from avin.storage.helper import atomic_write_bytes
 from avin.storage.instruments_key import InstrumentsKey
@@ -20,6 +21,21 @@ class InstrumentsStorage:
 
     def is_exist(self, key: InstrumentsKey) -> bool:
         return (self._root / key.path()).exists()
+
+    def mtime(self, key: InstrumentsKey) -> Time | None:
+        target = self._root / key.path()
+        if not target.exists():
+            return None
+
+        if key.is_file:
+            return Time(target.stat().st_mtime_ns)
+
+        files = [p for p in target.rglob("*.json") if p.is_file()]
+        if not files:
+            return None
+
+        oldest_ns = min(p.stat().st_mtime_ns for p in files)
+        return Time(oldest_ns)
 
     def keys(
         self, prefix: InstrumentsKey | None = None

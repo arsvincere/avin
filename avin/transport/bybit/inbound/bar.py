@@ -130,12 +130,13 @@ class BybitWsBarMsg(msgspec.Struct, frozen=True):
 
 
 class BybitHttpBarResponse(msgspec.Struct, frozen=True):
-    # Категория инструмента ("spot", "linear", "inverse")
-    category: str
     # Тикер инструмента (например, "BTCUSDT")
     symbol: str
     # Список свечей в обратном порядке: [start_ms, o, h, l, c, vol, turnover]
     items: list[list[str]] = msgspec.field(name="list")
+    # Категория инструмента ("spot", "linear", "inverse")
+    # для делистнутых инструментов может быть пустой
+    category: str = ""
 
     def to_bars(self) -> list[Bar]:
         return _parse_http_bars(self.items)
