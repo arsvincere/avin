@@ -31,18 +31,8 @@ class Bin(msgspec.Struct, frozen=True):
         )
 
     @property
-    def vol_delta(self) -> float:
-        return self.vol_b - self.vol_s
-
-    @property
-    def amount_delta(self) -> float:
-        return self.amount_b - self.amount_s
-
-    @property
     def buy_n(self) -> float:
-        if self.vol == 0.0:
-            return 0.0
-
+        assert self.vol != 0.0
         return self.vol_b / self.vol
 
     @property
@@ -51,9 +41,7 @@ class Bin(msgspec.Struct, frozen=True):
 
     @property
     def sell_n(self) -> float:
-        if self.vol == 0.0:
-            return 0.0
-
+        assert self.vol != 0.0
         return self.vol_s / self.vol
 
     @property
@@ -61,10 +49,16 @@ class Bin(msgspec.Struct, frozen=True):
         return round(self.sell_n * 100.0, 2)
 
     @property
-    def disb_n(self) -> float:
-        if self.vol == 0.0:
-            return 0.0
+    def vol_delta(self) -> float:
+        return self.vol_b - self.vol_s
 
+    @property
+    def amount_delta(self) -> float:
+        return self.amount_b - self.amount_s
+
+    @property
+    def disb_n(self) -> float:
+        assert self.vol != 0.0
         return self.vol_delta / self.vol
 
     @property
