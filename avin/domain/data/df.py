@@ -35,6 +35,42 @@ class DfMapper:
         }
     )
 
+    BIN_SCHEMA = pl.Struct(
+        {
+            "price": pl.Float64,
+            "vol": pl.Float64,
+            "vol_b": pl.Float64,
+            "vol_s": pl.Float64,
+            "amount": pl.Float64,
+            "amount_b": pl.Float64,
+            "amount_s": pl.Float64,
+            "trades": pl.Int64,
+            "trades_b": pl.Int64,
+            "trades_s": pl.Int64,
+        }
+    )
+
+    CLUSTER_SCHEMA = pl.Schema(
+        {
+            "timestamp": pl.Int64,
+            "open": pl.Float64,
+            "high": pl.Float64,
+            "low": pl.Float64,
+            "close": pl.Float64,
+            "vol": pl.Float64,
+            "vol_b": pl.Float64,
+            "vol_s": pl.Float64,
+            "amount": pl.Float64,
+            "amount_b": pl.Float64,
+            "amount_s": pl.Float64,
+            "trades": pl.Int64,
+            "trades_b": pl.Int64,
+            "trades_s": pl.Int64,
+            "poc_price": pl.Float64,
+            "bins": pl.List(BIN_SCHEMA),
+        }
+    )
+
     @staticmethod
     def from_bars(bars: Iterable[Bar]) -> pl.DataFrame:
         datetimes: list[str] = []

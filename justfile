@@ -202,5 +202,5 @@ clean-all:
 [group('Project')]
 pack:
     rm -rf tmp/Google/*
-    uv run --with mypy stubgen avin -o tmp/Google/.stub_mypy
+    # uv run --with mypy stubgen avin -o tmp/Google/.stub_mypy
     uv run python script/google_pack.py
