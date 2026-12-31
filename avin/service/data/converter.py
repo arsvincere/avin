@@ -52,13 +52,16 @@ class DataConverter:
         target: MarketData,
         years: list[Year],
     ) -> DataConvertResult:
+        src_tf = source.to_tf()
         out_tf = target.to_tf()
 
         converted: list[tuple[Year, int]] = []
         for y in years:
             src_key = DataKey(provider, symbol, source, y)
             bars = DfMapper.to_bars(self._storage.load_file(src_key))
-            out_bars = _convert_bar(bars, out_tf)
+            out_bars = _convert_bar(bars, src_tf, out_tf)
+            if not out_bars:
+                continue
 
             pack = BarPack(out_tf, y, out_bars)
             dst_key = DataKey(provider, symbol, target, y)
@@ -82,6 +85,7 @@ class DataConverter:
 
 def _convert_bar(
     bars: list[Bar],
+    src_tf: TimeFrame,
     out_tf: TimeFrame,
 ) -> list[Bar]:
     iterator = iter(bars)
@@ -99,8 +103,10 @@ def _convert_bar(
         close=first.close,
         volume=first.volume,
     )
+    last = first
 
     for bar in iterator:
+        last = bar
         if bar.time < frame_end:
             current = Bar.join(current, bar)
             continue
@@ -117,7 +123,9 @@ def _convert_bar(
             volume=bar.volume,
         )
 
-    result.append(current)
+    if frame_end <= src_tf.end_frame(last.time):
+        result.append(current)
+
     return result
 
 

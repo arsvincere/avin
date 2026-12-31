@@ -16,7 +16,7 @@ class Bar(msgspec.Struct, frozen=True):
     time: Time
     open: float
     high: float
-    low: float  # noqa: E741
+    low: float
     close: float
     volume: float
 
@@ -74,11 +74,7 @@ class Bar(msgspec.Struct, frozen=True):
 
     @classmethod
     def join(cls, b1: Bar, b2: Bar) -> Bar:
-        if b1.time > b2.time:
-            raise ValueError(
-                f"Cannot join bars in reverse order: {b1.time} > {b2.time}"
-            )
-
+        assert b1.time < b2.time
         return cls(
             time=b1.time,
             open=b1.open,
