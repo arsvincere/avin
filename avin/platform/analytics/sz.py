@@ -52,7 +52,7 @@ class Sz(IntEnum):
         return cls.XXL
 
 
-class SzBins(msgspec.Struct, frozen=True):
+class SzBreaks(msgspec.Struct, frozen=True):
     """Quantiles / Bin edges / Cut points / Breaks
 
     Квантили, границы интервалов, значения самой случайной величины
@@ -89,8 +89,8 @@ class SzBins(msgspec.Struct, frozen=True):
         return self.begins[idx], self.ends[idx]
 
     @classmethod
-    def from_dist(cls, dist: Dist) -> SzBins:
-        """Build 7 quantile bins (XXS .. XXL) from an empirical Dist.
+    def from_dist(cls, dist: Dist) -> SzBreaks:
+        """Build 7 quantile breaks (XXS .. XXL) from an empirical Dist.
 
         >>> dist = Dist(
         ...     vals=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
@@ -98,12 +98,12 @@ class SzBins(msgspec.Struct, frozen=True):
         ...     cdf_vals=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
         ...     ccdf_vals=(1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1),
         ... )
-        >>> bins = SzBins.from_dist(dist)
-        >>> bins.sz(0.05)
+        >>> breaks = SzBreaks.from_dist(dist)
+        >>> breaks.sz(0.05)
         <Sz.XXS: -3>
-        >>> bins.sz(0.50)
+        >>> breaks.sz(0.50)
         <Sz.M: 0>
-        >>> bins.sz(0.95)
+        >>> breaks.sz(0.95)
         <Sz.XXL: 3>
         """
         szs: list[Sz] = []
@@ -154,9 +154,9 @@ _SZ_THRESHOLDS: tuple[tuple[float, Sz], ...] = (
 #         range(0, 101, 1),
 #     )
 #     dist = Dist.from_series(s)
-#     bins = SzBins.from_dist(dist)
+#     breaks = SzBreaks.from_dist(dist)
 #
 #     print(dist, "\n")
-#     print(bins, "\n")
+#     print(breaks, "\n")
 #     for v in range(0, 101, 1):
-#         print(f"val={v:.2f} -> {bins.sz(v)}")
+#         print(f"val={v:.2f} -> {breaks.sz(v)}")

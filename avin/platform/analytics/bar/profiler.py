@@ -64,8 +64,8 @@ from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.data.market_data import MarketData
 from avin.platform.analytics.bar.stat import BarFeat, BarStat, BarSummary
 from avin.platform.analytics.dist import Dist
-from avin.platform.analytics.size import Size, SizeBins
-from avin.platform.analytics.sz import Sz, SzBins
+from avin.platform.analytics.size import Size, SizeBreaks
+from avin.platform.analytics.sz import Sz, SzBreaks
 from avin.service.facade import Service
 
 log = logging.getLogger(__name__)
@@ -106,12 +106,12 @@ class BarProfiler:
 
     def size_bins(
         self, asset: AnyAsset, tf: TimeFrame, feat: BarFeat
-    ) -> SizeBins:
+    ) -> SizeBreaks:
         return self.summary(asset, tf)[feat].size_bins
 
     def sz_bins(
         self, asset: AnyAsset, tf: TimeFrame, feat: BarFeat
-    ) -> SzBins:
+    ) -> SzBreaks:
         return self.summary(asset, tf)[feat].sz_bins
 
     def size_of(

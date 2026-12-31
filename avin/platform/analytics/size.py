@@ -65,7 +65,7 @@ class Size(IntEnum):
         return cls.GREATEST_BIG
 
 
-class SizeBins(msgspec.Struct, frozen=True):
+class SizeBreaks(msgspec.Struct, frozen=True):
     """Quantiles / Bin edges / Cut points / Breaks
 
     Квантили, границы интервалов, значения самой случайной величины
@@ -104,7 +104,7 @@ class SizeBins(msgspec.Struct, frozen=True):
         return self.begins[idx], self.ends[idx]
 
     @classmethod
-    def from_dist(cls, dist: Dist) -> SizeBins:
+    def from_dist(cls, dist: Dist) -> SizeBreaks:
         sizes: list[Size] = []
         begins: list[float] = []
         ends: list[float] = []

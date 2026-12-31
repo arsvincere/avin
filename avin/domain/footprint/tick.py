@@ -27,8 +27,10 @@ class Tick(msgspec.Struct, frozen=True):
     def dt(self) -> DateTime:
         return self.time.dt()
 
+    @property
     def is_buy(self) -> bool:
         return self.side is Side.BUY
 
+    @property
     def is_sell(self) -> bool:
         return self.side is Side.SELL

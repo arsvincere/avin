@@ -12,8 +12,8 @@ from avin.domain.chrono.time import Time
 from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.platform.analytics.dist import Dist
-from avin.platform.analytics.size import SizeBins
-from avin.platform.analytics.sz import SzBins
+from avin.platform.analytics.size import SizeBreaks
+from avin.platform.analytics.sz import SzBreaks
 
 
 class BarFeat(StrEnum):
@@ -36,8 +36,8 @@ class BarFeatSummary(msgspec.Struct, frozen=True):
     avg: float
     median: float
     mode: float
-    sz_bins: SzBins
-    size_bins: SizeBins
+    sz_bins: SzBreaks
+    size_bins: SizeBreaks
 
     def __str__(self) -> str:
         headers = ("feat", "min", "max", "avg", "median", "mode")
@@ -178,8 +178,8 @@ def _eval_feat_summary(
         avg=float(series.mean()),  # type: ignore[arg-type]
         median=float(series.median()),  # type: ignore[arg-type]
         mode=float(series.mode().mean()),  # type: ignore[arg-type]
-        sz_bins=SzBins.from_dist(dist),
-        size_bins=SizeBins.from_dist(dist),
+        sz_bins=SzBreaks.from_dist(dist),
+        size_bins=SizeBreaks.from_dist(dist),
     )
 
 
