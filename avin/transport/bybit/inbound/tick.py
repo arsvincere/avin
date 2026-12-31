@@ -120,11 +120,11 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
 
 class BybitHttpTickCsv:
     @staticmethod
-    def from_perp_csv(raw_csv: bytes) -> pl.DataFrame:
-        df = pl.read_csv(raw_csv)
-        if tuple(df.columns[:10]) != _PERP_CSV_HEADER:
+    def from_perp_csv(raw_gz: bytes) -> pl.DataFrame:
+        df = pl.read_csv(raw_gz, columns=_PERP_CSV_COLS)
+        if tuple(df.columns) != _PERP_CSV_COLS:
             raise ValueError(
-                f"Unexpected Bybit perpetual CSV header: {df.columns}"
+                f"Unexpected Bybit perpetual CSV columns: {df.columns}"
             )
 
         return df.select(  # type: ignore
@@ -143,11 +143,11 @@ class BybitHttpTickCsv:
         )
 
     @staticmethod
-    def from_spot_csv(raw_csv: bytes) -> pl.DataFrame:
-        df = pl.read_csv(raw_csv)
-        if tuple(df.columns[:5]) != _SPOT_CSV_HEADER:
+    def from_spot_csv(raw_gz: bytes) -> pl.DataFrame:
+        df = pl.read_csv(raw_gz, columns=_SPOT_CSV_COLS)
+        if tuple(df.columns) != _SPOT_CSV_COLS:
             raise ValueError(
-                f"Unexpected Bybit spot CSV header: {df.columns}"
+                f"Unexpected Bybit spot CSV columns: {df.columns}"
             )
 
         price = pl.col("price").cast(pl.Float64)
@@ -166,21 +166,15 @@ class BybitHttpTickCsv:
         )
 
 
-_PERP_CSV_HEADER = (
+_PERP_CSV_COLS = (
     "timestamp",
-    "symbol",
     "side",
     "size",
     "price",
-    "tickDirection",
-    "trdMatchID",
-    "grossValue",
-    "homeNotional",
     "foreignNotional",
 )
 
-_SPOT_CSV_HEADER = (
-    "id",
+_SPOT_CSV_COLS = (
     "timestamp",
     "price",
     "volume",

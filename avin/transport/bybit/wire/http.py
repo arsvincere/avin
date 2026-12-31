@@ -2,8 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import asyncio
-import gzip
 import hashlib
 import hmac
 import logging
@@ -116,9 +114,7 @@ class BybitHttp:
                 msg = resp.reason or "HTTP error"
                 raise BybitHttpError(resp.status, msg, url)
 
-            raw = await resp.read()
-
-        return await asyncio.to_thread(gzip.decompress, raw)
+            return await resp.read()
 
     async def fetch_account_info(self) -> BybitHttpAccountResponse:
         return await self._get_private(
