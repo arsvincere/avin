@@ -2,7 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import shutil
 from pathlib import Path
 
 SRC_DIR = Path("avin")
@@ -90,14 +89,14 @@ def main() -> None:
         prefix="",
         suffix=".py",
     )
-    print(":: creating stub packs")
-    pack_layer(
-        src_root=MYPY_STUB_DIR,
-        out_dir=OUT_STUB_DIR,
-        prefix="_stub_",
-        suffix=".pyi",
-    )
-    shutil.rmtree("tmp/Google/.stub_mypy", ignore_errors=True)
+    # print(":: creating stub packs")
+    # pack_layer(
+    #     src_root=MYPY_STUB_DIR,
+    #     out_dir=OUT_STUB_DIR,
+    #     prefix="_stub_",
+    #     suffix=".pyi",
+    # )
+    # shutil.rmtree("tmp/Google/.stub_mypy", ignore_errors=True)
 
 
 if __name__ == "__main__":

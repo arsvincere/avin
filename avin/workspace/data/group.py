@@ -38,7 +38,7 @@ class DownloadTickRule(msgspec.Struct, frozen=True):
             )
 
 
-class ConvertBarRule(msgspec.Struct, frozen=True):
+class ConvertRule(msgspec.Struct, frozen=True):
     source: MarketData
     target: MarketData
 
@@ -48,12 +48,13 @@ class ConvertBarRule(msgspec.Struct, frozen=True):
 
 
 class GroupSpec(msgspec.Struct, frozen=True):
+    name: str
     provider: Provider
     watchlist_names: list[str]
     symbols: list[Symbol]
     download_bar: list[DownloadBarRule]
     download_tick: list[DownloadTickRule]
-    convert: list[ConvertBarRule]
+    convert: list[ConvertRule]
 
     def __post_init__(self) -> None:
         if not self.watchlist_names and not self.symbols:
@@ -158,6 +159,7 @@ class _RawConvert(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 
 class _RawGroupSpec(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    name: str
     provider: str
     watchlists: list[str]
     symbols: list[str]
@@ -184,7 +186,7 @@ def _build_group(raw: _RawGroupSpec) -> GroupSpec:
                 download_tick.append(parsed)
 
     convert = [
-        ConvertBarRule(
+        ConvertRule(
             source=MarketData.from_key(item.source),
             target=MarketData.from_key(item.target),
         )
@@ -192,6 +194,7 @@ def _build_group(raw: _RawGroupSpec) -> GroupSpec:
     ]
 
     return GroupSpec(
+        name=raw.name,
         provider=provider,
         watchlist_names=list(raw.watchlists),
         symbols=symbols,

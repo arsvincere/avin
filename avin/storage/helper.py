@@ -8,6 +8,8 @@ from typing import Any
 import msgspec
 import polars as pl
 
+from avin.core.id import Id
+
 
 def atomic_write_json(obj: Any, path: Path, indent: int | None) -> None:
     raw = msgspec.json.encode(obj)
@@ -19,7 +21,7 @@ def atomic_write_json(obj: Any, path: Path, indent: int | None) -> None:
 
 def atomic_write_parquet(df: pl.DataFrame, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.tmp")
+    tmp_path = _temp_path(path)
 
     try:
         df.write_parquet(
@@ -34,7 +36,7 @@ def atomic_write_parquet(df: pl.DataFrame, path: Path) -> None:
 
 def atomic_write_bytes(data: bytes, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.tmp")
+    tmp_path = _temp_path(path)
 
     try:
         tmp_path.write_bytes(data)
@@ -53,3 +55,7 @@ def prune_empty_dirs(start_dir: Path, stop_at: Path) -> None:
             break
         current.rmdir()
         current = current.parent
+
+
+def _temp_path(path: Path) -> Path:
+    return path.with_name(f"{path.name}.{Id.new()}.tmp")

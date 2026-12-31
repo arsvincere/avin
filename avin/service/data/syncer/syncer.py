@@ -64,7 +64,7 @@ class DataSyncer:
 
         try:
             for plan in sync_plan.group_plans:
-                log.info(f"Apply plan for group {plan.provider}")
+                log.info(f"Syncing group: {plan.name}")
                 await self._apply_group_plan(plan)
 
             return DataSyncResult(

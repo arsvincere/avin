@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 
 class GroupPlan(msgspec.Struct, frozen=True):
+    name: str
     provider: Provider
     download_bars: tuple[DownloadBarTask, ...]
     download_ticks: tuple[DownloadTickTask, ...]
@@ -136,6 +137,7 @@ class SyncPlan:
             conv_tasks.extend(tasks)
 
         return GroupPlan(
+            name=spec.name,
             provider=spec.provider,
             download_bars=tuple(dl_bar_tasks),
             download_ticks=tuple(dl_tick_tasks),
