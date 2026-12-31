@@ -19,7 +19,17 @@ class MarketData(enum.Enum):
     BAR_MONTH = "Bar M"
 
     TICK = "Tick"
+    CLUSTER_TIME = "Cluster Time"
+    CLUSTER_TIME_1M = "Cluster Time 1M"
+    CLUSTER_TIME_5M = "Cluster Time 5M"
+    CLUSTER_TIME_1H = "Cluster Time 1H"
+    CLUSTER_TIME_DAY = "Cluster Time D"
+    CLUSTER_VOL = "Cluster Vol"
+    CLUSTER_AMOUNT = "Cluster Amount"
+    CLUSTER_TRADES = "Cluster Trades"
+
     BOOK = "Book"
+
     TRADE_STATS = "Trade Stats"
     ORDER_STATS = "Order Stats"
     OB_STATS = "OB Stats"
@@ -34,6 +44,41 @@ class MarketData(enum.Enum):
     @property
     def is_tick(self) -> bool:
         return self is MarketData.TICK
+
+    @property
+    def is_cluster(self) -> bool:
+        return self in (
+            MarketData.CLUSTER_TIME,
+            MarketData.CLUSTER_TIME_1M,
+            MarketData.CLUSTER_TIME_5M,
+            MarketData.CLUSTER_TIME_1H,
+            MarketData.CLUSTER_TIME_DAY,
+            MarketData.CLUSTER_VOL,
+            MarketData.CLUSTER_AMOUNT,
+            MarketData.CLUSTER_TRADES,
+        )
+
+    @property
+    def is_time_cluster(self) -> bool:
+        return self in (
+            MarketData.CLUSTER_TIME,
+            MarketData.CLUSTER_TIME_1M,
+            MarketData.CLUSTER_TIME_5M,
+            MarketData.CLUSTER_TIME_1H,
+            MarketData.CLUSTER_TIME_DAY,
+        )
+
+    @property
+    def is_vol_cluster(self) -> bool:
+        return self in (MarketData.CLUSTER_VOL,)
+
+    @property
+    def is_amount_cluster(self) -> bool:
+        return self in (MarketData.CLUSTER_AMOUNT,)
+
+    @property
+    def is_trades_cluster(self) -> bool:
+        return self in (MarketData.CLUSTER_TRADES,)
 
     def key(self) -> str:
         return self.name.lower()
@@ -56,6 +101,9 @@ class MarketData(enum.Enum):
             if target is MarketData.BAR_MONTH:
                 return source.to_tf() <= TimeFrame.DAY
             return target.to_tf().seconds % source.to_tf().seconds == 0
+
+        if source.is_tick:
+            return target in _CLUSTER
 
         return False
 
@@ -87,6 +135,21 @@ _MD_TF: dict[MarketData, TimeFrame] = {
     MarketData.BAR_DAY: TimeFrame.DAY,
     MarketData.BAR_WEEK: TimeFrame.WEEK,
     MarketData.BAR_MONTH: TimeFrame.MONTH,
+    MarketData.CLUSTER_TIME_1M: TimeFrame.M1,
+    MarketData.CLUSTER_TIME_5M: TimeFrame.M5,
+    MarketData.CLUSTER_TIME_1H: TimeFrame.H1,
+    MarketData.CLUSTER_TIME_DAY: TimeFrame.DAY,
 }
 
 _TF_MD: dict[TimeFrame, MarketData] = {tf: md for md, tf in _MD_TF.items()}
+
+_CLUSTER: set[MarketData] = {
+    MarketData.CLUSTER_TIME,
+    MarketData.CLUSTER_TIME_1M,
+    MarketData.CLUSTER_TIME_5M,
+    MarketData.CLUSTER_TIME_1H,
+    MarketData.CLUSTER_TIME_DAY,
+    MarketData.CLUSTER_VOL,
+    MarketData.CLUSTER_AMOUNT,
+    MarketData.CLUSTER_TRADES,
+}

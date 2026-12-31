@@ -6,7 +6,7 @@ import logging
 from collections.abc import Iterable
 
 from avin.domain.port.history import HistoryPort
-from avin.service.data.converter import DataConverter
+from avin.service.data.converter.bar import BarConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.syncer.task import (
     ConvertBarTask,
@@ -79,7 +79,7 @@ class UpdateStep:
 
 class ConvertStep:
     def __init__(self, storage: DataStorage) -> None:
-        self._converter = DataConverter(storage)
+        self._converter = BarConverter(storage)
 
     def apply(self, tasks: Iterable[ConvertBarTask]) -> list[ConvertBarTask]:
         done: list[ConvertBarTask] = []

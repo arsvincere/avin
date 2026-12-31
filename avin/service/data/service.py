@@ -7,7 +7,7 @@ from avin.domain.chrono.year import Year
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.symbol import Symbol
-from avin.service.data.converter import DataConverter
+from avin.service.data.converter.bar import BarConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.pruner.pruner import DataPruner
 from avin.service.data.pruner.result import DataPruneResult
@@ -84,7 +84,7 @@ class DataService:
         target: MarketData,
         year: Year | None = None,
     ) -> DataConvertResult:
-        c = DataConverter(self._storage)
+        c = BarConverter(self._storage)
 
         if source.is_bar:
             return c.convert_bar(provider, symbol, source, target, year)
