@@ -140,7 +140,7 @@ class BarProfiler:
         decimals: int,
         sig: int,
     ) -> None:
-        md = MarketData.from_tf(tf)
+        md = MarketData.bar_from_tf(tf)
         bars_df = self._svc.asset.load_df_range(asset, md, time_range)
         bars_df = bars_df.filter(pl.col("volume") > 0)  # pyright: ignore
         if bars_df.is_empty():
@@ -198,7 +198,7 @@ def _bar_feat_value(bar: Bar, feat: BarFeat) -> float:
 def _cached_load_summary(
     service: Service, asset: AnyAsset, tf: TimeFrame
 ) -> BarSummary:
-    md = MarketData.from_tf(tf)
+    md = MarketData.bar_from_tf(tf)
     raw = service.analytics.load(
         asset.info, md, _summary_name(), FileFormat.BIN
     )
@@ -211,7 +211,7 @@ def _cached_load_summary(
 def _cached_load_dist(
     service: Service, asset: AnyAsset, tf: TimeFrame, feat: BarFeat
 ) -> Dist:
-    md = MarketData.from_tf(tf)
+    md = MarketData.bar_from_tf(tf)
     raw = service.analytics.load(
         asset.info, md, _dist_name(feat), FileFormat.BIN
     )

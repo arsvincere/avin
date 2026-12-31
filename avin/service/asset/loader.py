@@ -26,7 +26,7 @@ class DataLoader:
         md_key = DataKey(
             self._info.provider,
             self._info.symbol,
-            MarketData.from_tf(tf),
+            MarketData.bar_from_tf(tf),
         )
         df = self._storage.load_last_rows(md_key, bars)
         if df is None:
@@ -40,7 +40,7 @@ class DataLoader:
         md_key = DataKey(
             self._info.provider,
             self._info.symbol,
-            MarketData.from_tf(tf),
+            MarketData.bar_from_tf(tf),
         )
         df = self._storage.load_last_days(md_key, days)
         if df is None:
@@ -54,7 +54,7 @@ class DataLoader:
         md_key = DataKey(
             self._info.provider,
             self._info.symbol,
-            MarketData.from_tf(tf),
+            MarketData.bar_from_tf(tf),
         )
         df = self._storage.load_range(md_key, tr)
         if df is None:

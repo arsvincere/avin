@@ -86,7 +86,7 @@ class MarketData(enum.Enum):
     def to_tf(self) -> TimeFrame:
         tf = _MD_TF.get(self)
         if tf is None:
-            raise ValueError(f"{self} is not a bar market data type")
+            raise ValueError(f"{self} has no timeframe")
 
         return tf
 
@@ -103,13 +103,17 @@ class MarketData(enum.Enum):
             return target.to_tf().seconds % source.to_tf().seconds == 0
 
         if source.is_tick:
-            return target in _CLUSTER
+            return target in _CLUSTER_TF
 
         return False
 
     @classmethod
-    def from_tf(cls, tf: TimeFrame) -> MarketData:
-        return _TF_MD[tf]
+    def bar_from_tf(cls, tf: TimeFrame) -> MarketData:
+        return _TF_BAR[tf]
+
+    @classmethod
+    def time_cluster_from_tf(cls, tf: TimeFrame) -> MarketData:
+        return _TF_CLUSTER[tf]
 
     @classmethod
     def from_key(cls, key: str) -> MarketData:
@@ -125,7 +129,7 @@ class MarketData(enum.Enum):
         )
 
 
-_MD_TF: dict[MarketData, TimeFrame] = {
+_BAR_TF: dict[MarketData, TimeFrame] = {
     MarketData.BAR_1M: TimeFrame.M1,
     MarketData.BAR_5M: TimeFrame.M5,
     MarketData.BAR_10M: TimeFrame.M10,
@@ -135,21 +139,17 @@ _MD_TF: dict[MarketData, TimeFrame] = {
     MarketData.BAR_DAY: TimeFrame.DAY,
     MarketData.BAR_WEEK: TimeFrame.WEEK,
     MarketData.BAR_MONTH: TimeFrame.MONTH,
+}
+_TF_BAR: dict[TimeFrame, MarketData] = {tf: md for md, tf in _BAR_TF.items()}
+
+_CLUSTER_TF: dict[MarketData, TimeFrame] = {
     MarketData.CLUSTER_TIME_1M: TimeFrame.M1,
     MarketData.CLUSTER_TIME_5M: TimeFrame.M5,
     MarketData.CLUSTER_TIME_1H: TimeFrame.H1,
     MarketData.CLUSTER_TIME_DAY: TimeFrame.DAY,
 }
-
-_TF_MD: dict[TimeFrame, MarketData] = {tf: md for md, tf in _MD_TF.items()}
-
-_CLUSTER: set[MarketData] = {
-    MarketData.CLUSTER_TIME,
-    MarketData.CLUSTER_TIME_1M,
-    MarketData.CLUSTER_TIME_5M,
-    MarketData.CLUSTER_TIME_1H,
-    MarketData.CLUSTER_TIME_DAY,
-    MarketData.CLUSTER_VOL,
-    MarketData.CLUSTER_AMOUNT,
-    MarketData.CLUSTER_TRADES,
+_TF_CLUSTER: dict[TimeFrame, MarketData] = {
+    tf: md for md, tf in _CLUSTER_TF.items()
 }
+
+_MD_TF: dict[MarketData, TimeFrame] = {**_BAR_TF, **_CLUSTER_TF}

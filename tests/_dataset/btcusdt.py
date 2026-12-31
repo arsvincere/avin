@@ -43,7 +43,7 @@ SPOT_INFO = InstrumentInfo(
 
 
 def df(tf: TimeFrame) -> pl.DataFrame:
-    md = MarketData.from_tf(tf)
+    md = MarketData.bar_from_tf(tf)
     path = _DATA_DIR / f"{md.key()}.parquet"
     return pl.read_parquet(path)
 

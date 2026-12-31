@@ -111,7 +111,7 @@ class AssetService:
         tf: TimeFrame,
         bars: int,
     ) -> list[Bar]:
-        df = self.load_df(asset, MarketData.from_tf(tf), bars)
+        df = self.load_df(asset, MarketData.bar_from_tf(tf), bars)
 
         return DfMapper.to_bars(df)
 
@@ -121,7 +121,7 @@ class AssetService:
         tf: TimeFrame,
         days: int,
     ) -> list[Bar]:
-        df = self.load_df_days(asset, MarketData.from_tf(tf), days)
+        df = self.load_df_days(asset, MarketData.bar_from_tf(tf), days)
 
         return DfMapper.to_bars(df)
 
@@ -131,7 +131,7 @@ class AssetService:
         tf: TimeFrame,
         tr: TimeRange,
     ) -> list[Bar]:
-        df = self.load_df_range(asset, MarketData.from_tf(tf), tr)
+        df = self.load_df_range(asset, MarketData.bar_from_tf(tf), tr)
 
         return DfMapper.to_bars(df)
 
