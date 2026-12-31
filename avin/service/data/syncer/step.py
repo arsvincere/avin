@@ -7,9 +7,10 @@ from collections.abc import Iterable
 
 from avin.domain.port.history import HistoryPort
 from avin.service.data.converter.bar import BarConverter
+from avin.service.data.converter.tick import TickConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.syncer.task import (
-    ConvertBarTask,
+    ConvertTask,
     DownloadBarTask,
     DownloadTickTask,
     UpdateTask,
@@ -79,23 +80,39 @@ class UpdateStep:
 
 class ConvertStep:
     def __init__(self, storage: DataStorage) -> None:
-        self._converter = BarConverter(storage)
+        self._bar_converter = BarConverter(storage)
+        self._tick_converter = TickConverter(storage)
 
-    def apply(self, tasks: Iterable[ConvertBarTask]) -> list[ConvertBarTask]:
-        done: list[ConvertBarTask] = []
+    def apply(self, tasks: Iterable[ConvertTask]) -> list[ConvertTask]:
+        done: list[ConvertTask] = []
         for task in tasks:
             log.info(
                 f"Convert {task.symbol.ticker}: "
                 f"{task.source_md} -> {task.target_md}"
             )
-            res = self._converter.convert_bar(
-                task.provider,
-                task.symbol,
-                task.source_md,
-                task.target_md,
-                task.year,
-            )
-            if not res.is_empty:
-                done.append(task)
+            if task.source_md.is_bar:
+                res = self._bar_converter.convert_bar(
+                    task.provider,
+                    task.symbol,
+                    task.source_md,
+                    task.target_md,
+                    task.year,
+                )
+                if not res.is_empty:
+                    done.append(task)
+                continue
+
+            if task.source_md.is_tick:
+                res = self._tick_converter.convert_tick(
+                    task.provider,
+                    task.symbol,
+                    task.target_md,
+                    task.year,
+                )
+                if not res.is_empty:
+                    done.append(task)
+                continue
+
+            raise NotImplementedError()
 
         return done

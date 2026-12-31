@@ -19,7 +19,6 @@ class MarketData(enum.Enum):
     BAR_MONTH = "Bar M"
 
     TICK = "Tick"
-    CLUSTER_TIME = "Cluster Time"
     CLUSTER_TIME_1M = "Cluster Time 1M"
     CLUSTER_TIME_5M = "Cluster Time 5M"
     CLUSTER_TIME_1H = "Cluster Time 1H"
@@ -48,7 +47,6 @@ class MarketData(enum.Enum):
     @property
     def is_cluster(self) -> bool:
         return self in (
-            MarketData.CLUSTER_TIME,
             MarketData.CLUSTER_TIME_1M,
             MarketData.CLUSTER_TIME_5M,
             MarketData.CLUSTER_TIME_1H,
@@ -61,7 +59,6 @@ class MarketData(enum.Enum):
     @property
     def is_time_cluster(self) -> bool:
         return self in (
-            MarketData.CLUSTER_TIME,
             MarketData.CLUSTER_TIME_1M,
             MarketData.CLUSTER_TIME_5M,
             MarketData.CLUSTER_TIME_1H,
@@ -103,7 +100,7 @@ class MarketData(enum.Enum):
             return target.to_tf().seconds % source.to_tf().seconds == 0
 
         if source.is_tick:
-            return target in _CLUSTER_TF
+            return target in _CLUSTER
 
         return False
 
@@ -142,6 +139,15 @@ _BAR_TF: dict[MarketData, TimeFrame] = {
 }
 _TF_BAR: dict[TimeFrame, MarketData] = {tf: md for md, tf in _BAR_TF.items()}
 
+_CLUSTER: set[MarketData] = {
+    MarketData.CLUSTER_TIME_1M,
+    MarketData.CLUSTER_TIME_5M,
+    MarketData.CLUSTER_TIME_1H,
+    MarketData.CLUSTER_TIME_DAY,
+    MarketData.CLUSTER_VOL,
+    MarketData.CLUSTER_AMOUNT,
+    MarketData.CLUSTER_TRADES,
+}
 _CLUSTER_TF: dict[MarketData, TimeFrame] = {
     MarketData.CLUSTER_TIME_1M: TimeFrame.M1,
     MarketData.CLUSTER_TIME_5M: TimeFrame.M5,

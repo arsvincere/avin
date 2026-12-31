@@ -29,9 +29,6 @@ class BarConverter:
         target: MarketData,
         year: Year | None = None,
     ) -> DataConvertResult:
-        if not MarketData.can_convert(source, target):
-            raise ValueError(f"Cannot convert {source} to {target}")
-
         if year is not None:
             src_key = DataKey(provider, symbol, source, year)
             years = [year] if self._storage.is_exist(src_key) else []

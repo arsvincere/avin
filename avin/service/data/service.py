@@ -8,6 +8,7 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.symbol import Symbol
 from avin.service.data.converter.bar import BarConverter
+from avin.service.data.converter.tick import TickConverter
 from avin.service.data.downloader import DataDownloader
 from avin.service.data.pruner.pruner import DataPruner
 from avin.service.data.pruner.result import DataPruneResult
@@ -84,10 +85,16 @@ class DataService:
         target: MarketData,
         year: Year | None = None,
     ) -> DataConvertResult:
-        c = BarConverter(self._storage)
+        if not MarketData.can_convert(source, target):
+            raise ValueError(f"Cannot convert {source} to {target}")
 
         if source.is_bar:
+            c = BarConverter(self._storage)
             return c.convert_bar(provider, symbol, source, target, year)
+
+        if source.is_tick:
+            c = TickConverter(self._storage)
+            return c.convert_tick(provider, symbol, target, year)
 
         raise NotImplementedError(f"Converting {source} not implemented")
 

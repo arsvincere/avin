@@ -18,7 +18,7 @@ from avin.domain.port.history import HistoryPort
 from avin.service.data.helper import collect_symbols
 from avin.service.data.syncer.result import DataSyncResult
 from avin.service.data.syncer.task import (
-    ConvertBarTask,
+    ConvertTask,
     DownloadBarTask,
     DownloadTickTask,
     UpdateTask,
@@ -37,7 +37,7 @@ class GroupPlan(msgspec.Struct, frozen=True):
     download_bars: tuple[DownloadBarTask, ...]
     download_ticks: tuple[DownloadTickTask, ...]
     updates: tuple[UpdateTask, ...]
-    converts: tuple[ConvertBarTask, ...]
+    converts: tuple[ConvertTask, ...]
 
 
 class SyncPlan:
@@ -73,7 +73,7 @@ class SyncPlan:
         return [task for plan in self._plans for task in plan.updates]
 
     @property
-    def convert_tasks(self) -> list[ConvertBarTask]:
+    def convert_tasks(self) -> list[ConvertTask]:
         return [task for plan in self._plans for task in plan.converts]
 
     async def build(self) -> None:
@@ -119,7 +119,7 @@ class SyncPlan:
         dl_bar_tasks: list[DownloadBarTask] = []
         dl_tick_tasks: list[DownloadTickTask] = []
         upd_tasks: list[UpdateTask] = []
-        conv_tasks: list[ConvertBarTask] = []
+        conv_tasks: list[ConvertTask] = []
         for symbol in symbols:
             log.debug(f"Planing symbol {symbol}")
 
@@ -220,22 +220,22 @@ class SyncPlan:
         spec: GroupSpec,
         symbol: Symbol,
         now: Time,
-    ) -> list[ConvertBarTask]:
-        result: list[ConvertBarTask] = []
+    ) -> list[ConvertTask]:
+        result: list[ConvertTask] = []
         provider = spec.provider
         current_year = Year.from_time(now)
 
-        for rule in spec.convert_bar:
+        for rule in spec.convert:
             source = rule.source
             target = rule.target
-            first_year = spec.first_bar_year(source)
-            assert first_year is not None
 
+            first_year = spec.first_year(source)
+            assert first_year is not None
             years = await self._target_years(
                 port, symbol, source, first_year, current_year
             )
             for y in years:
-                task = ConvertBarTask(provider, symbol, source, target, y)
+                task = ConvertTask(provider, symbol, source, target, y)
                 if self._need_convert(task):
                     result.append(task)
 
@@ -312,16 +312,15 @@ class SyncPlan:
             begin = tf.end_frame(last_t)
             return begin < tf.begin_frame(now)
 
-        # TODO: overload day_1 < day_2
         if md.is_tick:
-            begin = Day.from_time(last_t).next().begin
-            return begin < Day.from_time(now).begin
+            begin = Day.from_time(last_t).next()
+            return begin < Day.from_time(now)
 
         raise NotImplementedError(f"{md} not implemented")
 
     def _need_convert(
         self,
-        task: ConvertBarTask,
+        task: ConvertTask,
     ) -> bool:
         if self._force:
             return True
@@ -329,13 +328,23 @@ class SyncPlan:
         if not self._storage.is_exist(task.target_key):
             return True
 
+        # src_last is None - это возможно!
+        # Если данные стоят в плане загрузки, первый раз качаются.
         src_last = self._storage.last_time(task.source_key)
         if src_last is None:
             return True
 
+        # dst_last is None - аналогично src_last
         dst_last = self._storage.last_time(task.target_key)
         if dst_last is None:
             return True
 
-        target_tf = task.target_md.to_tf()
-        return dst_last < target_tf.begin_frame(src_last)
+        if task.target_md.is_bar:
+            target_tf = task.target_md.to_tf()
+            return dst_last < target_tf.begin_frame(src_last)
+
+        if task.target_md.is_time_cluster:
+            target_tf = task.target_md.to_tf()
+            return dst_last < target_tf.begin_frame(src_last)
+
+        raise NotImplementedError("Not implemented")

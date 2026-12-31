@@ -39,7 +39,7 @@ class DownloadTickTask(msgspec.Struct, frozen=True):
         )
 
 
-class ConvertBarTask(msgspec.Struct, frozen=True):
+class ConvertTask(msgspec.Struct, frozen=True):
     provider: Provider
     symbol: Symbol
     source_md: MarketData

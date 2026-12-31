@@ -6,7 +6,7 @@ import msgspec
 
 from avin.core.fmt import Align, Fmt
 from avin.service.data.syncer.task import (
-    ConvertBarTask,
+    ConvertTask,
     DownloadBarTask,
     DownloadTickTask,
     UpdateTask,
@@ -17,7 +17,7 @@ class DataSyncResult(msgspec.Struct, frozen=True):
     bars_downloaded: tuple[DownloadBarTask, ...]
     ticks_downloaded: tuple[DownloadTickTask, ...]
     updated: tuple[UpdateTask, ...]
-    converted: tuple[ConvertBarTask, ...]
+    converted: tuple[ConvertTask, ...]
     is_status: bool = False
 
     @property

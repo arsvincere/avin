@@ -12,7 +12,7 @@ from avin.service.data.syncer.step import (
     UpdateStep,
 )
 from avin.service.data.syncer.task import (
-    ConvertBarTask,
+    ConvertTask,
     DownloadBarTask,
     DownloadTickTask,
     UpdateTask,
@@ -42,7 +42,7 @@ class DataSyncer:
         self._done_download_bars: list[DownloadBarTask] = []
         self._done_download_ticks: list[DownloadTickTask] = []
         self._done_updates: list[UpdateTask] = []
-        self._done_converts: list[ConvertBarTask] = []
+        self._done_converts: list[ConvertTask] = []
 
     async def sync(
         self,

@@ -158,25 +158,18 @@ install-dev: venv
     just stubs
     just doctor
 
-# Install release in ~/.local/bin/avin
+# Install release in ~/.local/bin/avin & workspace
 [group('Project')]
-install-home: build
+install: build
     uv tool install --from dist/*.whl arsvincere --force --reinstall
-    rm -rf dist
-
-# Install in workspace
-[group('Project')]
-install-wsp: build
     uv pip install \
         --python "/home/alex/project/trading/.venv" \
         --force-reinstall dist/*.whl
-    rm -rf dist
 
 # Publish package release on PyPI
 [group('Project')]
 publish: build
     uv publish --token "$(< ~/.pypi_token)"
-    rm -rf dist
 
 # Remove caches
 [group('Project')]

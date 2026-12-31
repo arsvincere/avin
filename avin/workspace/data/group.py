@@ -53,7 +53,7 @@ class GroupSpec(msgspec.Struct, frozen=True):
     symbols: list[Symbol]
     download_bar: list[DownloadBarRule]
     download_tick: list[DownloadTickRule]
-    convert_bar: list[ConvertBarRule]
+    convert: list[ConvertBarRule]
 
     def __post_init__(self) -> None:
         if not self.watchlist_names and not self.symbols:
@@ -97,7 +97,10 @@ class GroupSpec(msgspec.Struct, frozen=True):
 
         available_sources: set[MarketData] = set(seen_bars)
         seen_targets: set[MarketData] = set()
-        for rule in self.convert_bar:
+        if self.download_tick:
+            available_sources.add(MarketData.TICK)
+
+        for rule in self.convert:
             if rule.source not in available_sources:
                 raise ValueError(
                     f"Cannot convert {rule.source} -> {rule.target}: "
@@ -111,22 +114,24 @@ class GroupSpec(msgspec.Struct, frozen=True):
             seen_targets.add(rule.target)
             available_sources.add(rule.target)
 
-    def first_bar_year(self, md: MarketData) -> Year | None:
-        for item in self.download_bar:
-            if item.data is md:
-                return item.begin
+    def first_year(self, md: MarketData) -> Year | None:
+        if md.is_bar:
+            for item in self.download_bar:
+                if item.data is md:
+                    return item.begin
 
-        for item in self.convert_bar:
-            if item.target is md:
-                return self.first_bar_year(item.source)
+            for item in self.convert:
+                if item.target.is_bar and item.target is md:
+                    return self.first_year(item.source)
+
+        if md.is_tick:
+            if not self.download_tick:
+                return None
+
+            day = self.download_tick[0].begin
+            return Year.from_time(day.begin)
 
         return None
-
-    def first_tick_day(self) -> Day | None:
-        if not self.download_tick:
-            return None
-
-        return self.download_tick[0].begin
 
     @classmethod
     def parse(cls, path: Path) -> list[GroupSpec]:
@@ -178,7 +183,7 @@ def _build_group(raw: _RawGroupSpec) -> GroupSpec:
             case DownloadTickRule():
                 download_tick.append(parsed)
 
-    convert_bar = [
+    convert = [
         ConvertBarRule(
             source=MarketData.from_key(item.source),
             target=MarketData.from_key(item.target),
@@ -192,7 +197,7 @@ def _build_group(raw: _RawGroupSpec) -> GroupSpec:
         symbols=symbols,
         download_bar=download_bar,
         download_tick=download_tick,
-        convert_bar=convert_bar,
+        convert=convert,
     )
 
 

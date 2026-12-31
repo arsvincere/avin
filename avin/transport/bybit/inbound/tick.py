@@ -121,14 +121,14 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
 class BybitHttpTickCsv:
     @staticmethod
     def from_perp_csv(raw_gz: bytes) -> pl.DataFrame:
-        df = pl.read_csv(raw_gz, columns=_PERP_CSV_COLS)
-        if tuple(df.columns) != _PERP_CSV_COLS:
-            raise ValueError(
-                f"Unexpected Bybit perpetual CSV columns: {df.columns}"
-            )
+        df = pl.read_csv(
+            raw_gz,
+            columns=list(_PERP_CSV_SCHEMA),
+            schema_overrides=_PERP_CSV_SCHEMA,
+        )
 
         return df.select(  # type: ignore
-            (pl.col("timestamp").cast(pl.Float64) * SECOND)
+            (pl.col("timestamp") * SECOND)
             .round(0)
             .cast(pl.Int64)
             .alias("timestamp"),
@@ -137,24 +137,24 @@ class BybitHttpTickCsv:
             .otherwise(-1)
             .cast(pl.Int8)
             .alias("side"),
-            pl.col("price").cast(pl.Float64),
-            pl.col("size").cast(pl.Float64).alias("quantity"),
-            pl.col("foreignNotional").cast(pl.Float64).alias("amount"),
+            pl.col("price"),
+            pl.col("size").alias("quantity"),
+            pl.col("foreignNotional").alias("amount"),
         )
 
     @staticmethod
     def from_spot_csv(raw_gz: bytes) -> pl.DataFrame:
-        df = pl.read_csv(raw_gz, columns=_SPOT_CSV_COLS)
-        if tuple(df.columns) != _SPOT_CSV_COLS:
-            raise ValueError(
-                f"Unexpected Bybit spot CSV columns: {df.columns}"
-            )
+        df = pl.read_csv(
+            raw_gz,
+            columns=list(_SPOT_CSV_SCHEMA),
+            schema_overrides=_SPOT_CSV_SCHEMA,
+        )
 
-        price = pl.col("price").cast(pl.Float64)
-        qty = pl.col("volume").cast(pl.Float64)
+        price = pl.col("price")
+        qty = pl.col("volume")
 
         return df.select(  # type: ignore
-            (pl.col("timestamp").cast(pl.Int64) * MILLI).alias("timestamp"),
+            (pl.col("timestamp") * MILLI).alias("timestamp"),
             pl.when(pl.col("side") == "Buy")  # type: ignore
             .then(1)
             .otherwise(-1)
@@ -166,17 +166,17 @@ class BybitHttpTickCsv:
         )
 
 
-_PERP_CSV_COLS = (
-    "timestamp",
-    "side",
-    "size",
-    "price",
-    "foreignNotional",
-)
+_PERP_CSV_SCHEMA: dict[str, pl.DataType] = {
+    "timestamp": pl.Float64(),
+    "side": pl.String(),
+    "size": pl.Float64(),
+    "price": pl.Float64(),
+    "foreignNotional": pl.Float64(),
+}
 
-_SPOT_CSV_COLS = (
-    "timestamp",
-    "price",
-    "volume",
-    "side",
-)
+_SPOT_CSV_SCHEMA: dict[str, pl.DataType] = {
+    "timestamp": pl.Int64(),
+    "price": pl.Float64(),
+    "volume": pl.Float64(),
+    "side": pl.String(),
+}

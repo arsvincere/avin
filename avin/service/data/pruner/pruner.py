@@ -39,8 +39,8 @@ class DataPruner:
                     if prev is None or rule.begin < prev:
                         allowed_bars[key] = rule.begin
 
-                for rule in spec.convert_bar:
-                    src_begin = spec.first_bar_year(rule.source)
+                for rule in spec.convert:
+                    src_begin = spec.first_year(rule.source)
                     assert src_begin is not None
                     key = (spec.provider, symbol, rule.target)
                     prev = allowed_bars.get(key)
