@@ -104,11 +104,11 @@ class BybitHttp:
             BybitHttpBarResponse,
         )
 
-    async def fetch_ticks_csv(self, url: str) -> str | None:
+    async def fetch_ticks_csv(self, url: str) -> bytes | None:
         session = self._require_session()
         await self._limiter.acquire()
 
-        async with session.get(url, auto_decompress=False) as resp:
+        async with session.get(url, timeout=_CSV_TIMEOUT) as resp:
             if resp.status == _HTTP_NOT_FOUND:
                 return None
 
@@ -118,7 +118,7 @@ class BybitHttp:
 
             raw = await resp.read()
 
-        return await asyncio.to_thread(_decompress_csv, raw)
+        return await asyncio.to_thread(gzip.decompress, raw)
 
     async def fetch_account_info(self) -> BybitHttpAccountResponse:
         return await self._get_private(
@@ -404,12 +404,9 @@ class _EmptyResult(msgspec.Struct, frozen=True):
     pass
 
 
-def _decompress_csv(raw: bytes) -> str:
-    return gzip.decompress(raw).decode("utf-8")
-
-
 _BASE_URL = "https://api.bybit.com"
 _REQUEST_TIMEOUT_SEC = 10
+_CSV_TIMEOUT = aiohttp.ClientTimeout(total=1200)
 _RECV_WINDOW = 5000
 _MAX_RATE_LIMIT_RETRIES = 5
 _HTTP_OK = 200

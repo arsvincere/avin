@@ -2,18 +2,18 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import gc
 import logging
 
 from avin.domain.chrono.day import Day
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.year import Year
 from avin.domain.data.bar_pack import BarPack
+from avin.domain.data.df import DfMapper
 from avin.domain.data.market_data import MarketData
-from avin.domain.data.tick_pack import TickPack
 from avin.domain.instrument.symbol import Symbol
 from avin.domain.port.history import HistoryPort
 from avin.service.data.result import DataDownloadResult
-from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 
@@ -126,16 +126,20 @@ class DataDownloader:
         result = DataDownloadResult(provider, symbol, md)
 
         for tr in time_range.split_by_days():
-            ticks = await self._port.fetch_ticks(symbol, tr)
-            if not ticks:
+            df = await self._port.fetch_ticks(symbol, tr)
+            if df.is_empty():
                 log.warning(f"No data for {provider} {symbol} {md} {tr}")
                 continue
 
             day = Day.from_time(tr.begin)
-            pack = TickPack(day, ticks)
+            # pack = TickPack(day, ticks)
             key = DataKey(provider, symbol, md, day.year, day)
-            self._storage.save_file(key, DfMapper.from_ticks(pack))
+            # self._storage.save_file(key, DfMapper.from_ticks(pack))
+            self._storage.save_file(key, df)
 
-            result.add_tick_pack(pack)
+            result.add_tick_df(day, df)
+
+            del df
+            gc.collect()
 
         return result

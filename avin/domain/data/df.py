@@ -27,12 +27,11 @@ class DfMapper:
 
     TICK_SCHEMA = pl.Schema(
         {
-            "datetime": pl.String,
+            "timestamp": pl.Int64,
             "side": pl.Int8,
             "price": pl.Float64,
             "quantity": pl.Float64,
             "amount": pl.Float64,
-            "timestamp": pl.Int64,
         }
     )
 
@@ -78,7 +77,6 @@ class DfMapper:
 
     @staticmethod
     def from_ticks(ticks: Iterable[Tick]) -> pl.DataFrame:
-        datetimes: list[str] = []
         sides: list[int] = []
         prices: list[float] = []
         quantities: list[float] = []
@@ -86,7 +84,6 @@ class DfMapper:
         timestamps: list[int] = []
 
         for tick in ticks:
-            datetimes.append(str(tick.time))
             sides.append(1 if tick.side is Side.BUY else -1)
             prices.append(tick.price)
             quantities.append(tick.qty)
@@ -95,12 +92,11 @@ class DfMapper:
 
         return pl.DataFrame(
             {
-                "datetime": datetimes,
+                "timestamp": timestamps,
                 "side": sides,
                 "price": prices,
                 "quantity": quantities,
                 "amount": amounts,
-                "timestamp": timestamps,
             },
             schema=DfMapper.TICK_SCHEMA,
         )
@@ -108,10 +104,10 @@ class DfMapper:
     @staticmethod
     def to_ticks(df: pl.DataFrame) -> list[Tick]:
         rows = df.select(  # pyright: ignore
-            "side", "price", "quantity", "amount", "timestamp"
+            "timestamp", "side", "price", "quantity", "amount"
         ).iter_rows()
 
         return [
             Tick(Time(ts), Side(side), price, qty, amount)
-            for (side, price, qty, amount, ts) in rows
+            for (ts, side, price, qty, amount) in rows
         ]

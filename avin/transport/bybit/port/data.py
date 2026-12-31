@@ -2,13 +2,15 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import polars as pl
+
 from avin.domain.chart.bar import Bar
 from avin.domain.chrono.time import DAY, Time
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.data.df import DfMapper
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.category import Category
 from avin.domain.instrument.instrument_id import InstrumentId
 from avin.domain.instrument.instrument_info import InstrumentInfo
@@ -96,25 +98,31 @@ class BybitData:
 
     async def fetch_ticks(
         self, symbol: Symbol, time_range: TimeRange
-    ) -> list[Tick]:
+    ) -> pl.DataFrame:
         if time_range.is_empty:
-            return []
+            return pl.DataFrame(schema=DfMapper.TICK_SCHEMA)
 
-        ticks: list[Tick] = []
+        frames: list[pl.DataFrame] = []
         day_begin = TimeFrame.DAY.begin_frame(time_range.begin)
 
         while day_begin < time_range.end:
             url = _ticks_day_url(symbol, day_begin)
             raw_csv = await self._http.fetch_ticks_csv(url)
             if raw_csv is not None:
-                day_ticks = _parse_day_ticks(symbol.category, raw_csv)
-                for tick in day_ticks:
-                    if tick.time in time_range:
-                        ticks.append(tick)
+                df = _parse_day_ticks(symbol.category, raw_csv)
+                df = df.filter(  # type: ignore
+                    (pl.col("timestamp") >= time_range.begin.ts)
+                    & (pl.col("timestamp") < time_range.end.ts)
+                )
+                if not df.is_empty():
+                    frames.append(df)
 
             day_begin = Time(day_begin.ts + DAY)
 
-        return ticks
+        if not frames:
+            return pl.DataFrame(schema=DfMapper.TICK_SCHEMA)
+
+        return pl.concat(frames)
 
     async def _first_available_time(self, symbol: Symbol) -> Time:
         info = await self._fetch_info(symbol)
@@ -159,7 +167,7 @@ def _ticks_day_url(symbol: Symbol, day: Time) -> str:
             raise ValueError(f"Unsupported Bybit category: {symbol.category}")
 
 
-def _parse_day_ticks(category: Category, raw_csv: str) -> list[Tick]:
+def _parse_day_ticks(category: Category, raw_csv: bytes) -> pl.DataFrame:
     match category:
         case Category.PERPETUAL:
             return BybitHttpTickCsv.from_perp_csv(raw_csv)
@@ -172,7 +180,7 @@ def _parse_day_ticks(category: Category, raw_csv: str) -> list[Tick]:
 _BYBIT_LAUNCH_TIME = Time.from_str("2018-03-01")
 _BYBIT_SPOT_LAUNCH_TIME = Time.from_str("2021-07-01")
 _BAR_LIMIT = 1000
-_TICKS_URL = "https://bybit.com"
+_TICKS_URL = "https://public.bybit.com"
 _AVAILABLE_DATA: frozenset[MarketData] = frozenset(
     {
         MarketData.BAR_1M,

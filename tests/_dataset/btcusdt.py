@@ -8,13 +8,13 @@ import polars as pl
 from avin.domain.chart.bar import Bar
 from avin.domain.chart.chart import Chart
 from avin.domain.chrono.timeframe import TimeFrame
+from avin.domain.data.df import DfMapper
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.market.price import Price
 from avin.domain.market.quantity import Quantity
-from avin.service.df import DfMapper
 
 _DATA_DIR = Path(__file__).resolve().parent / "data"
 

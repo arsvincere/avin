@@ -4,12 +4,13 @@
 
 from typing import Protocol
 
+import polars as pl
+
 from avin.domain.chart.bar import Bar
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.instrument.symbol import Symbol
 from avin.domain.port.base import BasePort
@@ -46,4 +47,4 @@ class HistoryPort(BasePort, Protocol):
         self,
         symbol: Symbol,
         time_range: TimeRange,
-    ) -> list[Tick]: ...
+    ) -> pl.DataFrame: ...

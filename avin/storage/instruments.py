@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 import avin.storage.helper as helper
-from avin import Time
+from avin.domain.chrono.time import Time
 from avin.domain.data.provider import Provider
 from avin.storage.helper import atomic_write_bytes
 from avin.storage.instruments_key import InstrumentsKey

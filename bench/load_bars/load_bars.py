@@ -16,7 +16,7 @@ from avin.domain.instrument.instrument_id import Symbol
 from avin.domain.chrono.time import Time
 from avin.domain.chrono.timeframe import TimeFrame
 from avin.domain.chrono.year import Year
-from avin.service.df import bars_from_df
+from avin.domain.data.df import bars_from_df
 from avin.service.facade import Service
 from avin.storage.data_key import DataKey
 from avin.workspace.root import Workspace

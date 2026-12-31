@@ -22,7 +22,11 @@ def atomic_write_parquet(df: pl.DataFrame, path: Path) -> None:
     tmp_path = path.with_name(f"{path.name}.tmp")
 
     try:
-        df.write_parquet(tmp_path)
+        df.write_parquet(
+            tmp_path,
+            compression="zstd",
+            compression_level=8,
+        )
         tmp_path.replace(path)
     finally:
         tmp_path.unlink(missing_ok=True)

@@ -2,6 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import gc
 import logging
 
 import polars as pl
@@ -11,12 +12,11 @@ from avin.domain.chrono.time import Time
 from avin.domain.chrono.time_range import TimeRange
 from avin.domain.chrono.year import Year
 from avin.domain.data.bar_pack import BarPack
+from avin.domain.data.df import DfMapper
 from avin.domain.data.market_data import MarketData
-from avin.domain.data.tick_pack import TickPack
 from avin.domain.instrument.symbol import Symbol
 from avin.domain.port.history import HistoryPort
 from avin.service.data.result import DataUpdateItem, DataUpdateResult
-from avin.service.df import DfMapper
 from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 
@@ -117,18 +117,26 @@ class DataUpdater:
 
         items: list[DataUpdateItem] = []
         for tr in TimeRange(begin, end).split_by_days():
-            ticks = await self._port.fetch_ticks(symbol, tr)
-            if not ticks:
+            # ticks = await self._port.fetch_ticks(symbol, tr)
+            df = await self._port.fetch_ticks(symbol, tr)
+            if df.is_empty():
                 log.warning(f"No new ticks for {provider} {symbol} {tr}")
                 continue
 
             day = Day.from_time(tr.begin)
-            pack = TickPack(day, ticks)
+            # pack = TickPack(day, ticks)
             day_key = DataKey(provider, symbol, md, day.year, day)
-            self._storage.save_file(day_key, DfMapper.from_ticks(pack))
+            # self._storage.save_file(day_key, DfMapper.from_ticks(pack))
+            self._storage.save_file(day_key, df)
+            # items.append(
+            #     DataUpdateItem(provider, symbol, md, str(day), len(pack))
+            # )
             items.append(
-                DataUpdateItem(provider, symbol, md, str(day), len(pack))
+                DataUpdateItem(provider, symbol, md, str(day), df.height)
             )
+
+            del df
+            gc.collect()
 
         return items
 

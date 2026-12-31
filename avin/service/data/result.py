@@ -3,6 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import msgspec
+import polars as pl
 
 from avin.core.fmt import Align, Fmt
 from avin.domain.chrono.day import Day
@@ -125,6 +126,10 @@ class DataDownloadResult:
     def add_tick_pack(self, pack: TickPack) -> None:
         assert self.md.is_tick
         self._items.append((pack.day, len(pack)))
+
+    def add_tick_df(self, day: Day, df: pl.DataFrame) -> None:
+        assert self.md.is_tick
+        self._items.append((day, len(df)))
 
     def report(self) -> str:
         if self.is_empty:

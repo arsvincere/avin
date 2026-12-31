@@ -36,10 +36,8 @@ Raw CSV header (spot):
 id,timestamp,price,volume,side
 """
 
-import csv
-import io
-
 import msgspec
+import polars as pl
 
 from avin.domain.chrono.time import MILLI, SECOND, Time
 from avin.domain.data.provider import Provider
@@ -122,72 +120,50 @@ class BybitWsTickMsg(msgspec.Struct, frozen=True):
 
 class BybitHttpTickCsv:
     @staticmethod
-    def from_perp_csv(raw_csv: str) -> list[Tick]:
-        reader = csv.reader(io.StringIO(raw_csv))
-        header = next(reader, None)
-        if header is None:
-            raise ValueError("Empty Bybit perpetual ticks CSV")
-
-        if tuple(header[:10]) != _PERP_CSV_HEADER:
+    def from_perp_csv(raw_csv: bytes) -> pl.DataFrame:
+        df = pl.read_csv(raw_csv)
+        if tuple(df.columns[:10]) != _PERP_CSV_HEADER:
             raise ValueError(
-                f"Unexpected Bybit perpetual CSV header: {header}"
+                f"Unexpected Bybit perpetual CSV header: {df.columns}"
             )
 
-        ticks: list[Tick] = []
-        for row in reader:
-            if not row:
-                continue
-
-            ts = int(float(row[0]) * SECOND)
-            side = Side.BUY if row[2] == "Buy" else Side.SELL
-            qty = float(row[3])
-            price = float(row[4])
-            amount = float(row[9])
-
-            ticks.append(
-                Tick(
-                    time=Time(ts),
-                    side=side,
-                    price=price,
-                    qty=qty,
-                    amount=amount,
-                )
-            )
-
-        return ticks
+        return df.select(  # type: ignore
+            (pl.col("timestamp").cast(pl.Float64) * SECOND)
+            .round(0)
+            .cast(pl.Int64)
+            .alias("timestamp"),
+            pl.when(pl.col("side") == "Buy")  # type: ignore
+            .then(1)
+            .otherwise(-1)
+            .cast(pl.Int8)
+            .alias("side"),
+            pl.col("price").cast(pl.Float64),
+            pl.col("size").cast(pl.Float64).alias("quantity"),
+            pl.col("foreignNotional").cast(pl.Float64).alias("amount"),
+        )
 
     @staticmethod
-    def from_spot_csv(raw_csv: str) -> list[Tick]:
-        reader = csv.reader(io.StringIO(raw_csv))
-        header = next(reader, None)
-        if header is None:
-            raise ValueError("Empty Bybit spot ticks CSV")
-
-        if tuple(header[:5]) != _SPOT_CSV_HEADER:
-            raise ValueError(f"Unexpected Bybit spot CSV header: {header}")
-
-        ticks: list[Tick] = []
-        for row in reader:
-            if not row:
-                continue
-
-            ts = int(row[1]) * MILLI
-            price = float(row[2])
-            qty = float(row[3])
-            side = Side.BUY if row[4] == "Buy" else Side.SELL
-            amount = price * qty
-
-            ticks.append(
-                Tick(
-                    time=Time(ts),
-                    side=side,
-                    price=price,
-                    qty=qty,
-                    amount=amount,
-                )
+    def from_spot_csv(raw_csv: bytes) -> pl.DataFrame:
+        df = pl.read_csv(raw_csv)
+        if tuple(df.columns[:5]) != _SPOT_CSV_HEADER:
+            raise ValueError(
+                f"Unexpected Bybit spot CSV header: {df.columns}"
             )
 
-        return ticks
+        price = pl.col("price").cast(pl.Float64)
+        qty = pl.col("volume").cast(pl.Float64)
+
+        return df.select(  # type: ignore
+            (pl.col("timestamp").cast(pl.Int64) * MILLI).alias("timestamp"),
+            pl.when(pl.col("side") == "Buy")  # type: ignore
+            .then(1)
+            .otherwise(-1)
+            .cast(pl.Int8)
+            .alias("side"),
+            price,
+            qty.alias("quantity"),
+            (price * qty).alias("amount"),
+        )
 
 
 _PERP_CSV_HEADER = (

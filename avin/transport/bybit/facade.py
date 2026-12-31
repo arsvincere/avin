@@ -6,6 +6,7 @@ import logging
 from collections.abc import Sequence
 
 import msgspec
+import polars as pl
 
 from avin.core.id import Id
 from avin.domain.account.account import Account
@@ -24,7 +25,6 @@ from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
 from avin.domain.event.port import PortConnected
 from avin.domain.event.protocol import EventSink
-from avin.domain.footprint.tick import Tick
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.instrument.symbol import Symbol
 from avin.domain.market.money import Money
@@ -172,7 +172,7 @@ class BybitPort:
 
     async def fetch_ticks(
         self, symbol: Symbol, time_range: TimeRange
-    ) -> list[Tick]:
+    ) -> pl.DataFrame:
         self._require_connected()
         return await self._data.fetch_ticks(symbol, time_range)
 
