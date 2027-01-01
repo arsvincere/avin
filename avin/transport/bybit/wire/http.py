@@ -140,7 +140,10 @@ class BybitHttp:
         ticker: str | None = None,
         settle_coin: str | None = None,
     ) -> BybitHttpOrderResponse:
-        params: dict[str, str] = {"category": category}
+        params: dict[str, str] = {
+            "category": category,
+            "limit": "50",
+        }
         if ticker is not None:
             params["symbol"] = ticker
         if settle_coin is not None:
@@ -176,12 +179,12 @@ class BybitHttp:
                 params,
                 BybitHttpOrderResponse,
             )
-            items.extend(resp.list)
+            items.extend(resp.items)
             cursor = resp.next_page_cursor
             if not cursor:
                 break
 
-        return BybitHttpOrderResponse(category=category, list=items)
+        return BybitHttpOrderResponse(category=category, items=items)
 
     async def fetch_fill_history(
         self,
@@ -210,12 +213,12 @@ class BybitHttp:
                 params,
                 BybitHttpFillResponse,
             )
-            items.extend(resp.list)
+            items.extend(resp.items)
             cursor = resp.next_page_cursor
             if not cursor:
                 break
 
-        return BybitHttpFillResponse(category=category, list=items)
+        return BybitHttpFillResponse(category=category, items=items)
 
     async def fetch_positions(
         self,
@@ -316,6 +319,15 @@ class BybitHttp:
         is_private: bool,
         result_type: type[T],
     ) -> T:
+        log.debug(
+            f"method={method} "
+            f"endpoint={endpoint} "
+            f"url={url} "
+            f"sign_payload={sign_payload} "
+            f"body={body} "
+            f"is_private={is_private} "
+            f"result_type={result_type} "
+        )
         session = self._require_session()
         envelope_type = _HttpEnvelope[result_type]  # type: ignore[valid-type]
 

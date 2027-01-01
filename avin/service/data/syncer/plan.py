@@ -105,7 +105,7 @@ class SyncPlan:
         spec: GroupSpec,
         now: Time,
     ) -> GroupPlan:
-        log.info(f"Planing group {spec.provider}")
+        log.info(f"Planing group {spec.name}")
         available = port.available_data
         for rule in spec.download_bar:
             if rule.data not in available:

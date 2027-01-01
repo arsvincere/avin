@@ -77,7 +77,7 @@ class BybitAccount:
             perp_fills_resp,
         ) = await asyncio.gather(
             self._http.fetch_open_orders("spot"),
-            self._http.fetch_open_orders("linear"),
+            self._http.fetch_open_orders("linear", settle_coin="USDT"),
             self._http.fetch_fill_history("spot", from_ms, till_ms),
             self._http.fetch_fill_history("linear", from_ms, till_ms),
         )

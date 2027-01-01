@@ -10,7 +10,7 @@ from avin.runtime.engine.data.asset import AssetHandler
 from avin.runtime.engine.data.chart import ChartHandler
 from avin.runtime.engine.data.subscription import SubscriptionHandler
 from avin.runtime.engine.data.watchlist import WatchlistHandler
-from avin.runtime.kernel.spawner import Spawner
+from avin.runtime.kernel.protocol import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
@@ -18,7 +18,11 @@ log = logging.getLogger(__name__)
 
 class DataEngine:
     def __init__(
-        self, ctx: Context, bus: Bus, state: State, spawn: Spawner
+        self,
+        ctx: Context,
+        bus: Bus,
+        state: State,
+        spawn: Spawner,
     ) -> None:
         self._watchlist = WatchlistHandler(ctx, bus)
         self._asset = AssetHandler(ctx, bus, state)

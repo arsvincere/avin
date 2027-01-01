@@ -2,9 +2,10 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QWidget
 
 from avin.app.ui_context import UiContext
+from avin.app.widget.kit import VBoxLayout
 from avin.app.widget.watchlist.toolbar import WatchlistToolBar
 from avin.app.widget.watchlist.tree import WatchlistTree
 from avin.domain.command.asset import LoadUserWatchlists, LoadWatchlist
@@ -26,12 +27,10 @@ class WatchlistWidget(QWidget):
         self._ui.sink.send_command(LoadUserWatchlists())
 
     def _setup_ui(self) -> None:
-        self._toolbar = WatchlistToolBar(self._ui, parent=self)
-        self._tree = WatchlistTree(self._ui, parent=self)
+        self._toolbar = WatchlistToolBar(self, self._ui)
+        self._tree = WatchlistTree(self, self._ui)
 
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(0)
+        self._layout = VBoxLayout(self)
         self._layout.addWidget(self._toolbar)
         self._layout.addWidget(self._tree)
 

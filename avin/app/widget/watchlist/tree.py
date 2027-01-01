@@ -2,7 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
@@ -20,8 +20,8 @@ from avin.domain.instrument.watchlist import Watchlist
 class WatchlistTree(QTreeWidget):
     def __init__(
         self,
+        parent: QWidget,
         ui: UiContext,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._ui = ui
@@ -62,6 +62,7 @@ class WatchlistTree(QTreeWidget):
     def _connect_signals(self) -> None:
         self.currentItemChanged.connect(self._on_current_item_changed)
 
+    @Slot()
     def _on_current_item_changed(
         self,
         current: QTreeWidgetItem | None,

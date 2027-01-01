@@ -23,8 +23,8 @@ class PortWidget(QFrame):
 
     def __init__(
         self,
+        parent: QWidget,
         ui: UiContext,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(
             parent,

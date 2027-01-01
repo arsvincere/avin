@@ -28,6 +28,11 @@ class Outbox:
 
     # def set_filter(self, filter) -> None: ...
 
+    def __iter__(self) -> Iterator[AnyEvent]:
+        while not self._queue.empty():
+            with contextlib.suppress(queue.Empty):
+                yield self._queue.get_nowait()
+
     def start(self, notify_cb: Callable[[], None]) -> None:
         log.debug("Outbox.start()")
         assert not self._active
@@ -55,11 +60,6 @@ class Outbox:
             return
 
         self._queue.put_nowait(event)
-
-    def drain_events(self) -> Iterator[AnyEvent]:
-        while not self._queue.empty():
-            with contextlib.suppress(queue.Empty):
-                yield self._queue.get_nowait()
 
     def flush(self) -> None:
         if not self._queue.empty():

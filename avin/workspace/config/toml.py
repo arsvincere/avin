@@ -6,6 +6,7 @@ from pathlib import Path
 
 from avin.workspace.config.data import DataConfig
 from avin.workspace.config.lab import LabConfig
+from avin.workspace.config.live import LiveConfig
 from avin.workspace.config.log import LogConfig
 from avin.workspace.parser import Parser
 
@@ -22,6 +23,7 @@ class ConfigToml:
         self._log = LogConfig.from_toml(data, file)
         self._data = DataConfig.from_toml(data, file)
         self._lab = LabConfig.from_toml(data, file)
+        self._live = LiveConfig.from_toml(data, file)
 
     def __str__(self) -> str:
         return str(self._path)
@@ -41,3 +43,7 @@ class ConfigToml:
     @property
     def lab(self) -> LabConfig:
         return self._lab
+
+    @property
+    def live(self) -> LiveConfig:
+        return self._live

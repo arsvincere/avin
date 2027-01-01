@@ -19,12 +19,17 @@ from avin.domain.event.asset import (
     ChartUpdBar,
 )
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.runtime.kernel.spawner import Spawner
+from avin.runtime.kernel.protocol import Spawner
 from avin.runtime.state.facade import State
 
 
 class ChartHandler:
-    def __init__(self, bus: Bus, state: State, spawn: Spawner) -> None:
+    def __init__(
+        self,
+        bus: Bus,
+        state: State,
+        spawn: Spawner,
+    ) -> None:
         self._bus = bus
         self._state = state
         self._spawn = spawn

@@ -7,14 +7,13 @@ import contextlib
 import logging
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future
 
-from avin.core.msg import AvinCritical
+from avin.domain.command.any import AnyCommand
+from avin.domain.event.any import AnyEvent
 from avin.runtime.context import Context
-from avin.runtime.inbox import Inbox
 from avin.runtime.kernel.instance import Kernel
-from avin.runtime.outbox import Outbox
 
 log = logging.getLogger(__name__)
 
@@ -29,20 +28,19 @@ class Host:
     def __init__(self, ctx: Context) -> None:
         self._ctx = ctx
         self._kernel = Kernel(ctx)
-        self._inbox = Inbox(self._kernel.command_sink)
-        self._outbox = Outbox(self._kernel.bus)
 
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._startup: Future[bool] = Future()
 
-    @property
-    def inbox(self) -> Inbox:
-        return self._inbox
+    def send_command(self, cmd: AnyCommand) -> None:
+        log.debug(f"Host send command: {cmd}")
+        assert self._loop is not None
 
-    @property
-    def outbox(self) -> Outbox:
-        return self._outbox
+        self._loop.call_soon_threadsafe(self._kernel.send_command, cmd)
+
+    def drain_events(self) -> Iterator[AnyEvent]:
+        return iter(self._kernel.outbox)
 
     def start(self, notify_cb: Callable[[], None]) -> None:
         log.debug("Host.start()")
@@ -87,29 +85,20 @@ class Host:
     async def _async_main(self, notify_cb: Callable[[], None]) -> None:
         log.debug("Host._async_main(...)")
         self._loop = asyncio.get_running_loop()
-        self._outbox.start(notify_cb)
-        self._inbox.start(self._loop)
 
         try:
             await self._kernel.run(
-                on_ready_callback=lambda: self._startup.set_result(True),
-                on_step_callback=self._outbox.flush,
+                on_ready_cb=lambda: self._startup.set_result(True),
+                notify_cb=notify_cb,
             )
             log.debug("Host loop exit")
         except BaseException as exc:
             self._handle_crash(exc)
         finally:
-            self._inbox.stop()
             await self._kernel.shutdown()
-            self._outbox.stop()
 
     def _handle_crash(self, exc: BaseException) -> None:
         if not self._startup.done():
             log.critical("Host startup failed")
             self._startup.set_exception(exc)
             return
-
-        log.critical("Host crashed", exc_info=exc)
-        event = AvinCritical(message="Host crashed", detail=str(exc))
-        self._outbox.push(event)
-        self._outbox.flush()

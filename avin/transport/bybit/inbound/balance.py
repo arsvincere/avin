@@ -97,11 +97,11 @@ class BybitWsBalanceMsg(msgspec.Struct, frozen=True):
 
 class BybitHttpBalanceResponse(msgspec.Struct, frozen=True):
     # Список кошельков (для UNIFIED всегда один элемент)
-    list: list[BybitWalletItem]
+    items: list[BybitWalletItem] = msgspec.field(name="list")
 
     def to_balances(self) -> list[Money]:
         balances: list[Money] = []
-        for wallet in self.list:
+        for wallet in self.items:
             for item in wallet.coin:
                 money = item.to_money()
                 if money is None or money.is_zero:

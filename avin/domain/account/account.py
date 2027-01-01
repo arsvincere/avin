@@ -38,6 +38,12 @@ class Account(msgspec.Struct, frozen=True):
         for pos in self.positions:
             self._validate_position(pos)
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Account):
+            return NotImplemented
+
+        return self.id == other.id
+
     def balance(self, currency: Currency) -> Money:
         for money in self.balances:
             if money.currency is currency:

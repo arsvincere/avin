@@ -38,7 +38,7 @@
 cfg = "cfg"
 log = ".log"
 
-market_data = "data"
+data = "data"
 analytics = "data/Analytics"
 instruments = "data/Instruments"
 watchlist = "data/Watchlist"

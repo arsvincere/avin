@@ -11,103 +11,23 @@ from PySide6.QtCore import (
     QSize,
     Qt,
 )
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPaintEvent
+from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QCheckBox,
-    QHBoxLayout,
-    QMenu,
     QSizePolicy,
-    QToolBar,
-    QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
 from avin.app.style.manager import ThemeManager
 
 
-class Spacer(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding,
-        )
-
-
-class HBoxLayout(QHBoxLayout):
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
-
-        self.setContentsMargins(0, 0, 0, 0)
-
-
-class VBoxLayout(QVBoxLayout):
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
-
-        self.setContentsMargins(0, 0, 0, 0)
-
-
-class ToolBar(QToolBar):
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-
-        self.setMovable(False)
-        self.setFloatable(False)
-        self.setIconSize(QSize(16, 16))
-
-
-class ToolButton(QToolButton):
-    def __init__(
-        self,
-        icon: QIcon | None = None,
-        popup: bool = False,
-        menu: QMenu | None = None,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-
-        if icon is not None:
-            self.setIcon(icon)
-
-        if popup:
-            self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-
-        if menu is not None:
-            self.setMenu(menu)
-
-        self.setSizePolicy(
-            QSizePolicy.Policy.Fixed,
-            QSizePolicy.Policy.Expanding,
-        )
-
-
-class Menu(QMenu):
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-
-
-class Action(QAction):
-    def __init__(
-        self,
-        text: str | None,
-        checkable: bool = True,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-
-        if text is not None:
-            self.setText(text)
-
-
 class Switch(QCheckBox):
     def __init__(
         self,
+        parent: QWidget,
         width: int = 32,
         height: int = 16,
         checked: bool = False,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._width = width

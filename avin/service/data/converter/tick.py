@@ -17,6 +17,7 @@ from avin.storage.data import DataStorage
 from avin.storage.data_key import DataKey
 
 
+# FIX: incremental convert
 class TickConverter:
     def __init__(self, storage: DataStorage) -> None:
         self._storage = storage

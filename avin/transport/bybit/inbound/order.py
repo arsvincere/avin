@@ -161,15 +161,15 @@ class BybitWsOrderMsg(msgspec.Struct, frozen=True):
 
 
 class BybitHttpOrderResponse(msgspec.Struct, frozen=True):
-    # Категория инструмента ("spot", "linear", "inverse", "option")
     category: str
     # Список ордеров на текущей странице
-    list: list[BybitOrderItem]
+    items: list[BybitOrderItem] = msgspec.field(name="list")
     # Курсор для пагинации следующей страницы (пустая строка если страниц нет)
     next_page_cursor: str = msgspec.field(name="nextPageCursor", default="")
+    # Категория инструмента ("spot", "linear", "inverse", "option")
 
     def to_dtos(self, account_id: Id) -> list[OrderDto]:
-        return _to_dtos(account_id, self.list, raw_category=self.category)
+        return _to_dtos(account_id, self.items, raw_category=self.category)
 
 
 def _to_dtos(

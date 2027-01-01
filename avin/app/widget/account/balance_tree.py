@@ -5,18 +5,16 @@
 from collections.abc import Sequence
 
 from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QHeaderView,
-    QTreeWidget,
     QWidget,
 )
 
 from avin.app.widget.account.balance_item import BalanceItem
+from avin.app.widget.kit import TreeWidget
 from avin.domain.market.money import Money
 
 
-class BalanceTree(QTreeWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+class BalanceTree(TreeWidget):
+    def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self._setup_ui()
 
@@ -27,16 +25,3 @@ class BalanceTree(QTreeWidget):
 
     def _setup_ui(self) -> None:
         self.setHeaderLabels(["Currency", "Amount"])
-        self.setRootIsDecorated(False)
-        self.setSortingEnabled(True)
-        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows
-        )
-
-        header = self.header()
-        header.setStretchLastSection(False)
-        header.setSectionResizeMode(
-            0, QHeaderView.ResizeMode.ResizeToContents
-        )
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)

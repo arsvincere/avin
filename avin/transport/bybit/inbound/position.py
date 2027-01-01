@@ -146,13 +146,13 @@ class BybitHttpPositionResponse(msgspec.Struct, frozen=True):
     # Категория инструмента ("linear", "inverse", "option")
     category: str
     # Список позиций на текущей странице
-    list: list[BybitPositionItem]
+    items: list[BybitPositionItem] = msgspec.field(name="list")
     # Курсор для пагинации следующей страницы (пустая строка если страниц нет)
     next_page_cursor: str = msgspec.field(name="nextPageCursor", default="")
 
     def to_positions(self, account_id: Id) -> list[Position]:
         positions: list[Position] = []
-        for item in self.list:
+        for item in self.items:
             pos = item.to_position(account_id, raw_category=self.category)
             if pos is not None:
                 positions.append(pos)

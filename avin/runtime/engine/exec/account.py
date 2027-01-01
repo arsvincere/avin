@@ -19,15 +19,23 @@ from avin.domain.event.port import (
     OrdersSynced,
     PositionsSynced,
 )
-from avin.runtime.kernel.spawner import Spawner
+from avin.runtime.kernel.outbox import Outbox
+from avin.runtime.kernel.protocol import Spawner
 from avin.runtime.state.facade import State
 
 
 class AccountHandler:
-    def __init__(self, bus: Bus, state: State, spawn: Spawner) -> None:
+    def __init__(
+        self,
+        bus: Bus,
+        state: State,
+        spawn: Spawner,
+        outbox: Outbox,
+    ) -> None:
         self._bus = bus
         self._state = state
         self._spawn = spawn
+        self._outbox = outbox
 
         self._register_bus()
 
@@ -62,6 +70,7 @@ class AccountHandler:
             self._state.account.put(account)
 
         self._bus.publish(AccountsSynced(venue, tuple(accounts)))
+        self._outbox.flush()
 
     async def _sync_balances(self, account: Account) -> None:
         port = self._state.port.require(account.venue)
@@ -72,6 +81,7 @@ class AccountHandler:
         self._state.account.put(existing)
 
         self._bus.publish(BalancesSynced(existing))
+        self._outbox.flush()
 
     async def _sync_orders(self, account: Account) -> None:
         port = self._state.port.require(account.venue)
@@ -82,6 +92,7 @@ class AccountHandler:
         self._state.account.put(existing)
 
         self._bus.publish(OrdersSynced(existing))
+        self._outbox.flush()
 
     async def _sync_positions(self, account: Account) -> None:
         port = self._state.port.require(account.venue)
@@ -92,3 +103,4 @@ class AccountHandler:
         self._state.account.put(existing)
 
         self._bus.publish(PositionsSynced(existing))
+        self._outbox.flush()

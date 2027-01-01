@@ -7,11 +7,11 @@ import msgspec
 from avin.workspace.parser import Parser
 
 
-class LogConfig(msgspec.Struct, frozen=True):
+class LiveConfig(msgspec.Struct, frozen=True):
     max_cached_assets: int
 
     @classmethod
-    def from_toml(cls, data: dict[str, object], file: str) -> LogConfig:
+    def from_toml(cls, data: dict[str, object], file: str) -> LiveConfig:
         section = Parser.section(data, "live", file)
         max_cached_assets = Parser.integer(
             section,

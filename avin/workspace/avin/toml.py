@@ -15,11 +15,10 @@ class AvinToml:
             raise FileNotFoundError(f"Workspace file not found: {path}")
 
         self._path = path.resolve()
-        self._root = self._path.parent
-
         with self._path.open("rb") as f:
             data = tomllib.load(f)
 
+        self._root = self._path.parent
         self._dirs = self._parse_dirs(data)
 
     def __str__(self) -> str:
@@ -42,8 +41,8 @@ class AvinToml:
         return self._dirs["log"]
 
     @property
-    def market_data(self) -> Path:
-        return self._dirs["market_data"]
+    def data(self) -> Path:
+        return self._dirs["data"]
 
     @property
     def analytics(self) -> Path:
@@ -115,7 +114,7 @@ _REQUIRED_DIRS = (
     "cfg",
     "log",
     # data
-    "market_data",
+    "data",
     "analytics",
     "instruments",
     "watchlist",

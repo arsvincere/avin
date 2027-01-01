@@ -21,7 +21,7 @@ from avin.domain.event.port import (
     PortDisconnected,
     PortReconnected,
 )
-from avin.runtime.kernel.spawner import Spawner
+from avin.runtime.kernel.protocol import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
@@ -31,8 +31,8 @@ class SubscriptionHandler:
     # Здесь не используется inflight, потому что при добавлении подписки, она
     # ставится сразу в стейт со статусом active=False, что и является
     # одновременно меткой что подписка в процессе. А так же статус
-    # используется при реконектах чтобы сбросить подписки стейта и
-    # переподписаться на гейте
+    # используется при реконектах, чтобы сбросить подписки стейта и
+    # переподписаться на порте
     def __init__(
         self,
         bus: Bus,

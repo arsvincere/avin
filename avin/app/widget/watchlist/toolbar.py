@@ -17,12 +17,13 @@ from avin.domain.command.asset import LoadWatchlist
 class WatchlistToolBar(ToolBar):
     def __init__(
         self,
+        parent: QWidget,
         ui: UiContext,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._ui = ui
         self._current_name: str = "--"
+
         self._setup_ui()
         self._connect_signals()
 
@@ -44,15 +45,15 @@ class WatchlistToolBar(ToolBar):
     def _setup_ui(self) -> None:
         self._menu = Menu(self)
         self._selector_btn = ToolButton(
+            self,
             popup=True,
             menu=self._menu,
-            parent=self,
         )
         self._add_btn = ToolButton(icon=Icon.btn.ADD, parent=self)
         self._more_btn = ToolButton(icon=Icon.btn.MORE, parent=self)
 
         self.addWidget(self._selector_btn)
-        self.addWidget(Spacer())
+        self.addWidget(Spacer(self))
         self.addWidget(self._add_btn)
         self.addWidget(self._more_btn)
 

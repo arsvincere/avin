@@ -5,6 +5,9 @@
 import enum
 
 
+# NOTE: не выпиливать! нужно для Lab, чтобы движки могли смотреть
+# текущий режим работы, и DataEngine будет грузить данные не с порта
+# а со Storage
 class RunMode(enum.StrEnum):
     LAB = "Lab"
     LIVE = "Live"

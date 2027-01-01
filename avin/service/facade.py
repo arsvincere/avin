@@ -44,7 +44,7 @@ class Service:
     @property
     def data(self) -> DataService:
         if self._data is None:
-            storage = Storage.market_data(self._wsp.dirs.market_data)
+            storage = Storage.market_data(self._wsp.dirs.data)
             self._data = DataService(
                 self._wsp, storage, self.port, self.watchlist
             )
@@ -54,7 +54,7 @@ class Service:
     @property
     def asset(self) -> AssetService:
         if self._assets is None:
-            storage = Storage.market_data(self._wsp.dirs.market_data)
+            storage = Storage.market_data(self._wsp.dirs.data)
             self._assets = AssetService(storage, self.instruments)
 
         return self._assets

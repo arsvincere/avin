@@ -133,12 +133,12 @@ class BybitHttpFillResponse(msgspec.Struct, frozen=True):
     # Категория инструмента ("spot", "linear", "inverse", "option")
     category: str
     # Список исполнений на текущей странице
-    list: list[BybitFillItem]
+    items: list[BybitFillItem] = msgspec.field(name="list")
     # Курсор для пагинации следующей страницы (пустая строка если страниц нет)
     next_page_cursor: str = msgspec.field(name="nextPageCursor", default="")
 
     def to_fills(self, account_id: Id) -> list[Fill]:
-        return _to_fills(account_id, self.list, raw_category=self.category)
+        return _to_fills(account_id, self.items, raw_category=self.category)
 
 
 def _to_fills(
