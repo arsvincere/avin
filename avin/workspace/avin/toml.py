@@ -85,6 +85,10 @@ class AvinToml:
     def trader(self) -> Path:
         return self._dirs["trader"]
 
+    def create_all(self) -> None:
+        for path in self._dirs.values():
+            path.mkdir(parents=True, exist_ok=True)
+
     def _parse_dirs(self, data: dict[str, object]) -> dict[str, Path]:
         dirs_section = Parser.section(data, "dirs", "AVIN.toml")
 

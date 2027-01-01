@@ -151,6 +151,7 @@ exclude = ["tests", "tests.*", "res"]
 
 [tool.setuptools.package-data]
 "avin.app.style" = ["qss/*.qss", "icon/**/*.svg"]
+"avin.workspace.template" = ["**/*.toml", "**/*.json"]
 
 [tool.distutils.egg_info]
 Egg_base = ".cache"

@@ -9,7 +9,7 @@ from logging.handlers import TimedRotatingFileHandler
 from avin.workspace.root import Workspace
 
 
-def setup_logging(workspace: Workspace) -> logging.Logger:
+def setup_workspace_logging(workspace: Workspace) -> logging.Logger:
     logger = logging.getLogger(_LOGGER_NAME)
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
@@ -29,6 +29,28 @@ def setup_logging(workspace: Workspace) -> logging.Logger:
     _setup_console(logger, level)
     _setup_file(logger, level, workspace)
 
+    return logger
+
+
+def setup_cli_logging(level: int = logging.INFO) -> logging.Logger:
+    logger = _reset_logger()
+    logger.setLevel(level)
+    _setup_console(logger, level)
+
+    return logger
+
+
+# ── Internal ────────────────────────────────────────────────────────────────
+
+
+def _reset_logger() -> logging.Logger:
+    logger = logging.getLogger(_LOGGER_NAME)
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+
+    logger.disabled = False
+    logger.propagate = False
     return logger
 
 

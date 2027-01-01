@@ -9,6 +9,7 @@ import click
 from avin.app.cli.data import data
 from avin.app.cli.instruments import instruments
 from avin.app.cli.live import live
+from avin.app.cli.workspace import init, new
 from avin.workspace.root import Workspace
 
 
@@ -30,6 +31,8 @@ def cli(click_ctx: click.Context, debug: bool) -> None:
     click_ctx.obj = Workspace.open()
 
 
+cli.add_command(init)
+cli.add_command(new)
 cli.add_command(instruments)
 cli.add_command(data)
 cli.add_command(live)
