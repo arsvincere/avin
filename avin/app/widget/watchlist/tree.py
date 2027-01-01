@@ -13,9 +13,7 @@ from PySide6.QtWidgets import (
 
 from avin.app.ui_context import UiContext
 from avin.app.widget.watchlist.item import WatchlistItem
-from avin.domain.account.venue import Venue
 from avin.domain.command.asset import LoadAsset
-from avin.domain.event.port import PortConnected
 from avin.domain.instrument.watchlist import Watchlist
 
 
@@ -28,10 +26,9 @@ class WatchlistTree(QTreeWidget):
         super().__init__(parent)
         self._ui = ui
         self._watchlist: Watchlist | None = None
-        self._venue: Venue | None = None
 
         self._setup_ui()
-        self._subscribe_events()
+        self._subscribe_bus()
         self._connect_signals()
 
     def set_watchlist(self, watchlist: Watchlist) -> None:
@@ -60,11 +57,7 @@ class WatchlistTree(QTreeWidget):
             QAbstractItemView.SelectionBehavior.SelectRows
         )
 
-    def _subscribe_events(self) -> None:
-        self._ui.bus.subscribe(PortConnected, self._on_venue_connected)
-
-    def _on_venue_connected(self, event: PortConnected) -> None:
-        self._venue = event.venue
+    def _subscribe_bus(self) -> None: ...
 
     def _connect_signals(self) -> None:
         self.currentItemChanged.connect(self._on_current_item_changed)
@@ -78,5 +71,4 @@ class WatchlistTree(QTreeWidget):
             return
 
         assert isinstance(current, WatchlistItem)
-        if self._venue is not None:
-            self._ui.sink.send_command(LoadAsset(current.iid))
+        self._ui.sink.send_command(LoadAsset(current.iid))

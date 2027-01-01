@@ -117,22 +117,14 @@ class LiveMainWindow(QMainWindow):
 
     def _setup_watchlist_dock(self) -> None:
         widget = WatchlistWidget(self._ui, parent=self)
-        # dock = QtAds.CDockWidget("Watchlist", self)
-        # dock.setObjectName("WatchlistDock")
-        # dock.setWidget(widget)
-        # self._dock_manager.addDockWidget(
-        #     QtAds.DockWidgetArea.LeftDockWidgetArea, dock
-        # )
-        dock = self._create_dock("Watchlist", "WatchlistDock", widget)
+        dock = self._create_dock("Watchlist", widget)
         self._dock_manager.addDockWidget(  # pyright: ignore
             QtAds.DockWidgetArea.LeftDockWidgetArea, dock
         )
 
     def _setup_account_dock(self) -> None:
         widget = AccountWidget(self._ui, parent=self)
-        dock = QtAds.CDockWidget("Account", self)
-        dock.setObjectName("AccountDock")
-        dock.setWidget(widget)  # pyright: ignore
+        dock = self._create_dock("Account", widget)
         self._dock_manager.addDockWidget(  # pyright: ignore
             QtAds.DockWidgetArea.BottomDockWidgetArea, dock
         )
@@ -151,12 +143,11 @@ class LiveMainWindow(QMainWindow):
     def _create_dock(
         self,
         title: str,
-        object_name: str,
         widget: QWidget,
         closable: bool = False,
     ) -> QtAds.CDockWidget:
         dock = QtAds.CDockWidget(title, self)
-        dock.setObjectName(object_name)
+        dock.setObjectName(f"{title}Dock")
         dock.setWidget(widget)  # pyright: ignore
         if closable:
             dock.setFeature(_DELETE_ON_CLOSE, True)  # pyright: ignore
