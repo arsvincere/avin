@@ -4,7 +4,7 @@
 
 [project]
 name = "ArsVincere"
-version = "0.7.0"
+version = "0.8.0"
 description = "Open source analytical trading platform"
 authors = [{name = "Alex Avin", email = "mr.alexavin@gmail.com"}]
 license = "MIT"
@@ -20,7 +20,7 @@ dependencies = [
     "pyside6-qtads>=5.1.1,<6",
     "textual>=8.2.8,<9",
     "tomli>=2.5.0,<3",
-    "uvloop>=0.23.0,<1",
+    "uvloop>=0.23.0,<3; sys_platform != 'win32'",
     "websockets>=17,<18",
 ]
 
@@ -29,7 +29,7 @@ Homepage = "http://avin.info"
 Repository = "https://github.com/arsvincere/avin"
 
 [project.scripts]
-avin = "avin.app.main:main"
+avin = "avin.main:main"
 
 [dependency-groups]
 dev = [

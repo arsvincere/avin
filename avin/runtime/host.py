@@ -5,11 +5,10 @@
 import asyncio
 import contextlib
 import logging
+import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future
-
-import uvloop
 
 from avin.core.msg import AvinCritical
 from avin.runtime.context import Context
@@ -77,6 +76,12 @@ class Host:
 
     def _thread_main(self, notify_cb: Callable[[], None]) -> None:
         log.debug("Host._thread_main(...)")
+        if sys.platform == "win32":
+            asyncio.run(self._async_main(notify_cb))
+            return
+
+        import uvloop
+
         uvloop.run(self._async_main(notify_cb))
 
     async def _async_main(self, notify_cb: Callable[[], None]) -> None:

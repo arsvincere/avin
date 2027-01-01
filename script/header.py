@@ -1,3 +1,7 @@
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
+
 from pathlib import Path
 
 OLD_HEADER = """\
@@ -6,12 +10,14 @@ OLD_HEADER = """\
 #  Understand the market before trading it.
 #
 #  https://avin.info
-# ────────────────────────────────────────────────────────────────────────────"""
+# ────────────────────────────────────────────────────────────────────────────
+"""
 
 NEW_HEADER = """\
 # ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
 # │  Understand the market before trading it.                                │
-# └────────────────────────────────────────────────────── https://avin.info ─┘"""
+# └────────────────────────────────────────────────────── https://avin.info ─┘
+"""
 
 ROOT_DIRS = (Path("avin"), Path("tests"), Path("bench"))
 DRY_RUN = False
