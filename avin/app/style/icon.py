@@ -86,10 +86,16 @@ class _BtnIcons:
     YES = _LazyIcon("btn/yes.svg")
 
 
+class _LogoIcons:
+    BYBIT = _LazyIcon("logo/bybit_light.svg")
+    TBANK = _LazyIcon("logo/tbank_light.svg")
+
+
 class Icon:
     btn = _BtnIcons()
     file = _FileIcons()
     tool = _ToolIcons()
+    logo = _LogoIcons()
 
 
 _ICON_DIR = Path(__file__).resolve().parent / "icon"
