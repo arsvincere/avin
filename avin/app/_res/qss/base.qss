@@ -16,3 +16,6 @@ QWidget {
     font-size: var(--font-base-size);
 }
 
+QFrame QLabel {
+    background-color: transparent;
+}

@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="AVIN - Trade System" src="res/splash/splash.png">
+  <img alt="AVIN - Trade System" src="avin/app/_res/splash/splash.png">
 </p>
 
 # AVIN — Data. Research. Execution.

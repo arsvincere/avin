@@ -95,7 +95,7 @@ def _build_tokens(theme: Theme) -> dict[str, str]:
     }
 
 
-_QSS_DIR = Path(__file__).resolve().parent / "qss"
+_QSS_DIR = Path(__file__).resolve().parent.parent / "_res" / "qss"
 _VAR_RE = re.compile(r"var\(--([a-z0-9-]+)\)")
 _QSS_FILES: tuple[str, ...] = (
     "base.qss",

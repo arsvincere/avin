@@ -14,14 +14,16 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QCheckBox,
+    QHBoxLayout,
     QMenu,
     QSizePolicy,
     QToolBar,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
-from avin.app.style.theme import KANAGAWA
+from avin.app.style.manager import ThemeManager
 
 
 class Spacer(QWidget):
@@ -31,6 +33,20 @@ class Spacer(QWidget):
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Expanding,
         )
+
+
+class HBoxLayout(QHBoxLayout):
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+
+        self.setContentsMargins(0, 0, 0, 0)
+
+
+class VBoxLayout(QVBoxLayout):
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+
+        self.setContentsMargins(0, 0, 0, 0)
 
 
 class ToolBar(QToolBar):
@@ -85,12 +101,12 @@ class Action(QAction):
             self.setText(text)
 
 
-class ToggleSwitch(QCheckBox):
+class Switch(QCheckBox):
     def __init__(
         self,
-        checked: bool = False,
         width: int = 32,
-        height: int = 18,
+        height: int = 16,
+        checked: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -105,7 +121,7 @@ class ToggleSwitch(QCheckBox):
         )
 
         self._anim = QPropertyAnimation(self, b"offset", self)
-        self._anim.setDuration(120)
+        self._anim.setDuration(256)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 
         self.setChecked(checked)
@@ -157,22 +173,15 @@ class ToggleSwitch(QCheckBox):
         self._anim.start()
 
     def _resolve_colors(self) -> tuple[QColor, QColor]:
+        theme = ThemeManager.current().theme
         if not self.isEnabled():
-            return QColor(KANAGAWA.bg_lighter), QColor(KANAGAWA.fg_muted)
+            return QColor(theme.bg_lighter), QColor(theme.fg_muted)
 
         if self.isChecked():
-            track = (
-                KANAGAWA.accent_hover
-                if self.underMouse()
-                else KANAGAWA.accent
-            )
-            return QColor(track), QColor(KANAGAWA.bg_darkest)
+            track = theme.accent_hover if self.underMouse() else theme.accent
+            return QColor(track), QColor(theme.bg_darkest)
 
-        track = (
-            KANAGAWA.bg_selected
-            if self.underMouse()
-            else KANAGAWA.bg_lightest
-        )
-        return QColor(track), QColor(KANAGAWA.fg_primary)
+        track = theme.bg_selected if self.underMouse() else theme.bg_lightest
+        return QColor(track), QColor(theme.fg_primary)
 
     offset = Property(float, _get_offset, _set_offset)

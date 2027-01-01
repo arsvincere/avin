@@ -6,7 +6,7 @@ from pathlib import Path
 
 SRC_DIR = Path("avin")
 MYPY_STUB_DIR = Path("tmp/Google/.stub_mypy/avin")
-OUT_CODE_DIR = Path("tmp/Google/code")
+OUT_CODE_DIR = Path("tmp/Google/")
 OUT_STUB_DIR = Path("tmp/Google/stub")
 HEADER_LINES = 3
 

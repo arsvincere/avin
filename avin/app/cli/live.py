@@ -15,7 +15,7 @@ from avin.workspace.root import Workspace
 @click.command("live")
 @click.pass_obj
 def live(wsp: Workspace) -> None:
-    """Launch AVIN Live."""
+    """Launch live mode."""
 
     app = QApplication(sys.argv)
     app.setApplicationName("AVIN Live")

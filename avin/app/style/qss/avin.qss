@@ -1,7 +1,0 @@
-QLabel#AccountCornerBalance {
-    color: var(--fg-title);
-    font-family: var(--font-mono);
-    font-size: var(--font-mono-size);
-    font-weight: bold;
-    padding: 0 10px;
-}

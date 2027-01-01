@@ -22,7 +22,11 @@ from avin.workspace.root import Workspace
 )
 @click.pass_context
 def cli(click_ctx: click.Context, debug: bool) -> None:
-    """AVIN command line interface."""
+    """\b
+      __   _    _  ___  __   _
+     /__\\   \\  /    |   | \\  |
+    |    |   \\/    _|_  |  \\_|
+    """
 
     click_ctx.meta["debug"] = debug
     if click_ctx.invoked_subcommand in ("init", "new"):
@@ -49,7 +53,7 @@ def main() -> None:
         sys.exit(1)
     except Exception as exc:
         if "--debug" in sys.argv:
-            raise exc
+            raise
         click.ClickException(str(exc)).show()
         sys.exit(1)
 

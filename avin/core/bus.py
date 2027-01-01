@@ -3,15 +3,12 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import enum
-import logging
 from collections import defaultdict, deque
 from collections.abc import Callable
 from typing import Any, Protocol
 
 from avin.core.id import Id
 from avin.core.types import unpack_types
-
-log = logging.getLogger(__name__)
 
 
 class Request(Protocol):
@@ -109,11 +106,9 @@ class Bus:
         del self._req_handlers[req_type]
 
     def send(self, msg: object) -> None:
-        log.debug(f"Bus send: {msg}")
         self._enqueue(_Kind.SEND, msg)
 
     def publish(self, msg: object) -> None:
-        log.debug(f"Bus publish: {msg}")
         self._enqueue(_Kind.PUBLISH, msg)
 
     def request[T: Response](

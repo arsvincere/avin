@@ -67,7 +67,7 @@ src = ["avin", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "RET"]
-ignore = ["E741"]
+ignore = ["E741", "F821"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -150,8 +150,16 @@ include = ["avin", "avin.*"]
 exclude = ["tests", "tests.*", "res"]
 
 [tool.setuptools.package-data]
-"avin.app.style" = ["qss/*.qss", "icon/**/*.svg"]
-"avin.workspace.template" = ["**/*.toml", "**/*.json"]
+"avin.app.style._res" = [
+    "icon/**/*.svg",
+    "logo/**/*.svg",
+    "qss/*.qss",
+    "splash/splash.*",
+]
+"avin.workspace.template" = [
+    "**/*.toml",
+    "**/*.json"
+]
 
 [tool.distutils.egg_info]
 Egg_base = ".cache"

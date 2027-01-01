@@ -11,7 +11,7 @@ from avin.workspace.root import Workspace
 
 @click.command("init")
 def init() -> None:
-    """Initialize a new AVIN workspace in the current directory."""
+    """Initialize a new workspace in the current directory."""
 
     Workspace.setup_cli_log()
     if Workspace.init():
@@ -21,7 +21,7 @@ def init() -> None:
 @click.command("new")
 @click.argument("name")
 def new(name: str) -> None:
-    """Create a new directory and initialize an AVIN workspace inside."""
+    """Create a new directory and initialize an workspace inside."""
 
     Workspace.setup_cli_log()
     if Workspace.new(name):

@@ -20,7 +20,7 @@ class LiveToolBar(QToolBar):
         self.setFloatable(False)
         self.setIconSize(QSize(24, 24))
 
-        self.venue = self._add_toggle(Icon.tool.VENUE, "Venue")
+        self.port = self._add_toggle(Icon.tool.PORT, "Port")
         self.account = self._add_toggle(Icon.tool.ACCOUNT, "Account")
         self.watchlist = self._add_toggle(Icon.tool.WATCHLIST, "Watchlist")
         self.chart = self._add_toggle(Icon.tool.CHART, "Chart")

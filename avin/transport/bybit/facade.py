@@ -23,7 +23,7 @@ from avin.domain.command.port import (
 )
 from avin.domain.data.market_data import MarketData
 from avin.domain.data.provider import Provider
-from avin.domain.event.port import PortConnected
+from avin.domain.event.port import PortConnected, PortDisconnected
 from avin.domain.event.protocol import EventSink
 from avin.domain.instrument.instrument_info import InstrumentInfo
 from avin.domain.instrument.symbol import Symbol
@@ -126,7 +126,6 @@ class BybitPort:
         self._connected = True
         if self._sink is not None:
             self._sink.send_event(PortConnected(Venue.BYBIT))
-            log.info(f"{self.venue} connected")
 
     async def disconnect(self) -> None:
         if not self._connected:
@@ -138,8 +137,7 @@ class BybitPort:
         self._registry.clear()
 
         if self._sink is not None:
-            self._sink.send_event(PortConnected(Venue.BYBIT))
-            log.info(f"{self.venue} disconnected")
+            self._sink.send_event(PortDisconnected(Venue.BYBIT))
 
     # ── HistoryGate ─────────────────────────────────────────────────────────
 

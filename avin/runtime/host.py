@@ -13,7 +13,7 @@ from concurrent.futures import Future
 from avin.core.msg import AvinCritical
 from avin.runtime.context import Context
 from avin.runtime.inbox import Inbox
-from avin.runtime.kernel.facade import Kernel
+from avin.runtime.kernel.instance import Kernel
 from avin.runtime.outbox import Outbox
 
 log = logging.getLogger(__name__)

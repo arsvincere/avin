@@ -3,6 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 import logging
+from typing import override
 
 import PySide6QtAds as QtAds
 from PySide6.QtCore import QCoreApplication, Qt, Signal
@@ -19,6 +20,7 @@ from avin.app.style.manager import ThemeManager
 from avin.app.style.theme import KANAGAWA
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
+from avin.app.widget.port.widget import PortWidget
 from avin.app.widget.watchlist.widget import WatchlistWidget
 from avin.core.bus import Bus
 from avin.platform.live import LiveNode
@@ -55,12 +57,14 @@ class LiveMainWindow(QMainWindow):
             self._setup_watchlist_dock()
             self._setup_account_dock()
             self._setup_right_dock()
+            self._setup_port_widget()
             self._connect_signals()
             self._restore_layout()
         except Exception:
             self._node.stop()
             raise
 
+    @override
     def closeEvent(self, event: QCloseEvent) -> None:
         WindowLayout.save(
             self._ui.ctx.wsp.dirs.live,
@@ -150,6 +154,23 @@ class LiveMainWindow(QMainWindow):
             QtAds.DockWidgetArea.RightDockWidgetArea, dock
         )
 
+    def _setup_port_widget(self) -> None:
+        self._port_widget = PortWidget(self._ui, parent=self)
+        self._toolbar.port.triggered.connect(self._on_port_triggered)
+        self._port_widget.closed.connect(self._on_port_closed)
+
+    def _on_port_triggered(self, checked: bool) -> None:
+        if not checked:
+            self._port_widget.hide()
+            return
+
+        btn = self._toolbar.widgetForAction(self._toolbar.port)
+        assert btn is not None
+        self._port_widget.popup_at(btn)
+
+    def _on_port_closed(self) -> None:
+        self._toolbar.port.setChecked(False)
+
     def _create_dock(
         self,
         title: str,
@@ -180,7 +201,6 @@ class LiveMainWindow(QMainWindow):
 
     def _on_wakeup(self) -> None:
         for event in self._node.outbox.drain_events():
-            log.debug(f"LiveMainWindow wakeup: {event}")
             self._ui.bus.publish(event)
 
 
