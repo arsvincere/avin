@@ -11,10 +11,6 @@ from avin.workspace.config.toml import ConfigToml
 from avin.workspace.data.toml import DataToml
 from avin.workspace.secret.toml import SecretToml
 
-_WS_FILE = "AVIN.toml"
-_WS_ENV_VAR = "AVIN_WORKSPACE"
-_LOCK = object()
-
 
 class Workspace:
     _instance: ClassVar[Workspace | None] = None
@@ -87,3 +83,8 @@ def _find_avin_toml() -> Path:
         f"Workspace '{_WS_FILE}' not found in current directory "
         f"and '{_WS_ENV_VAR}' is not set"
     )
+
+
+_WS_FILE = "AVIN.toml"
+_WS_ENV_VAR = "AVIN_WORKSPACE"
+_LOCK = object()

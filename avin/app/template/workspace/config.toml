@@ -1,0 +1,19 @@
+[log]
+# Available levels: off, critical, error, warning, info, debug
+level = "debug"
+# Number of days to keep rotated log files (0 = keep only current)
+history = 7
+
+[data]
+# Storage file format (currently only parquet is supported)
+format = "parquet"
+
+[lab]
+# Default backtester commissions (%)
+commission_bybit_taker = 0.1
+commission_bybit_maker = 0.036
+commission_tbank = 0.05
+
+[live]
+# Maximum number of assets kept in the runtime LRU cache
+max_cached_assets = 2000

@@ -4,17 +4,20 @@
 
 import msgspec
 
-from avin.domain.data.provider import Provider
+from avin.core.file import FileFormat
 from avin.workspace.parser import Parser
 
 
 class DataConfig(msgspec.Struct, frozen=True):
-    provider: Provider
+    format: FileFormat
 
     @classmethod
     def from_toml(cls, data: dict[str, object], file: str) -> DataConfig:
         section = Parser.section(data, "data", file)
-        raw_provider = Parser.string(section, "data.provider", file)
-        provider = Provider.from_key(raw_provider)
 
-        return cls(provider=provider)
+        raw_format = Parser.string(section, "data.format", file)
+        format = FileFormat.from_key(raw_format)
+        if format is not FileFormat.PARQUET:
+            raise NotImplementedError()
+
+        return cls(format=format)

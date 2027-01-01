@@ -1,0 +1,45 @@
+# Market data synchronization rules.
+# Each [[group]] block defines a set of instruments and the historical data
+# to download, keep up to date, and convert locally.
+
+[[group]]
+# Display name used in logs and CLI output
+name = "My Favorite"
+
+# Data provider: "bybit", "tbank"
+provider = "bybit"
+
+# Watchlist names whose instruments are included in this group
+watchlists = [
+    "Bybit Top",
+]
+
+# Explicit instrument symbols to include in addition to watchlists
+symbols = [
+    "BYBIT.PERPETUAL.ZECUSDT",
+]
+
+# Market data types to download and update:
+#   - bar_* : "bar_1m", "bar_5m", "bar_10m", "bar_15m", "bar_1h",
+#             "bar_4h", "bar_day", "bar_week", "bar_month"
+#             ('begin' must be a four-digit year, e.g., 2020)
+#   - tick  : raw trades ('begin' must be a "YYYY-MM-DD" date string)
+download = [
+    { data = "bar_day", begin = 2020 },
+    { data = "bar_1h",  begin = 2020 },
+    { data = "bar_5m",  begin = 2022 },
+    { data = "bar_1m",  begin = 2026 },
+    { data = "tick",    begin = "2027-01-01" },
+]
+
+# Local conversions built from the downloaded data above:
+#   - tick   -> cluster_time_1m / 5m / 10m / 15m / 1h / 4h / day / week / month
+#   - bar_1m -> bar_5m / 10m / 15m / 1h / 4h / day / week / month
+convert = [
+    { source = "tick", target = "cluster_time_1m" },
+    { source = "tick", target = "cluster_time_5m" },
+    { source = "tick", target = "cluster_time_1h" },
+    { source = "tick", target = "cluster_time_day" },
+    # { source = "bar_1m", target = "bar_10m" },
+]
+

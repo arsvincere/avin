@@ -46,6 +46,10 @@ class AvinToml:
         return self._dirs["market_data"]
 
     @property
+    def analytics(self) -> Path:
+        return self._dirs["analytics"]
+
+    @property
     def instruments(self) -> Path:
         return self._dirs["instruments"]
 
@@ -54,12 +58,8 @@ class AvinToml:
         return self._dirs["watchlist"]
 
     @property
-    def analytics(self) -> Path:
-        return self._dirs["analytics"]
-
-    @property
-    def terminal(self) -> Path:
-        return self._dirs["terminal"]
+    def lab(self) -> Path:
+        return self._dirs["lab"]
 
     @property
     def search(self) -> Path:
@@ -74,8 +74,16 @@ class AvinToml:
         return self._dirs["live"]
 
     @property
-    def lab(self) -> Path:
-        return self._dirs["lab"]
+    def scanner(self) -> Path:
+        return self._dirs["scanner"]
+
+    @property
+    def terminal(self) -> Path:
+        return self._dirs["terminal"]
+
+    @property
+    def trader(self) -> Path:
+        return self._dirs["trader"]
 
     def _parse_dirs(self, data: dict[str, object]) -> dict[str, Path]:
         dirs_section = Parser.section(data, "dirs", "AVIN.toml")
@@ -99,15 +107,21 @@ class AvinToml:
 
 
 _REQUIRED_DIRS = (
+    # system
     "cfg",
     "log",
+    # data
+    "market_data",
     "analytics",
     "instruments",
-    "market_data",
-    "search",
-    "terminal",
-    "test",
     "watchlist",
-    "live",
+    # lab
     "lab",
+    "search",
+    "test",
+    # live
+    "live",
+    "scanner",
+    "terminal",
+    "trader",
 )

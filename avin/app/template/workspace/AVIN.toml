@@ -1,0 +1,53 @@
+# AVIN.toml marks this directory as an AVIN workspace.
+#
+# Workspace discovery:
+#   1. AVIN first looks for AVIN.toml in the current working directory.
+#   2. If not found, it checks the AVIN_WORKSPACE environment variable,
+#      which can point either to the AVIN.toml file itself or to the
+#      directory containing it:
+#        export AVIN_WORKSPACE="/home/alex/trading/AVIN.toml"
+#        export AVIN_WORKSPACE="/home/alex/trading"
+#
+# A local AVIN.toml in the current directory always takes precedence over
+# AVIN_WORKSPACE, allowing you to run AVIN from anywhere while still being
+# able to override the workspace per directory.
+#
+# The paths below define where AVIN stores and looks for its working files.
+# Relative paths are resolved from the workspace root — the directory
+# containing this AVIN.toml file.
+#
+# For example, if the workspace is:
+#   /home/alex/trading
+# then:
+#   cfg = "cfg"
+# resolves to:
+#   /home/alex/trading/cfg
+#
+# Absolute paths are used as-is:
+#   market_data = "/mnt/my-big-hdd/market-data"
+#
+# You can place these directories wherever it is convenient. For example,
+# configuration files may live in your home .config directory, while large
+# market data can be stored on another disk.
+#
+# Path expansion is not supported. Use only relative or full absolute paths.
+# Values such as "~/.config/avin", "$HOME/avin", or "${HOME}/avin" will not
+# be expanded automatically.
+
+[dirs]
+cfg = "cfg"
+log = ".log"
+
+market_data = "data"
+analytics = "data/Analytics"
+instruments = "data/Instruments"
+watchlist = "data/Watchlist"
+
+lab = "lab"
+search = "lab/search"
+test = "lab/test"
+
+live = "live"
+scanner = "live/scanner"
+terminal = "live/terminal"
+trader = "live/trader"
