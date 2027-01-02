@@ -104,8 +104,8 @@ KANAGAWA = Theme(
     font_base="Sans-Serif",
     font_mono="Source Code Pro, Monospace",
     font_title_size="16px",
-    font_base_size="11px",
-    font_mono_size="11px",
+    font_base_size="12px",
+    font_mono_size="12px",
     # Metrics
     radius="2px",
     border_size="1px",

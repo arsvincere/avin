@@ -2,7 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Slot
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QWidget
 
@@ -46,6 +46,24 @@ class LiveToolBar(ToolBar):
         self.port.triggered.connect(self._on_port_triggered)
         self._port_widget.closed.connect(self._on_port_closed)
 
+    # ── Slot ────────────────────────────────────────────────────────────────
+
+    @Slot()
+    def _on_port_triggered(self, checked: bool) -> None:
+        if not checked:
+            self._port_widget.hide()
+            return
+
+        btn = self.widgetForAction(self.port)
+        assert btn is not None
+        self._port_widget.popup_at(btn)
+
+    @Slot()
+    def _on_port_closed(self) -> None:
+        self.port.setChecked(False)
+
+    # ── Internal ────────────────────────────────────────────────────────────
+
     def _add_toggle(self, icon: QIcon, tooltip: str) -> QAction:
         action = QAction(icon, tooltip, self)
         action.setToolTip(tooltip)
@@ -60,15 +78,3 @@ class LiveToolBar(ToolBar):
         self.addAction(action)
 
         return action
-
-    def _on_port_triggered(self, checked: bool) -> None:
-        if not checked:
-            self._port_widget.hide()
-            return
-
-        btn = self.widgetForAction(self.port)
-        assert btn is not None
-        self._port_widget.popup_at(btn)
-
-    def _on_port_closed(self) -> None:
-        self.port.setChecked(False)

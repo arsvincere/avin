@@ -1,12 +1,15 @@
-QLabel#AccountCornerBalance {
-  color: var(--fg-title);
-  font-family: var(--font-mono);
-  font-size: var(--font-mono-size);
-  font-weight: bold;
-  padding: 0 10px;
+QToolBar#LiveToolBar {
+    background-color: var(--bg-darkest);
+    border: none;
 }
 
 QFrame#PortWidget {
+  background-color: var(--bg-light);
+  border: var(--border-size) solid var(--bg-lighter);
+  border-radius: var(--radius);
+}
+
+QFrame#TimeframePopup {
   background-color: var(--bg-light);
   border: var(--border-size) solid var(--bg-lighter);
   border-radius: var(--radius);

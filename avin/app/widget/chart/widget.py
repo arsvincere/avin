@@ -29,7 +29,7 @@ class ChartWidget(QWidget):
         self._connect_signals()
 
     def _setup_ui(self) -> None:
-        self._toolbar = ChartToolBar(self)
+        self._toolbar = ChartToolBar(self, self._ui)
         self._view = ChartView(self)
 
         self._layout = VBoxLayout(self)
@@ -44,6 +44,8 @@ class ChartWidget(QWidget):
         self._ui.bus.subscribe(ChartUpdBar, self._on_chart_upd_bar)
 
     def _connect_signals(self) -> None: ...
+
+    # ── Bus ─────────────────────────────────────────────────────────────────
 
     def _on_asset_loaded(self, event: AssetLoaded) -> None: ...
     def _on_chart_loaded(self, event: ChartLoaded) -> None: ...

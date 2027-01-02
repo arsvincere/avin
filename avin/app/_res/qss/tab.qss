@@ -2,9 +2,6 @@
 QTabBar::tab {
     background-color: var(--bg-dark);
     color: var(--fg-secondary);
-    padding: 4px 10px;
-    border: var(--border-size) solid var(--bg-lighter);
-    border-bottom: none;
 }
 
 QTabBar::tab:selected {
@@ -14,7 +11,6 @@ QTabBar::tab:selected {
 }
 
 QTabWidget::pane {
-    border: var(--border-size) solid var(--bg-lighter);
     background-color: var(--bg-dark);
+    border: var(--border-size) solid var(--bg-lighter);
 }
-

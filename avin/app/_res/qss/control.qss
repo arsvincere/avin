@@ -3,16 +3,6 @@ QToolBar {
     background-color: var(--bg-darker);
     border: none;
     border-bottom: var(--border-size) solid var(--bg-lighter);
-    padding: 2px 4px;
-    spacing: 2px;
-}
-
-QToolBar#LiveToolBar {
-    background-color: var(--bg-darkest);
-    border-bottom: none;
-    border-left: var(--border-size) solid var(--bg-lighter);
-    padding: 4px 2px;
-    spacing: 4px;
 }
 
 QToolButton {
@@ -20,7 +10,6 @@ QToolButton {
     color: var(--fg-primary);
     border: var(--border-size) solid transparent;
     border-radius: var(--radius);
-    padding: 3px 6px;
 }
 
 QToolButton:hover {
@@ -43,13 +32,12 @@ QMenu {
     background-color: var(--bg-light);
     color: var(--fg-primary);
     border: var(--border-size) solid var(--border-base);
-    padding: 4px 0;
 }
 
 QMenu::item {
-    padding: 4px 24px 4px 12px;
+    background-color: var(--bg-light);
+    color: var(--fg-primary);
 }
-
 QMenu::item:selected {
     background-color: var(--bg-selected);
     color: var(--fg-title);

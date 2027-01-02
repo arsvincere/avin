@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 
 class TreeWidget(QTreeWidget):
-    def __init__(self, parent: QWidget) -> None:
+    def __init__(self, parent: QWidget | None) -> None:
         super().__init__(parent)
 
         self.setRootIsDecorated(False)

@@ -24,7 +24,7 @@ from avin.app.style.manager import ThemeManager
 class Switch(QCheckBox):
     def __init__(
         self,
-        parent: QWidget,
+        parent: QWidget | None,
         width: int = 32,
         height: int = 16,
         checked: bool = False,

@@ -55,7 +55,7 @@ def _build(raw_file: _RawDataFile, path: Path) -> GuiToml:
         TimeFrame.from_key(raw) for raw in raw_file.chart.timeframes
     ]
     secondary_timeframes = [
-        TimeFrame.from_key(raw) for raw in raw_file.chart.timeframes
+        TimeFrame.from_key(raw) for raw in raw_file.chart.secondary_timeframes
     ]
 
     chart_cfg = ChartCfg(

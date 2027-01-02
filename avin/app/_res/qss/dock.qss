@@ -19,7 +19,7 @@ ads--CDockWidgetTab {
     background-color: var(--bg-darker);
     border: none;
     border-right: var(--border-size) solid var(--bg-lighter);
-    padding: 0 8px;
+    padding: 0 0px;
     margin: 0;
 }
 

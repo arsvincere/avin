@@ -19,3 +19,9 @@ QWidget {
 QFrame QLabel {
     background-color: transparent;
 }
+
+QLabel#Title {
+    color: var(--fg-title);
+    font-family: var(--font-title);
+    font-size: var(--font-title-size);
+}

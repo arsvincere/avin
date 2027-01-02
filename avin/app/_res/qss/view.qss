@@ -10,7 +10,7 @@ QTreeView {
 
 QTreeWidget::item,
 QTreeView::item {
-    padding: 2px 6px;
+    background-color: var(--bg-dark);
 }
 
 QTreeWidget::item:hover,
@@ -27,29 +27,22 @@ QTreeView::item:selected {
 QHeaderView::section {
     background-color: var(--bg-light);
     color: var(--fg-secondary);
-    padding: 3px 6px;
-    border: none;
-    border-right: var(--border-size) solid var(--bg-lighter);
-    border-bottom: var(--border-size) solid var(--bg-lighter);
 }
 
 /* Scrollbars ***************************************************************/
 QScrollBar:vertical {
     background-color: var(--bg-base);
-    width: 6px;
+    width: 4px;
     margin: 0;
 }
-
 QScrollBar::handle:vertical {
     background-color: var(--bg-lighter);
     border-radius: var(--radius);
     min-height: 24px;
 }
-
 QScrollBar::handle:vertical:hover {
     background-color: var(--fg-muted);
 }
-
 QScrollBar::add-line:vertical,
 QScrollBar::sub-line:vertical {
     height: 0;
@@ -57,20 +50,17 @@ QScrollBar::sub-line:vertical {
 
 QScrollBar:horizontal {
     background-color: var(--bg-base);
-    height: 6px;
+    height: 4px;
     margin: 0;
 }
-
 QScrollBar::handle:horizontal {
     background-color: var(--bg-lighter);
     border-radius: var(--radius);
     min-width: 24px;
 }
-
 QScrollBar::handle:horizontal:hover {
     background-color: var(--fg-muted);
 }
-
 QScrollBar::add-line:horizontal,
 QScrollBar::sub-line:horizontal {
     width: 0;

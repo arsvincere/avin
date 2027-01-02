@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 
 class DockManager(QtAds.CDockManager):
-    def __init__(self, parent: QWidget) -> None:
+    def __init__(self, parent: QMainWindow) -> None:
         # Включает живую перерисовку виджетов прямо во время перетаскивания
         # сплиттера между панелями
         QtAds.CDockManager.setConfigFlag(  # type: ignore

@@ -63,6 +63,8 @@ class AccountWidget(QWidget):
         self._toolbar.position.clicked.connect(self._on_position_btn_clicked)
         self._toolbar.order.clicked.connect(self._on_order_btn_clicked)
 
+    # ── Bus ─────────────────────────────────────────────────────────────────
+
     def _on_accounts_synced(self, event: AccountsSynced) -> None:
         accounts = event.accounts
         self._set_accounts(accounts)
@@ -76,28 +78,32 @@ class AccountWidget(QWidget):
         self._position_tree.clear()
         self._order_tree.clear()
 
-    @Slot(Action)
+    # ── Slot ────────────────────────────────────────────────────────────────
+
+    @Slot()
     def _on_action_triggered(self, action: Action) -> None:
         account: Account = action.data()
         self._set_account(account)
 
-    @Slot(Action)
+    @Slot()
     def _on_balance_btn_clicked(self) -> None:
         self._balance_tree.show()
         self._position_tree.hide()
         self._order_tree.hide()
 
-    @Slot(Action)
+    @Slot()
     def _on_position_btn_clicked(self) -> None:
         self._balance_tree.hide()
         self._position_tree.show()
         self._order_tree.hide()
 
-    @Slot(Action)
+    @Slot()
     def _on_order_btn_clicked(self) -> None:
         self._balance_tree.hide()
         self._position_tree.hide()
         self._order_tree.show()
+
+    # ── Internal ────────────────────────────────────────────────────────────
 
     def _set_accounts(self, accounts: Sequence[Account]) -> None:
         self._menu.clear()

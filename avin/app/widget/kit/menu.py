@@ -10,14 +10,14 @@ from PySide6.QtWidgets import (
 
 
 class Menu(QMenu):
-    def __init__(self, parent: QWidget) -> None:
+    def __init__(self, parent: QWidget | None) -> None:
         super().__init__(parent)
 
 
 class Action(QAction):
     def __init__(
         self,
-        parent: QWidget,
+        parent: QWidget | None,
         text: str | None,
         checkable: bool = True,
     ) -> None:
