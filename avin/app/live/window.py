@@ -2,7 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import logging
 from typing import override
 
 import PySide6QtAds as QtAds
@@ -20,13 +19,13 @@ from avin.app.style.manager import ThemeManager
 from avin.app.style.theme import KANAGAWA
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
+from avin.app.widget.kit import DockManager
+from avin.app.widget.kit.dock import Dock
 from avin.app.widget.status.widget import StatusBar
 from avin.app.widget.watchlist.widget import WatchlistWidget
 from avin.core.bus import Bus
 from avin.platform.live import LiveNode
 from avin.runtime.context import Context
-
-log = logging.getLogger(__name__)
 
 
 class LiveMainWindow(QMainWindow):
@@ -56,8 +55,8 @@ class LiveMainWindow(QMainWindow):
             self._setup_dock_manager()
             self._setup_central_widget()
             self._setup_watchlist_dock()
-            self._setup_account_dock()
             self._setup_right_dock()
+            self._setup_account_dock()
             self._connect_signals()
             self._restore_layout()
         except Exception:
@@ -73,6 +72,8 @@ class LiveMainWindow(QMainWindow):
         )
         super().closeEvent(event)
 
+    # ── Setup ───────────────────────────────────────────────────────────────
+
     def _setup_window(self) -> None:
         self.setWindowTitle("AVIN Live")
 
@@ -86,93 +87,31 @@ class LiveMainWindow(QMainWindow):
         self.setStatusBar(self._statusbar)
 
     def _setup_dock_manager(self) -> None:
-        # Включает живую перерисовку виджетов прямо во время перетаскивания
-        # сплиттера между панелями
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.OpaqueSplitterResize, True
-        )
-        # Отслеживает, в какой именно док-панели сейчас находится фокус ввода
-        # QApplication.focusWidget(), и помечает её активной
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.FocusHighlighting, True
-        )
-        # Убирает кнопку закрытия [X] с активной вкладки
-        # (закрытие остаётся доступным через контекстное меню вкладки)
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.ActiveTabHasCloseButton, False
-        )
-        # Убирает кнопку закрытия области [X] из заголовка дока
-        # (закрытие остаётся доступным через контекстное меню вкладки)
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.DockAreaHasCloseButton, False
-        )
-        # Убирает кнопку открепления (undock) из заголовка дока
-        # (открепить панель можно перетаскиванием или через контекстное меню)
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.DockAreaHasUndockButton, False
-        )
-        # Убирает выпадающую стрелку списка вкладок (▼) из заголовка дока
-        QtAds.CDockManager.setConfigFlag(  # type: ignore
-            QtAds.CDockManager.eConfigFlag.DockAreaHasTabsMenuButton, False
-        )
-        # Включает механизм автоскрытия панелей (pin/unpin к краям окна,
-        # как в IDE/VS Code), но без добавления кнопки-булавки в заголовок
-        QtAds.CDockManager.setAutoHideConfigFlags(  # type: ignore
-            QtAds.CDockManager.eAutoHideFlag.AutoHideFeatureEnabled
-        )
-
-        self._dock_manager = QtAds.CDockManager(self)
-        self._dock_manager.setStyleSheet("")  # type: ignore
+        self._dock_manager = DockManager(self)
 
     def _setup_central_widget(self) -> None:
         label = QLabel("Hello, AVIN!", parent=self)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        dock = QtAds.CDockWidget("Chart", self)
-        dock.setObjectName("ChartDock")
-        dock.setWidget(label)  # type: ignore
+        dock = Dock(self, "Chart", label)
         self._dock_manager.setCentralWidget(dock)  # type: ignore
 
     def _setup_watchlist_dock(self) -> None:
-        widget = WatchlistWidget(self._ui, parent=self)
-        dock = self._create_dock("Watchlist", widget)
-        self._dock_manager.addDockWidget(  # type: ignore
-            QtAds.DockWidgetArea.LeftDockWidgetArea, dock
-        )
+        widget = WatchlistWidget(self, self._ui)
+        dock = Dock(self, "Watchlist", widget)
+        self._dock_manager.addDockWidget(_LEFT, dock)  # type: ignore
 
     def _setup_account_dock(self) -> None:
-        widget = AccountWidget(self._ui, parent=self)
-        # TODO: dock - kit
-        dock = self._create_dock("Account", widget)
-        self._dock_manager.addDockWidget(  # type: ignore
-            QtAds.DockWidgetArea.BottomDockWidgetArea, dock
-        )
+        widget = AccountWidget(self, self._ui)
+        dock = Dock(self, "Account", widget)
+        self._dock_manager.addDockWidget(_BOTTOM, dock)  # type: ignore
 
     def _setup_right_dock(self) -> None:
         label = QLabel("Right Panel", parent=self)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        dock = QtAds.CDockWidget("Order Book", self)
-        dock.setObjectName("RightDock")
-        dock.setWidget(label)  # type: ignore
-        self._dock_manager.addDockWidget(  # type: ignore
-            QtAds.DockWidgetArea.RightDockWidgetArea, dock
-        )
-
-    # TODO: move to kit
-    def _create_dock(
-        self,
-        title: str,
-        widget: QWidget,
-        closable: bool = False,
-    ) -> QtAds.CDockWidget:
-        dock = QtAds.CDockWidget(title, self)
-        dock.setObjectName(f"{title}Dock")
-        dock.setWidget(widget)  # type: ignore
-        if closable:
-            dock.setFeature(_DELETE_ON_CLOSE, True)  # type: ignore
-
-        return dock
+        dock = Dock(self, "Order Book", label)
+        self._dock_manager.addDockWidget(_RIGHT, dock)  # type: ignore
 
     def _connect_signals(self) -> None:
         app = QCoreApplication.instance()
@@ -188,10 +127,14 @@ class LiveMainWindow(QMainWindow):
         if not restored:
             self.showMaximized()
 
+    # ── Slot ────────────────────────────────────────────────────────────────
+
     @Slot()
     def _on_wakeup(self) -> None:
         for event in self._node.drain_events():
             self._ui.bus.publish(event)
 
 
-_DELETE_ON_CLOSE = QtAds.CDockWidget.DockWidgetFeature.DockWidgetDeleteOnClose
+_LEFT = QtAds.DockWidgetArea.LeftDockWidgetArea
+_RIGHT = QtAds.DockWidgetArea.RightDockWidgetArea
+_BOTTOM = QtAds.DockWidgetArea.BottomDockWidgetArea

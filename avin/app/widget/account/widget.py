@@ -26,8 +26,8 @@ from avin.domain.event.port import (
 class AccountWidget(QWidget):
     def __init__(
         self,
+        parent: QWidget,
         ui: UiContext,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._ui = ui

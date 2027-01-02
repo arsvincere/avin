@@ -15,8 +15,8 @@ from avin.domain.event.asset import UserWatchlistsLoaded, WatchlistLoaded
 class WatchlistWidget(QWidget):
     def __init__(
         self,
+        parent: QWidget,
         ui: UiContext,
-        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._ui = ui
