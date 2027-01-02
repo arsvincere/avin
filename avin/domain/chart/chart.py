@@ -74,8 +74,8 @@ class Chart:
         return self._tf
 
     @property
-    def bars(self) -> list[Bar]:
-        return self._bars
+    def bars(self) -> tuple[Bar, ...]:
+        return tuple(self._bars)
 
     @property
     def first(self) -> Bar | None:

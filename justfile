@@ -42,7 +42,7 @@ hooks:
     chmod +x script/hooks/commit-msg
     git config core.hooksPath script/hooks
 
-# Regenerate PySide6 and PySide6QtAds stubs
+# Regenerate PySide6, PySide6QtAds and pyqtgraph stubs
 [group('Prepare')]
 stubs: venv
     uv run pyside6-genpyi QtCore QtGui QtWidgets QtSvg
@@ -59,6 +59,7 @@ stubs: venv
         generate_pyi(str(p), p.parent, opts); \
         (p.parent / '__init__.pyi').write_text( \
         (p.parent / '__init__.py').read_text())"
+    uv run basedpyright --createstub pyqtgraph
 
 # Check development environment
 [group('Prepare')]
@@ -67,37 +68,37 @@ doctor:
 
 # ── Code ────────────────────────────────────────────────────────────────────
 
-# Sort imports
+# Sort imports (ruff)
 [group('Code')]
 imports:
     uv run ruff check --select I --fix avin tests
 
-# Format code
+# Format code (ruff)
 [group('Code')]
 fmt:
     uv run ruff format avin tests
 
-# Ruff linter
+# Check code style (ruff)
 [group('Code')]
 lint:
     uv run ruff check avin tests
 
-# Check layers contracts
+# Check layers contracts (import-linter)
 [group('Code')]
 layers:
     uv run lint-imports --show-timings
 
-# Check dependencies
+# Check dependencies (deptry)
 [group('Code')]
 deps:
     uv run deptry .
 
-# Check spelling
+# Check spelling (typos)
 [group('Code')]
 spell:
     uv run typos
 
-# Run basedpyright type check
+# Check types (basedpyright)
 [group('Code')]
 type:
     uv run basedpyright avin

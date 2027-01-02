@@ -4,7 +4,6 @@
 
 import hashlib
 import hmac
-import logging
 import time
 from typing import Any
 from urllib.parse import urlencode
@@ -29,8 +28,6 @@ from avin.transport.bybit.inbound.order import (
 )
 from avin.transport.bybit.inbound.position import BybitHttpPositionResponse
 from avin.transport.bybit.wire.limiter import BybitRateLimiter
-
-log = logging.getLogger(__name__)
 
 
 class BybitHttp:
@@ -319,15 +316,6 @@ class BybitHttp:
         is_private: bool,
         result_type: type[T],
     ) -> T:
-        log.debug(
-            f"method={method} "
-            f"endpoint={endpoint} "
-            f"url={url} "
-            f"sign_payload={sign_payload} "
-            f"body={body} "
-            f"is_private={is_private} "
-            f"result_type={result_type} "
-        )
         session = self._require_session()
         envelope_type = _HttpEnvelope[result_type]  # type: ignore[valid-type]
 
