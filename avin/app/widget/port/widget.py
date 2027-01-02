@@ -2,34 +2,26 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-from typing import override
 
-from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QHideEvent
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import (
-    QFrame,
     QWidget,
 )
 
 from avin.app.ui_context import UiContext
-from avin.app.widget.kit import VBoxLayout
+from avin.app.widget.kit import Popup, VBoxLayout
 from avin.app.widget.port.row import PortRow
 from avin.domain.account.venue import Venue
 from avin.domain.event.port import PortConnected, PortDisconnected
 
 
-class PortWidget(QFrame):
-    closed = Signal()
-
+class PortWidget(Popup):
     def __init__(
         self,
         parent: QWidget,
         ui: UiContext,
     ) -> None:
-        super().__init__(
-            parent,
-            Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint,
-        )
+        super().__init__(parent)
         self._ui = ui
         self._rows: dict[Venue, PortRow] = {}
 
@@ -43,11 +35,6 @@ class PortWidget(QFrame):
         y = top_left.y()
         self.move(x, y)
         self.show()
-
-    @override
-    def hideEvent(self, event: QHideEvent) -> None:
-        super().hideEvent(event)
-        self.closed.emit()
 
     def _setup_ui(self) -> None:
         self.setObjectName("PortWidget")
