@@ -2,8 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import logging
-
 from avin.core.bus import Bus
 from avin.core.types import unpack_types
 from avin.domain.command.asset import (
@@ -13,8 +11,6 @@ from avin.domain.command.asset import (
 )
 from avin.domain.event.asset import UserWatchlistsLoaded, WatchlistLoaded
 from avin.runtime.context import Context
-
-log = logging.getLogger(__name__)
 
 
 class WatchlistHandler:
@@ -39,11 +35,9 @@ class WatchlistHandler:
         self._bus.check_group(WatchlistCommand)
 
     def _on_load_user_watchlists(self, cmd: LoadUserWatchlists) -> None:
-        log.debug(f"WatchlistHandler: {cmd}")
         names = self._ctx.svc.watchlist.names()
         self._bus.publish(UserWatchlistsLoaded(names))
 
     def _on_load_watchlist(self, cmd: LoadWatchlist) -> None:
-        log.debug(f"WatchlistHandler: {cmd}")
         wl = self._ctx.svc.watchlist.load(cmd.name)
         self._bus.publish(WatchlistLoaded(wl))

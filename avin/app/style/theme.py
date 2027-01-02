@@ -43,6 +43,7 @@ class Theme(msgspec.Struct, frozen=True):
     bull: str
 
     # Levels
+    # critical: str
     error: str
     warning: str
     info: str

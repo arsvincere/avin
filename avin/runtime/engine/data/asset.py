@@ -2,8 +2,6 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
-import logging
-
 from avin.core.bus import Bus
 from avin.core.types import unpack_types
 from avin.domain.command.asset import (
@@ -13,8 +11,6 @@ from avin.domain.command.asset import (
 from avin.domain.event.asset import AssetLoaded
 from avin.runtime.context import Context
 from avin.runtime.state.facade import State
-
-log = logging.getLogger(__name__)
 
 
 class AssetHandler:
@@ -40,7 +36,6 @@ class AssetHandler:
         self._bus.check_group(AssetCommand)
 
     def _on_load_asset(self, cmd: LoadAsset) -> None:
-        log.debug(f"AssetHandler: {cmd}")
         asset = self._state.asset.get(cmd.iid)
         if asset is None:
             asset = self._ctx.svc.asset.new(cmd.iid, make_loader=False)

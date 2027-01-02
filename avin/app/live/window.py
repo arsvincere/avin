@@ -20,6 +20,7 @@ from avin.app.style.manager import ThemeManager
 from avin.app.style.theme import KANAGAWA
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
+from avin.app.widget.status.widget import StatusBar
 from avin.app.widget.watchlist.widget import WatchlistWidget
 from avin.core.bus import Bus
 from avin.platform.live import LiveNode
@@ -51,6 +52,7 @@ class LiveMainWindow(QMainWindow):
         try:
             self._setup_window()
             self._setup_toolbar()
+            self._setup_statusbar()
             self._setup_dock_manager()
             self._setup_central_widget()
             self._setup_watchlist_dock()
@@ -78,6 +80,10 @@ class LiveMainWindow(QMainWindow):
         self._toolbar = LiveToolBar(self, self._ui)
         self.addToolBar(Qt.ToolBarArea.RightToolBarArea, self._toolbar)
         self._toolbar.shutdown.triggered.connect(self.close)
+
+    def _setup_statusbar(self) -> None:
+        self._statusbar = StatusBar(self, self._ui)
+        self.setStatusBar(self._statusbar)
 
     def _setup_dock_manager(self) -> None:
         # Включает живую перерисовку виджетов прямо во время перетаскивания
