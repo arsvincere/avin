@@ -2,6 +2,7 @@
 # │  Understand the market before trading it.                                │
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
+import numpy as np
 from PySide6.QtWidgets import QWidget
 
 from avin.app.ui_context import UiContext
@@ -21,6 +22,7 @@ class ChartWidget(QWidget):
     def __init__(self, parent: QWidget, ui: UiContext) -> None:
         super().__init__(parent)
         self._ui = ui
+        self._ = np.array([1, 2])
 
         self._setup_ui()
         self._subscribe_bus()

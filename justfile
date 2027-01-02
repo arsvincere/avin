@@ -45,6 +45,7 @@ hooks:
 # Regenerate PySide6, PySide6QtAds and pyqtgraph stubs
 [group('Prepare')]
 stubs: venv
+    mkdir -p .cache/typings
     uv run pyside6-genpyi QtCore QtGui QtWidgets QtSvg
     uv run python -c "import builtins, importlib.util, logging, PySide6; \
         from pathlib import Path; \

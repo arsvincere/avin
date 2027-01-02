@@ -4,7 +4,7 @@
 
 [project]
 name = "ArsVincere"
-version = "0.8.0"
+version = "0.9.0"
 description = "Open source analytical trading platform"
 authors = [{name = "Alex Avin", email = "mr.alexavin@gmail.com"}]
 license = "MIT"
@@ -55,7 +55,7 @@ build-backend = "setuptools.build_meta"
 pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
-stubPath = ".venv/lib/python3.14/site-packages"
+stubPath = ".cache/typings"
 typeCheckingMode = "strict"
 reportDuplicateImport = "none"
 reportUnusedClass = "none"

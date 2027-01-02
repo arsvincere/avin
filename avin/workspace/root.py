@@ -12,6 +12,7 @@ from typing import ClassVar
 from avin.workspace.avin.toml import AvinToml
 from avin.workspace.config.toml import ConfigToml
 from avin.workspace.data.toml import DataToml
+from avin.workspace.gui.toml import GuiToml
 from avin.workspace.secret.toml import SecretToml
 
 log = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ class Workspace:
         self._cfg = ConfigToml(cfg_dir / "config.toml")
         self._data = DataToml(cfg_dir / "data.toml")
         self._secret = SecretToml(cfg_dir / "secret.toml")
+        self._gui = GuiToml.parse(cfg_dir / "gui.toml")
 
     def __str__(self) -> str:
         return f"Workspace({self._dirs.root})"
@@ -50,6 +52,10 @@ class Workspace:
     @property
     def secret(self) -> SecretToml:
         return self._secret
+
+    @property
+    def gui(self) -> GuiToml:
+        return self._gui
 
     def setup_log(self) -> None:
         from avin.workspace.log import setup_workspace_logging
@@ -152,6 +158,6 @@ def _copy_template(group: str, filename: str, dst: Path) -> None:
 
 _WS_FILE = "AVIN.toml"
 _WS_ENV_VAR = "AVIN_WORKSPACE"
-_CFG_FILES = ("config.toml", "data.toml", "secret.toml")
+_CFG_FILES = ("config.toml", "data.toml", "secret.toml", "gui.toml")
 _WATCHLIST_FILES = ("Bybit Top.json",)
 _LOCK = object()
