@@ -28,13 +28,13 @@ class AccountToolBar(ToolBar):
     def set_current(self, account: Account | None) -> None:
         if account is None:
             self._current = None
-            self.account_btn.setText("--")
+            self.account.setText("--")
             return
 
         self._current = account
 
         text = _format_balance(account.balances)
-        self.account_btn.setText(f"{account.name} {text}")
+        self.account.setText(f"{account.name} {text}")
 
         count = len(account.balances)
         text = f"Balance ({count})" if count > 0 else "Balance"
@@ -49,17 +49,12 @@ class AccountToolBar(ToolBar):
         self.order.setText(text)
 
     def _setup_ui(self, menu: Menu) -> None:
-        self.account_btn = ToolButton(
-            self,
-            text="--",
-            popup=True,
-            menu=menu,
-        )
+        self.account = ToolButton(self, text="--", popup=True, menu=menu)
         self.balance = ToolButton(self, text="Balance")
         self.position = ToolButton(self, text="Position")
         self.order = ToolButton(self, text="Order")
 
-        self.addWidget(self.account_btn)
+        self.addWidget(self.account)
         self.addWidget(self.balance)
         self.addWidget(self.position)
         self.addWidget(self.order)

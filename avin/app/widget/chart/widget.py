@@ -1,0 +1,50 @@
+# ┌─  AVIN ─────────────────────────────────────────────────────────────────┐
+# │  Understand the market before trading it.                                │
+# └────────────────────────────────────────────────────── https://avin.info ─┘
+
+from PySide6.QtWidgets import QWidget
+
+from avin.app.ui_context import UiContext
+from avin.app.widget.chart.toolbar import ChartToolBar
+from avin.app.widget.chart.view import ChartView
+from avin.app.widget.kit import VBoxLayout
+from avin.domain.event.asset import (
+    AssetLoaded,
+    ChartBackfilled,
+    ChartLoaded,
+    ChartNewBar,
+    ChartUpdBar,
+)
+
+
+class ChartWidget(QWidget):
+    def __init__(self, parent: QWidget, ui: UiContext) -> None:
+        super().__init__(parent)
+        self._ui = ui
+
+        self._setup_ui()
+        self._subscribe_bus()
+        self._connect_signals()
+
+    def _setup_ui(self) -> None:
+        self._toolbar = ChartToolBar(self)
+        self._view = ChartView(self)
+
+        self._layout = VBoxLayout(self)
+        self._layout.addWidget(self._toolbar)
+        self._layout.addWidget(self._view)
+
+    def _subscribe_bus(self) -> None:
+        self._ui.bus.subscribe(AssetLoaded, self._on_asset_loaded)
+        self._ui.bus.subscribe(ChartLoaded, self._on_chart_loaded)
+        self._ui.bus.subscribe(ChartBackfilled, self._on_chart_backfilled)
+        self._ui.bus.subscribe(ChartNewBar, self._on_chart_new_bar)
+        self._ui.bus.subscribe(ChartUpdBar, self._on_chart_upd_bar)
+
+    def _connect_signals(self) -> None: ...
+
+    def _on_asset_loaded(self, event: AssetLoaded) -> None: ...
+    def _on_chart_loaded(self, event: ChartLoaded) -> None: ...
+    def _on_chart_backfilled(self, event: ChartBackfilled) -> None: ...
+    def _on_chart_new_bar(self, event: ChartNewBar) -> None: ...
+    def _on_chart_upd_bar(self, event: ChartUpdBar) -> None: ...

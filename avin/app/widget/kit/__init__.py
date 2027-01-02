@@ -8,6 +8,7 @@ from avin.app.widget.kit.menu import Action, Menu
 from avin.app.widget.kit.switch import Switch
 from avin.app.widget.kit.toolbar import ToolBar, ToolButton
 from avin.app.widget.kit.tree import TreeWidget
+from avin.app.widget.kit.widget import Widget
 
 __all__ = (
     "Action",
@@ -21,4 +22,5 @@ __all__ = (
     "ToolButton",
     "TreeWidget",
     "VBoxLayout",
+    "Widget",
 )

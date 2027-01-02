@@ -19,6 +19,7 @@ from avin.app.style.manager import ThemeManager
 from avin.app.style.theme import KANAGAWA
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
+from avin.app.widget.chart.widget import ChartWidget
 from avin.app.widget.kit import DockManager
 from avin.app.widget.kit.dock import Dock
 from avin.app.widget.status.widget import StatusBar
@@ -90,10 +91,8 @@ class LiveMainWindow(QMainWindow):
         self._dock_manager = DockManager(self)
 
     def _setup_central_widget(self) -> None:
-        label = QLabel("Hello, AVIN!", parent=self)
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        dock = Dock(self, "Chart", label)
+        widget = ChartWidget(self, self._ui)
+        dock = Dock(self, "Chart", widget)
         self._dock_manager.setCentralWidget(dock)  # type: ignore
 
     def _setup_watchlist_dock(self) -> None:
