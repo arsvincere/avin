@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QWidget
 from avin.app.style.manager import ThemeManager
 
 
-class ChartView(pg.GraphicsLayoutWidget):
+class DeskView(pg.GraphicsLayoutWidget):
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)  # type: ignore
         self._setup_ui()

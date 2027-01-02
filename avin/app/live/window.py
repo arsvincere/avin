@@ -14,12 +14,12 @@ from PySide6.QtWidgets import (
 )
 
 from avin.app.live.layout import WindowLayout
-from avin.app.live.toolbar import LiveToolBar
+from avin.app.live.toolbar import LiveToolbar
 from avin.app.style.manager import ThemeManager
 from avin.app.style.theme import KANAGAWA
 from avin.app.ui_context import UiContext
 from avin.app.widget.account.widget import AccountWidget
-from avin.app.widget.chart.widget import ChartWidget
+from avin.app.widget.desk.widget import DeskWidget
 from avin.app.widget.kit import DockManager
 from avin.app.widget.kit.dock import Dock
 from avin.app.widget.status.widget import StatusBar
@@ -79,7 +79,7 @@ class LiveMainWindow(QMainWindow):
         self.setWindowTitle("AVIN Live")
 
     def _setup_toolbar(self) -> None:
-        self._toolbar = LiveToolBar(self, self._ui)
+        self._toolbar = LiveToolbar(self, self._ui)
         self.addToolBar(Qt.ToolBarArea.RightToolBarArea, self._toolbar)
         self._toolbar.shutdown.triggered.connect(self.close)
 
@@ -91,7 +91,7 @@ class LiveMainWindow(QMainWindow):
         self._dock_manager = DockManager(self)
 
     def _setup_central_widget(self) -> None:
-        widget = ChartWidget(self, self._ui)
+        widget = DeskWidget(self, self._ui)
         dock = Dock(self, "Chart", widget)
         self._dock_manager.setCentralWidget(dock)  # type: ignore
 

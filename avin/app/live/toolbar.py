@@ -12,7 +12,7 @@ from avin.app.widget.kit import Spacer, ToolBar
 from avin.app.widget.port.widget import PortWidget
 
 
-class LiveToolBar(ToolBar):
+class LiveToolbar(ToolBar):
     def __init__(self, parent: QWidget, ui: UiContext) -> None:
         super().__init__(parent)
         self._ui = ui

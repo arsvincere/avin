@@ -6,8 +6,8 @@ import numpy as np
 from PySide6.QtWidgets import QWidget
 
 from avin.app.ui_context import UiContext
-from avin.app.widget.chart.toolbar import ChartToolBar
-from avin.app.widget.chart.view import ChartView
+from avin.app.widget.desk.toolbar.toolbar import DeskToolbar
+from avin.app.widget.desk.view import DeskView
 from avin.app.widget.kit import VBoxLayout
 from avin.domain.event.asset import (
     AssetLoaded,
@@ -18,7 +18,7 @@ from avin.domain.event.asset import (
 )
 
 
-class ChartWidget(QWidget):
+class DeskWidget(QWidget):
     def __init__(self, parent: QWidget, ui: UiContext) -> None:
         super().__init__(parent)
         self._ui = ui
@@ -29,8 +29,8 @@ class ChartWidget(QWidget):
         self._connect_signals()
 
     def _setup_ui(self) -> None:
-        self._toolbar = ChartToolBar(self, self._ui)
-        self._view = ChartView(self)
+        self._toolbar = DeskToolbar(self, self._ui)
+        self._view = DeskView(self)
 
         self._layout = VBoxLayout(self)
         self._layout.addWidget(self._toolbar)

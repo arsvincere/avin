@@ -12,18 +12,19 @@ from avin.app.style.manager import ThemeManager
 
 
 class LazyIcon:
-    def __init__(self, rel_path: str) -> None:
+    def __init__(self, rel_path: str, size: int = 32) -> None:
         self._rel_path: str = rel_path
         self._icon: QIcon | None = None
+        self._size = size
 
     def __get__(self, obj: object, owner: type | None = None) -> QIcon:
         if self._icon is None:
-            self._icon = _load_icon(self._rel_path)
+            self._icon = _load_icon(self._rel_path, self._size)
         return self._icon
 
 
 class LazyLogo:
-    def __init__(self, rel_path: str, size: int) -> None:
+    def __init__(self, rel_path: str, size: int = 500) -> None:
         self._rel_path: str = rel_path
         self._size: int = size
         self._icon: QIcon | None = None
@@ -99,11 +100,11 @@ class BtnIcons:
 
 
 class LogoIcons:
-    BYBIT = LazyLogo("bybit_light.svg", 512)
-    TBANK = LazyLogo("tbank_light.svg", 512)
+    BYBIT = LazyLogo("bybit_light.svg")
+    TBANK = LazyLogo("tbank_light.svg")
 
 
-def _load_icon(rel_path: str, size: int = 24) -> QIcon:
+def _load_icon(rel_path: str, size: int) -> QIcon:
     path = _ICON_DIR / rel_path
     if not path.is_file():
         raise FileNotFoundError(f"Icon not found: {path}")
