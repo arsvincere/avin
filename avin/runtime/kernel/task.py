@@ -66,5 +66,5 @@ class TaskManager:
         if on_done is not None:
             try:
                 on_done(task)
-            except Exception, asyncio.CancelledError:
-                log.exception("Task completion callback failed")
+            except BaseException as exc:
+                log.error("Task completion callback failed", exc_info=exc)

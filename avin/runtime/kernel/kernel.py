@@ -49,7 +49,6 @@ class Kernel:
             bus=self._bus,
             state=self._state,
             spawn=self.spawn,
-            outbox=self._outbox,
         )
         self._port_engine = PortEngine(
             ctx=self._ctx,
@@ -89,19 +88,23 @@ class Kernel:
     async def run(
         self,
         on_ready_cb: Callable[[], None],
-        notify_cb: Callable[[], None],
+        on_step_cb: Callable[[], None],
     ) -> None:
         log.debug("Kernel.run(...)")
         assert self._status is KernelStatus.CREATED
 
         self._status = KernelStatus.RUNNING
-        self._outbox.start(notify_cb)
+        self._outbox.start(on_step_cb)
         on_ready_cb()
 
         try:
-            await self._main_loop(notify_cb)
+            await self._main_loop(on_step_cb)
         except BaseException as exc:
-            self._handle_crash(exc)
+            log.critical("Kernel crashed", exc_info=exc)
+            msg = AvinCritical(message="Kernel crashed", detail=str(exc))
+            self._outbox.push(msg)
+            self._outbox.flush()
+            raise exc
         finally:
             self._status = KernelStatus.STOPPED
 
@@ -112,8 +115,6 @@ class Kernel:
 
         self._status = KernelStatus.STOPPED
         self._queue.shutdown(immediate=True)
-
-        log.debug(f"Kernel status: {self._status}")
 
     async def shutdown(self) -> None:
         log.debug("Kernel.shutdown()")
@@ -128,25 +129,14 @@ class Kernel:
         self._outbox.stop()
 
     async def _main_loop(self, on_step_callback: Callable[[], None]) -> None:
-        log.debug("Kernel._main_loop(...)")
         while self._status is KernelStatus.RUNNING:
             try:
                 msg = await self._queue.get()
+                log.debug(f"Kernel: {msg}")
             except asyncio.queues.QueueShutDown:
-                log.debug("Kernel main_loop exit")
                 return
 
-            log.debug(f"Kernel: {msg}")
             self._bus.send(msg)
             self._queue.task_done()
-            on_step_callback()  # TODO: ? а если хендлеры сами...???
-
+            on_step_callback()
             await asyncio.sleep(0)
-
-        log.debug("Kernel main_loop exit")
-
-    def _handle_crash(self, exc: BaseException) -> None:
-        log.critical("Kernel crashed", exc_info=exc)
-        event = AvinCritical(message="Kernel crashed", detail=str(exc))
-        self._outbox.push(event)
-        self._outbox.flush()

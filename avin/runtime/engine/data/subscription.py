@@ -21,7 +21,7 @@ from avin.domain.event.port import (
     PortDisconnected,
     PortReconnected,
 )
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)

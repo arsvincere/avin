@@ -30,7 +30,7 @@ from avin.domain.order.order import AnyOrder
 from avin.domain.order.status import OrderStatus
 from avin.domain.order.stop import StopOrder
 from avin.domain.order.stop_limit import StopLimitOrder
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)

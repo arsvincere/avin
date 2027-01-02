@@ -8,6 +8,9 @@ import queue
 from collections.abc import Callable, Iterator
 
 from avin.core.bus import Bus
+from avin.core.msg import (
+    SystemMessage,
+)
 from avin.core.types import unpack_types
 from avin.domain.event.any import AnyEvent
 
@@ -42,6 +45,9 @@ class Outbox:
         for event in unpack_types(AnyEvent):
             self._bus.subscribe(event, self.push)
 
+        for msg in unpack_types(SystemMessage):
+            self._bus.register(msg, self._on_system)
+
         self._active = True
 
     def stop(self) -> None:
@@ -54,6 +60,9 @@ class Outbox:
         for event in unpack_types(AnyEvent):
             self._bus.unsubscribe(event, self.push)
 
+        for msg in unpack_types(SystemMessage):
+            self._bus.unregister(msg)
+
     def push(self, event: AnyEvent) -> None:
         log.debug(f"Outbox: {event}")
         if not self._active:
@@ -65,3 +74,7 @@ class Outbox:
         if not self._queue.empty():
             assert self._notify_cb is not None
             self._notify_cb()
+
+    def _on_system(self, msg: SystemMessage) -> None:
+        self.push(msg)
+        self.flush()

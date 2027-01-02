@@ -10,8 +10,7 @@ from avin.runtime.engine.exec.account import AccountHandler
 from avin.runtime.engine.exec.balance import BalanceHandler
 from avin.runtime.engine.exec.order import OrderHandler
 from avin.runtime.engine.exec.position import PositionHandler
-from avin.runtime.kernel.outbox import Outbox
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)
@@ -24,9 +23,8 @@ class ExecEngine:
         bus: Bus,
         state: State,
         spawn: Spawner,
-        outbox: Outbox,
     ) -> None:
-        self._account_handler = AccountHandler(bus, state, spawn, outbox)
+        self._account_handler = AccountHandler(bus, state, spawn)
         self._position_handler = PositionHandler(bus, state)
         self._order_handler = OrderHandler(bus, state, spawn)
         self._balance_handler = BalanceHandler(bus, state)

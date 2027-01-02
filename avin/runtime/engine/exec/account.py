@@ -3,6 +3,7 @@
 # └────────────────────────────────────────────────────── https://avin.info ─┘
 
 from avin.core.bus import Bus
+from avin.core.msg import AvinInfo
 from avin.core.types import unpack_types
 from avin.domain.account.account import Account
 from avin.domain.account.venue import Venue
@@ -19,8 +20,7 @@ from avin.domain.event.port import (
     OrdersSynced,
     PositionsSynced,
 )
-from avin.runtime.kernel.outbox import Outbox
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 
@@ -30,12 +30,10 @@ class AccountHandler:
         bus: Bus,
         state: State,
         spawn: Spawner,
-        outbox: Outbox,
     ) -> None:
         self._bus = bus
         self._state = state
         self._spawn = spawn
-        self._outbox = outbox
 
         self._register_bus()
 
@@ -47,8 +45,8 @@ class AccountHandler:
     def _register_bus(self) -> None:
         self._bus.register(SyncAccounts, self._on_sync_accounts)
         self._bus.register(SyncBalances, self._on_sync_balances)
-        self._bus.register(SyncOrders, self._on_sync_orders)
         self._bus.register(SyncPositions, self._on_sync_positions)
+        self._bus.register(SyncOrders, self._on_sync_orders)
         self._bus.check_group(AccountCommand)
 
     def _on_sync_accounts(self, cmd: SyncAccounts) -> None:
@@ -70,7 +68,7 @@ class AccountHandler:
             self._state.account.put(account)
 
         self._bus.publish(AccountsSynced(venue, tuple(accounts)))
-        self._outbox.flush()
+        self._bus.send(AvinInfo("Accounts synced"))
 
     async def _sync_balances(self, account: Account) -> None:
         port = self._state.port.require(account.venue)
@@ -81,18 +79,7 @@ class AccountHandler:
         self._state.account.put(existing)
 
         self._bus.publish(BalancesSynced(existing))
-        self._outbox.flush()
-
-    async def _sync_orders(self, account: Account) -> None:
-        port = self._state.port.require(account.venue)
-        orders = await port.fetch_orders(account.id)
-
-        existing = self._state.account.require(account.id)
-        existing = existing.with_orders(orders)
-        self._state.account.put(existing)
-
-        self._bus.publish(OrdersSynced(existing))
-        self._outbox.flush()
+        self._bus.send(AvinInfo("Balances synced"))
 
     async def _sync_positions(self, account: Account) -> None:
         port = self._state.port.require(account.venue)
@@ -103,4 +90,15 @@ class AccountHandler:
         self._state.account.put(existing)
 
         self._bus.publish(PositionsSynced(existing))
-        self._outbox.flush()
+        self._bus.send(AvinInfo("Positions synced"))
+
+    async def _sync_orders(self, account: Account) -> None:
+        port = self._state.port.require(account.venue)
+        orders = await port.fetch_orders(account.id)
+
+        existing = self._state.account.require(account.id)
+        existing = existing.with_orders(orders)
+        self._state.account.put(existing)
+
+        self._bus.publish(OrdersSynced(existing))
+        self._bus.send(AvinInfo("Orders synced"))

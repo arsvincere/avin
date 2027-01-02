@@ -24,7 +24,7 @@ from avin.domain.port.adapter import Adapter
 from avin.domain.port.port import Port
 from avin.runtime.context import Context
 from avin.runtime.engine.port.bybit import BybitAdapter
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 log = logging.getLogger(__name__)

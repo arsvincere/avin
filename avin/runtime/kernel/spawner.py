@@ -13,7 +13,3 @@ class Spawner(Protocol):
         coro: Coroutine[Any, Any, T],
         on_done: Callable[[asyncio.Task[T]], None] | None = None,
     ) -> None: ...
-
-
-class Flusher(Protocol):
-    def __call__(self) -> None: ...

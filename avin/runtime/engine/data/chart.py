@@ -4,6 +4,7 @@
 
 
 from avin.core.bus import Bus
+from avin.core.msg import AvinInfo
 from avin.core.types import unpack_types
 from avin.domain.chart.chart import BarAddResult, Chart
 from avin.domain.chrono.time import Time
@@ -19,7 +20,7 @@ from avin.domain.event.asset import (
     ChartUpdBar,
 )
 from avin.domain.instrument.instrument_id import InstrumentId
-from avin.runtime.kernel.protocol import Spawner
+from avin.runtime.kernel.spawner import Spawner
 from avin.runtime.state.facade import State
 
 
@@ -86,6 +87,7 @@ class ChartHandler:
         existing = asset.chart(tf)
         if existing is not None:
             self._bus.publish(ChartLoaded(existing))
+            self._bus.send(AvinInfo(f"{existing} loaded"))
             return
 
         self._inflight.add(key)
@@ -101,8 +103,9 @@ class ChartHandler:
         bars = await history_port.fetch_bars(iid.symbol, tf, time_range)
         chart.backfill(bars)
 
-        self._bus.publish(ChartLoaded(chart))
         self._inflight.discard(key)
+        self._bus.publish(ChartLoaded(chart))
+        self._bus.send(AvinInfo(f"{chart} loaded"))
 
     async def _backfill(
         self,
@@ -126,5 +129,6 @@ class ChartHandler:
         bars = await history_port.fetch_bars(iid.symbol, tf, time_range)
         added = chart.backfill(bars)
 
-        self._bus.publish(ChartBackfilled(chart, added))
         self._inflight.discard(key)
+        self._bus.publish(ChartBackfilled(chart, added))
+        self._bus.send(AvinInfo(f"{chart} backfilled"))

@@ -13,7 +13,7 @@ from concurrent.futures import Future
 from avin.domain.command.any import AnyCommand
 from avin.domain.event.any import AnyEvent
 from avin.runtime.context import Context
-from avin.runtime.kernel.instance import Kernel
+from avin.runtime.kernel.kernel import Kernel
 
 log = logging.getLogger(__name__)
 
@@ -34,16 +34,13 @@ class Host:
         self._startup: Future[bool] = Future()
 
     def send_command(self, cmd: AnyCommand) -> None:
-        log.debug(f"Host send command: {cmd}")
         assert self._loop is not None
-
         self._loop.call_soon_threadsafe(self._kernel.send_command, cmd)
 
     def drain_events(self) -> Iterator[AnyEvent]:
         return iter(self._kernel.outbox)
 
     def start(self, notify_cb: Callable[[], None]) -> None:
-        log.debug("Host.start()")
         assert self._thread is None
 
         self._thread = threading.Thread(
@@ -60,7 +57,6 @@ class Host:
             raise exc
 
     def stop(self) -> None:
-        log.debug("Host.stop()")
         if self._thread is None:
             return
 
@@ -70,10 +66,9 @@ class Host:
                 self._loop.call_soon_threadsafe(self._kernel.stop)
 
         self._thread.join()
-        log.debug("Host end")
+        log.debug("Bye!")
 
     def _thread_main(self, notify_cb: Callable[[], None]) -> None:
-        log.debug("Host._thread_main(...)")
         if sys.platform == "win32":
             asyncio.run(self._async_main(notify_cb))
             return
@@ -83,15 +78,13 @@ class Host:
         uvloop.run(self._async_main(notify_cb))
 
     async def _async_main(self, notify_cb: Callable[[], None]) -> None:
-        log.debug("Host._async_main(...)")
         self._loop = asyncio.get_running_loop()
 
         try:
             await self._kernel.run(
                 on_ready_cb=lambda: self._startup.set_result(True),
-                notify_cb=notify_cb,
+                on_step_cb=notify_cb,
             )
-            log.debug("Host loop exit")
         except BaseException as exc:
             self._handle_crash(exc)
         finally:
@@ -101,4 +94,3 @@ class Host:
         if not self._startup.done():
             log.critical("Host startup failed")
             self._startup.set_exception(exc)
-            return
